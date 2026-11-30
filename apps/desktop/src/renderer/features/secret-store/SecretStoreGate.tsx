@@ -2,26 +2,39 @@ import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useState } from 'react';
 
 import { useAppContext, useToast, useTranslate } from '@safely/ux';
-import { SecretStoreGatePage } from '@safely/web-ui';
+import { LoaderScreen, SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
+import type { SecureEncryptedStoreLease } from './SecureEncryptedStoreLease';
+import { SecureEncryptedStoreLeaseContext } from './SecureEncryptedStoreLease.context';
 import type { UnlockFailure } from '../../../shared/ipc';
 import { logger } from '../../logger';
 import { platform } from '../../platform';
 
 type GateState =
-    { kind: 'pending' } | { kind: 'unlocked' } | { kind: 'failed'; failure: UnlockFailure };
+    | { kind: 'pending' }
+    | { kind: 'consent' }
+    | { kind: 'unlocked' }
+    | { kind: 'failed'; failure: UnlockFailure };
+
+export interface SecretStoreGateProps {
+    lease: SecureEncryptedStoreLease;
+}
 
 const ERASABLE_FAILURES: ReadonlySet<UnlockFailure> = new Set(['lost', 'mismatch']);
 
-export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
+export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
+    lease,
+    children
+}) => {
     const t = useTranslate();
     const { clearAllData, reloadApp } = useAppContext();
     const toast = useToast();
     const [session] = useState(() => new SecretStoreSession());
     const [state, setState] = useState<GateState>({ kind: 'pending' });
     const [attempt, setAttempt] = useState(0);
+    const [hasConsented, setHasConsented] = useState(false);
 
     const retry = (): void => {
         setState({ kind: 'pending' });
@@ -44,17 +57,26 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
     useEffect(() => {
         let isCancelled = false;
 
-        platform.secretStore.unlock().then(
-            outcome => {
-                if (isCancelled) {
-                    return;
-                }
+        const unlock = async (): Promise<GateState> => {
+            if (!hasConsented && (await platform.secretStore.isFirstRun())) {
+                return { kind: 'consent' };
+            }
 
-                if (outcome.state === 'unlocked') {
-                    session.recordUnlock(outcome.isPresenceVerified);
-                    setState({ kind: 'unlocked' });
-                } else {
-                    setState({ kind: 'failed', failure: outcome.state });
+            const outcome = await platform.secretStore.unlock();
+
+            if (outcome.state !== 'unlocked') {
+                return { kind: 'failed', failure: outcome.state };
+            }
+
+            session.recordUnlock(outcome.isPresenceVerified);
+
+            return { kind: 'unlocked' };
+        };
+
+        unlock().then(
+            next => {
+                if (!isCancelled) {
+                    setState(next);
                 }
             },
             (error: unknown) => {
@@ -69,14 +91,31 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
         return () => {
             isCancelled = true;
         };
-    }, [attempt, session]);
+    }, [attempt, hasConsented, session]);
+
+    useEffect(() => lease.onLoss(failure => setState({ kind: 'failed', failure })), [lease]);
 
     if (state.kind === 'unlocked') {
-        return <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>;
+        return (
+            <SecureEncryptedStoreLeaseContext value={lease}>
+                <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>
+            </SecureEncryptedStoreLeaseContext>
+        );
     }
 
     if (state.kind === 'pending') {
-        return null;
+        return <LoaderScreen />;
+    }
+
+    if (state.kind === 'consent') {
+        return (
+            <SecretStoreConsentPage
+                onContinue={() => {
+                    setState({ kind: 'pending' });
+                    setHasConsented(true);
+                }}
+            />
+        );
     }
 
     return (
