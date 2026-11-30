@@ -1,19 +1,11 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
+import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
+
 export const DATA_KEY_LENGTH = 32;
 
 const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
-
-export interface SealedHeaderDraft {
-    version: number;
-    installId: string;
-    challenge: string;
-}
-
-export interface SealedHeader extends SealedHeaderDraft {
-    wrappedDataKey: string;
-}
 
 export function deriveWrappingKey(
     signature: Buffer,

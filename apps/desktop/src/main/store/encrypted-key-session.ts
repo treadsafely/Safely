@@ -1,36 +1,22 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { z } from 'zod';
 
 import type { Logger } from '@safely/sync';
 
 import { KeychainError } from './keychain-error';
+import { SealedHeaderFile } from './sealed-header-file';
+import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
 import type { UnlockOutcome } from '../../shared/ipc';
 import type { HelloSignResult, WindowsHello } from '../plugins/hello';
-import { writeFileAtomic } from '../utils/atomic-file';
 import { isMissingFile } from '../utils/missing-file';
 
-const HEADER_VERSION = 1;
 const KEY_INFO = 'safely-desktop-hello-encrypted-v1';
-const CHALLENGE_LENGTH = 32;
 const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';
-
-const sHeader = z.object({
-    version: z.literal(HEADER_VERSION),
-    installId: z.string().regex(/^[0-9a-f]{32}$/),
-    challenge: z.string().min(1),
-    wrappedDataKey: z.string().min(1)
-});
-
-type Header = z.infer<typeof sHeader>;
-type HeaderDraft = Omit<Header, 'wrappedDataKey'>;
-
-type HeaderRead = { kind: 'absent' } | { kind: 'unreadable' } | { kind: 'present'; header: Header };
 
 export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX + installId;
 
-/* the data key of the `encrypted` scope: unwrapped once per launch, held until quit — see .claude/rules/desktop-secret-store-windows.md */
+// the data key of the `encrypted` scope: unwrapped once per launch, held until quit — see .claude/rules/desktop-secret-store-windows.md
 export class EncryptedKeySession {
     private key: Buffer | null = null;
 
@@ -38,7 +24,7 @@ export class EncryptedKeySession {
 
     constructor(
         private readonly hello: WindowsHello,
-        private readonly headerPath: string,
+        private readonly headerFile: SealedHeaderFile,
         private readonly scopePaths: readonly string[],
         private readonly logger: Logger
     ) {}
@@ -51,7 +37,7 @@ export class EncryptedKeySession {
         return this.key;
     }
 
-    /* single-flight: a reload or a second retry while the prompt is up must not raise another */
+    // single-flight: a reload or a second retry while the prompt is up must not raise another
     public unlock(windowHandle: Buffer | null): Promise<UnlockOutcome> {
         if (this.key) {
             return Promise.resolve({ state: 'unlocked', isPresenceVerified: false });
@@ -78,13 +64,13 @@ export class EncryptedKeySession {
     }
 
     public async isFirstRun(): Promise<boolean> {
-        const read = await this.readHeader();
+        const read = await this.headerFile.read();
 
         return read.kind === 'absent' && !(await this.hasScopeData());
     }
 
     public async readInstallId(): Promise<string | null> {
-        const read = await this.readHeader();
+        const read = await this.headerFile.read();
 
         return read.kind === 'present' ? read.header.installId : null;
     }
@@ -95,7 +81,7 @@ export class EncryptedKeySession {
         return installId === null ? null : credentialNameOf(installId);
     }
 
-    /* best-effort: an orphaned credential is harmless, it only piles up in the NGC container */
+    // best-effort: an orphaned credential is harmless, it only piles up in the NGC container
     public async discardCredential(credentialName: string): Promise<void> {
         try {
             await this.hello.deleteCredential(credentialName);
@@ -105,7 +91,7 @@ export class EncryptedKeySession {
     }
 
     private async unlockOnce(windowHandle: Buffer | null): Promise<UnlockOutcome> {
-        const read = await this.readHeader();
+        const read = await this.headerFile.read();
 
         if (read.kind === 'unreadable') {
             this.logger.warn('the sealed store header cannot be read');
@@ -130,7 +116,7 @@ export class EncryptedKeySession {
         return this.create(windowHandle);
     }
 
-    private async open(header: Header, windowHandle: Buffer | null): Promise<UnlockOutcome> {
+    private async open(header: SealedHeader, windowHandle: Buffer | null): Promise<UnlockOutcome> {
         const signed = await this.hello.sign(
             credentialNameOf(header.installId),
             'open',
@@ -162,13 +148,9 @@ export class EncryptedKeySession {
         return { state: 'unlocked', isPresenceVerified: true };
     }
 
-    /* a first launch that stops after the credential exists deletes it, or every retry leaves one behind */
+    // a first launch that stops after the credential exists deletes it, or every retry leaves one behind
     private async create(windowHandle: Buffer | null): Promise<UnlockOutcome> {
-        const draft: HeaderDraft = {
-            version: HEADER_VERSION,
-            installId: randomBytes(16).toString('hex'),
-            challenge: randomBytes(CHALLENGE_LENGTH).toString('base64')
-        };
+        const draft = SealedHeaderFile.draft(randomBytes(16).toString('hex'));
         const credentialName = credentialNameOf(draft.installId);
 
         try {
@@ -189,9 +171,10 @@ export class EncryptedKeySession {
 
             try {
                 const key = randomBytes(DATA_KEY_LENGTH);
-                const header: Header = { ...draft, wrappedDataKey: wrap(wrappingKey, draft, key) };
-
-                await writeFileAtomic(this.headerPath, JSON.stringify(header));
+                await this.headerFile.write({
+                    ...draft,
+                    wrappedDataKey: wrap(wrappingKey, draft, key)
+                });
 
                 this.key = key;
             } finally {
@@ -207,28 +190,7 @@ export class EncryptedKeySession {
         return { state: 'unlocked', isPresenceVerified: true };
     }
 
-    /* an absent header is a first run or a loss, decided by the scope files; a header that is there but not ours is a loss */
-    private async readHeader(): Promise<HeaderRead> {
-        let raw: string;
-
-        try {
-            raw = await fs.readFile(this.headerPath, 'utf8');
-        } catch (error) {
-            if (isMissingFile(error)) {
-                return { kind: 'absent' };
-            }
-
-            throw error;
-        }
-
-        try {
-            return { kind: 'present', header: sHeader.parse(JSON.parse(raw)) };
-        } catch {
-            return { kind: 'unreadable' };
-        }
-    }
-
-    /* a stat failure that is not an absent file must surface, or a new header goes over data */
+    // a stat failure that is not an absent file must surface, or a new header goes over data
     private async hasScopeData(): Promise<boolean> {
         for (const scopePath of this.scopePaths) {
             try {
@@ -248,7 +210,7 @@ export class EncryptedKeySession {
 
 function outcomeOf(
     status: Exclude<HelloSignResult['status'], 'signed'>,
-    headerKind: HeaderRead['kind']
+    headerKind: SealedHeaderRead['kind']
 ): Exclude<UnlockOutcome['state'], 'unlocked'> {
     if (status === 'notFound') {
         return headerKind === 'present' ? 'lost' : 'failed';
