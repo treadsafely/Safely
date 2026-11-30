@@ -15,7 +15,7 @@
                 "AdditionalOptions": ["/std:c++20", "/permissive-", "/bigobj", "/Zc:__cplusplus"]
               }
             },
-            "libraries": ["WindowsApp.lib", "user32.lib"]
+            "libraries": ["WindowsApp.lib", "user32.lib", "advapi32.lib"]
           }
         ]
       ]

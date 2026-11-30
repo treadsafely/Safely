@@ -11,6 +11,8 @@ export type FakeHelloAnswer = Exclude<HelloSignResult['status'], 'signed'>;
 export interface FakeHello extends WindowsHello {
     readonly credentials: Set<string>;
     readonly signCalls: Array<{ credentialName: string; mode: HelloCredentialMode }>;
+    readonly protectedProcesses: Array<number | null>;
+    failProtection(): void;
     answerWith(answer: FakeHelloAnswer | null): void;
     setSupported(isSupported: boolean): void;
     rotateKey(): void;
@@ -20,6 +22,8 @@ export interface FakeHello extends WindowsHello {
 export function createFakeHello(): FakeHello {
     const credentials = new Set<string>();
     const signCalls: FakeHello['signCalls'] = [];
+    const protectedProcesses: FakeHello['protectedProcesses'] = [];
+    let isProtectionFailing = false;
 
     let answer: FakeHelloAnswer | null = null;
     let isSupported = true;
@@ -28,6 +32,19 @@ export function createFakeHello(): FakeHello {
     return {
         credentials,
         signCalls,
+        protectedProcesses,
+
+        failProtection: () => {
+            isProtectionFailing = true;
+        },
+
+        protectProcess: processId => {
+            if (isProtectionFailing) {
+                throw new Error('protectProcess failed with error 5');
+            }
+
+            protectedProcesses.push(processId);
+        },
 
         answerWith: next => {
             answer = next;
