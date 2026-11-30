@@ -158,8 +158,9 @@ That applies to `regular` only. On macOS the secret scopes hold no file and run 
 value is a keychain item, and what it is worth is decided by the access group in our code signature.
 There is **no unlocked state** in main on macOS, so nothing has to be locked on hide or suspend —
 `desktop-secret-store.md` lists what was tried before this design and why it is not coming back.
-**Windows is the one exception**: its scopes are sealed files, main holds their data key from the
-`safely:secret-store:unlock` call the renderer makes at boot until the process ends, and nothing
+**Windows is the one exception**: its scopes are sealed files under two keys — main holds the data
+key of `encrypted` from the `safely:secret-store:unlock` call the renderer makes at boot until the
+process ends, opens the one of `secureEncrypted` only for the length of a sensitive action, and nothing
 locks it on hide or suspend on purpose, because sync keeps reading keys under the lock screen
 (`desktop-secret-store-windows.md`). On macOS that channel answers `unlocked` at once.
 
@@ -187,9 +188,12 @@ call belongs to those two places and must not spread into anything shipping a fl
 
 **The gate is real, but the renderer is the one enforcing it.** `securityGate` is a module-level
 const in `src/renderer/app/AppProviders.tsx` — the composition of the two factors is the app's, not
-a feature's — and the same object goes into `IAppContext.security` and into
-`UnlockableSecuredEncryptedStorage`: it tries Touch ID first and falls back to the passcode screen,
-resolving only on one of the two. Both factors are genuine — `promptTouchID` is the OS attesting
+a feature's: it tries Touch ID first and falls back to the passcode screen, resolving only on one
+of the two. It goes into `IAppContext.security`, which is what a settings change, a wallet
+removal or a device archive asks. `UnlockableSecuredEncryptedStorage` gets `secureEncryptedStorageGate`: the
+same check on macOS, and on Windows the Hello signature that opens the `secureEncrypted` key —
+there the store itself cannot be read without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips
+the keypad, not the prompt (`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
 presence, not us — but the **keychain item is not bound to either**, so a compromised renderer can
 simply not call the gate and read the scope anyway. Closing that is `SecAccessControl` with
 `kSecAccessControlUserPresence` on the `secureEncrypted` items, enforced by the SEP;

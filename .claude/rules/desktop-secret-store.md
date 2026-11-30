@@ -79,6 +79,14 @@ mobile uses `child('mobile')`, so it cannot collide with the `sync` tree. The lo
 biometry flag live in this node under the `encrypted` scope too — not in the plaintext `regular`
 file — so editing a file cannot reset the counter or enable biometry.
 
+**The passcode is stored as it is, not as a hash — decided 2026-11-30.** A hash would matter only to
+someone who already reads `encrypted`, which on Windows is anyone with a dump of main, and all it
+would hide from them is a code the user may reuse elsewhere. It hides it badly: four digits are ten
+thousand guesses and six a million, so even a memory-hard hash such as Argon2 falls in an hour or
+two for four digits and about a day for six on a laptop, and the lockout counter sits in the same
+scope, so it does not slow an offline search. Whoever got that far also holds `sync_key`. A hash
+would add code and a migration for a protection that small.
+
 **The accessibility is one constant, not a setting.** Both scopes are
 `WhenUnlockedThisDeviceOnly`: nothing in this app is worth reading while the Mac is locked, and a
 per-scope knob would only make it possible to pick the weaker class by accident. Mobile uses the
