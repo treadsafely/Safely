@@ -3,14 +3,17 @@ import path from 'node:path';
 
 import type { Logger } from '@safely/sync';
 
+import { EncryptedKeySession } from './encrypted-key-session';
 import { JsonStore } from './json-store';
 import { SealedCodec } from './sealed-codec';
-import { SealedKeySession } from './sealed-key-session';
+import { SealedHeaderFile } from './sealed-header-file';
+import { SecureEncryptedKeySession } from './secure-encrypted-key-session';
 import type { SecretBackend, SecretScope } from './types';
-import type { UnlockOutcome } from '../../shared/ipc';
+import type { SecureEncryptedOpenOutcome, UnlockOutcome } from '../../shared/ipc';
 import type { WindowsHello } from '../plugins/hello';
 
-const HEADER_FILE = 'sealed-key.json';
+const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
+const SECURE_ENCRYPTED_HEADER_FILE = 'sealed-secure-encrypted-key.json';
 
 const SCOPE_FILE: Record<SecretScope, string> = {
     encrypted: 'sealed-encrypted.json',
@@ -22,52 +25,94 @@ export class SealedBackend implements SecretBackend {
 
     public readonly secureEncrypted: JsonStore;
 
-    private readonly session: SealedKeySession;
+    private readonly encryptedSession: EncryptedKeySession;
 
-    private readonly headerPath: string;
+    private readonly secureEncryptedSession: SecureEncryptedKeySession;
+
+    private readonly encryptedHeaderPath: string;
+
+    private readonly secureEncryptedHeaderPath: string;
 
     constructor(
         private readonly hello: WindowsHello,
         directory: string,
-        logger: Logger
+        private readonly logger: Logger
     ) {
-        this.headerPath = path.join(directory, HEADER_FILE);
+        this.encryptedHeaderPath = path.join(directory, ENCRYPTED_HEADER_FILE);
+        this.secureEncryptedHeaderPath = path.join(directory, SECURE_ENCRYPTED_HEADER_FILE);
 
         const scopePaths: Record<SecretScope, string> = {
             encrypted: path.join(directory, SCOPE_FILE.encrypted),
             secureEncrypted: path.join(directory, SCOPE_FILE.secureEncrypted)
         };
 
-        this.session = new SealedKeySession(
+        this.encryptedSession = new EncryptedKeySession(
             hello,
-            this.headerPath,
-            Object.values(scopePaths),
+            new SealedHeaderFile(this.encryptedHeaderPath),
+            [...Object.values(scopePaths), this.secureEncryptedHeaderPath],
+            logger
+        );
+        this.secureEncryptedSession = new SecureEncryptedKeySession(
+            hello,
+            this.encryptedSession,
+            new SealedHeaderFile(this.secureEncryptedHeaderPath),
+            scopePaths.secureEncrypted,
+            () => this.secureEncrypted.clear(),
             logger
         );
         this.encrypted = new JsonStore(
             scopePaths.encrypted,
-            new SealedCodec(this.session, 'encrypted')
+            new SealedCodec(this.encryptedSession, 'encrypted')
         );
         this.secureEncrypted = new JsonStore(
             scopePaths.secureEncrypted,
-            new SealedCodec(this.session, 'secureEncrypted')
+            new SealedCodec(this.secureEncryptedSession, 'secureEncrypted'),
+            false
         );
     }
 
     public unlock(windowHandle: Buffer | null): Promise<UnlockOutcome> {
-        return this.session.unlock(windowHandle);
+        return this.encryptedSession.unlock(windowHandle);
+    }
+
+    public isFirstRun(): Promise<boolean> {
+        return this.encryptedSession.isFirstRun();
+    }
+
+    public openSecureEncrypted(
+        windowHandle: Buffer | null,
+        isWrite: boolean
+    ): Promise<SecureEncryptedOpenOutcome> {
+        return this.secureEncryptedSession.open(windowHandle, isWrite);
+    }
+
+    public lockSecureEncrypted(): void {
+        this.secureEncryptedSession.lock();
+    }
+
+    // best-effort: a process that could not be narrowed still runs, exactly as exposed as before
+    public protectProcess(processId: number | null): void {
+        try {
+            this.hello.protectProcess(processId);
+        } catch (error) {
+            this.logger.warn('a process was left open to the other processes of the user', error);
+        }
     }
 
     public async erase(): Promise<void> {
-        this.session.reset();
+        this.encryptedSession.reset();
+        this.secureEncryptedSession.lock();
 
-        const credentialName = await this.session.credentialName();
+        const credentialName = await this.encryptedSession.readCredentialName();
 
         await Promise.all([this.encrypted.erase(), this.secureEncrypted.erase()]);
-        await fs.rm(this.headerPath, { force: true });
+        await Promise.all([
+            fs.rm(this.secureEncryptedHeaderPath, { force: true }),
+            fs.rm(this.encryptedHeaderPath, { force: true })
+        ]);
 
         if (credentialName !== null) {
-            await this.session.discardCredential(credentialName);
+            await this.encryptedSession.discardCredential(credentialName);
         }
     }
 

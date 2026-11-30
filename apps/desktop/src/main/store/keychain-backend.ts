@@ -4,7 +4,7 @@ import type { Logger } from '@safely/sync';
 
 import { KeychainStore } from './keychain-store';
 import type { SecretBackend, SecretScope } from './types';
-import type { UnlockOutcome } from '../../shared/ipc';
+import type { SecureEncryptedOpenOutcome, UnlockOutcome } from '../../shared/ipc';
 import type { Keychain } from '../plugins/keychain';
 
 /* nothing to unlock: an item is readable whenever the code signature is ours, so the gate is the renderer's */
@@ -24,6 +24,22 @@ export class KeychainBackend implements SecretBackend {
 
     public unlock(): Promise<UnlockOutcome> {
         return Promise.resolve({ state: 'unlocked', isPresenceVerified: false });
+    }
+
+    public isFirstRun(): Promise<boolean> {
+        return Promise.resolve(false);
+    }
+
+    public openSecureEncrypted(): Promise<SecureEncryptedOpenOutcome> {
+        return Promise.resolve({ state: 'notRequired' });
+    }
+
+    public lockSecureEncrypted(): void {
+        // nothing is held between reads: the keychain answers each one on its own
+    }
+
+    public protectProcess(): void {
+        // macOS already keeps processes of the same user out of each other's memory
     }
 
     public async erase(): Promise<void> {

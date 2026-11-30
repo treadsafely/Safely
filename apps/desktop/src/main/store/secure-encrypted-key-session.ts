@@ -1,0 +1,233 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+
+import type { Logger } from '@safely/sync';
+
+import { credentialNameOf } from './encrypted-key-session';
+import type { EncryptedKeySession } from './encrypted-key-session';
+import { KeychainError } from './keychain-error';
+import { SealedHeaderFile } from './sealed-header-file';
+import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
+import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
+import type { SecureEncryptedOpenOutcome } from '../../shared/ipc';
+import type { WindowsHello } from '../plugins/hello';
+import { isMissingFile } from '../utils/missing-file';
+
+const KEY_INFO = 'safely-desktop-hello-secure-encrypted-v1';
+
+// the data key of the `secureEncrypted` scope: opened by a Hello signature per action, wiped on lock — see .claude/rules/desktop-secret-store-windows.md
+export class SecureEncryptedKeySession {
+    private key: Buffer | null = null;
+
+    private queue: Promise<unknown> = Promise.resolve();
+
+    private lockCount = 0;
+
+    constructor(
+        private readonly hello: WindowsHello,
+        private readonly primary: EncryptedKeySession,
+        private readonly headerFile: SealedHeaderFile,
+        private readonly scopePath: string,
+        private readonly initialiseScope: () => Promise<void>,
+        private readonly logger: Logger
+    ) {}
+
+    public getDataKey(): Buffer {
+        if (!this.key) {
+            throw new KeychainError('UNAVAILABLE');
+        }
+
+        return this.key;
+    }
+
+    public open(
+        windowHandle: Buffer | null,
+        isWrite: boolean
+    ): Promise<SecureEncryptedOpenOutcome> {
+        const lockCount = this.lockCount;
+        const outcome = this.queue.then(() =>
+            this.openOnce(windowHandle, isWrite, lockCount).catch(
+                (error: unknown): SecureEncryptedOpenOutcome => {
+                    this.logger.error('the secure scope could not be opened', error);
+                    this.wipe();
+
+                    return { state: 'failed' };
+                }
+            )
+        );
+
+        this.queue = outcome;
+
+        return outcome;
+    }
+
+    public lock(): void {
+        this.lockCount += 1;
+        this.wipe();
+    }
+
+    private wipe(): void {
+        this.key?.fill(0);
+        this.key = null;
+    }
+
+    private async openOnce(
+        windowHandle: Buffer | null,
+        isWrite: boolean,
+        lockCount: number
+    ): Promise<SecureEncryptedOpenOutcome> {
+        // a lock that came after the request must win, or nothing would ever wipe the key
+        if (lockCount !== this.lockCount) {
+            return { state: 'failed' };
+        }
+
+        if (this.key) {
+            return { state: 'opened' };
+        }
+
+        const read = await this.headerFile.read();
+
+        if (read.kind === 'unreadable') {
+            this.logger.warn('the secure scope header cannot be read');
+
+            return { state: 'lost' };
+        }
+
+        const hasScopeData = await this.hasScopeData();
+
+        if ((read.kind === 'present') !== hasScopeData) {
+            this.logger.warn('the secure scope header and its file do not come together');
+
+            return { state: 'lost' };
+        }
+
+        if (read.kind === 'absent' && !isWrite) {
+            return { state: 'absent' };
+        }
+
+        const installId = await this.primary.readInstallId();
+
+        if (installId === null) {
+            return { state: 'lost' };
+        }
+
+        if (read.kind === 'present' && read.header.installId !== installId) {
+            return { state: 'mismatch' };
+        }
+
+        const key =
+            read.kind === 'present'
+                ? await this.unwrapKey(read.header, windowHandle)
+                : await this.createKey(installId, windowHandle);
+
+        if (!Buffer.isBuffer(key)) {
+            return { state: key };
+        }
+
+        if (lockCount !== this.lockCount) {
+            key.fill(0);
+
+            return { state: 'failed' };
+        }
+
+        this.key = key;
+
+        // the header never stays without its file: a later open would read that pair as a loss
+        if (read.kind === 'absent') {
+            await this.initialiseScope();
+        }
+
+        return { state: 'opened' };
+    }
+
+    private async unwrapKey(
+        header: SealedHeader,
+        windowHandle: Buffer | null
+    ): Promise<Buffer | FailureState> {
+        const signature = await this.sign(header, windowHandle);
+
+        if (!Buffer.isBuffer(signature)) {
+            return signature;
+        }
+
+        const wrappingKey = deriveWrappingKey(signature, header, KEY_INFO);
+
+        try {
+            const key = unwrap(wrappingKey, header);
+
+            if (!key) {
+                this.logger.warn('the secure scope header does not open with this signature');
+
+                return 'mismatch';
+            }
+
+            return key;
+        } finally {
+            wrappingKey.fill(0);
+            signature.fill(0);
+        }
+    }
+
+    private async createKey(
+        installId: string,
+        windowHandle: Buffer | null
+    ): Promise<Buffer | FailureState> {
+        const draft = SealedHeaderFile.draft(installId);
+        const signature = await this.sign(draft, windowHandle);
+
+        if (!Buffer.isBuffer(signature)) {
+            return signature;
+        }
+
+        const wrappingKey = deriveWrappingKey(signature, draft, KEY_INFO);
+
+        try {
+            const key = randomBytes(DATA_KEY_LENGTH);
+            await this.headerFile.write({
+                ...draft,
+                wrappedDataKey: wrap(wrappingKey, draft, key)
+            });
+
+            return key;
+        } finally {
+            wrappingKey.fill(0);
+            signature.fill(0);
+        }
+    }
+
+    // always `open`: the credential is the launch-time one, this session never creates its own
+    private async sign(
+        draft: SealedHeaderDraft,
+        windowHandle: Buffer | null
+    ): Promise<Buffer | FailureState> {
+        const signed = await this.hello.sign(
+            credentialNameOf(draft.installId),
+            'open',
+            Buffer.from(draft.challenge, 'base64'),
+            windowHandle
+        );
+
+        if (signed.status === 'signed') {
+            return signed.signature;
+        }
+
+        return signed.status === 'notFound' ? 'lost' : signed.status;
+    }
+
+    private async hasScopeData(): Promise<boolean> {
+        try {
+            return (await fs.stat(this.scopePath)).size > 0;
+        } catch (error) {
+            if (isMissingFile(error)) {
+                return false;
+            }
+
+            throw error;
+        }
+    }
+}
+
+type FailureState = Exclude<
+    SecureEncryptedOpenOutcome['state'],
+    'notRequired' | 'opened' | 'absent'
+>;

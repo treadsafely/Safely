@@ -29,6 +29,10 @@ export function createSecretBackend(directory) {
         encrypted,
         secureEncrypted,
         unlock: () => Promise.resolve({ state: 'unlocked', isPresenceVerified: false }),
+        isFirstRun: () => Promise.resolve(false),
+        openSecureEncrypted: () => Promise.resolve({ state: 'notRequired' }),
+        lockSecureEncrypted: () => undefined,
+        protectProcess: () => undefined,
         erase: () => Promise.all([encrypted.clear(), secureEncrypted.clear()]).then(() => undefined),
         isPresenceCheckAvailable: () => Promise.resolve(canPromptTouchID()),
         verifyPresence: async (_windowHandle, reason) => {
