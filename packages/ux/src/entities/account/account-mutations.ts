@@ -50,7 +50,7 @@ import {
     useClearActiveAccountLocalStorage
 } from './local-storage';
 import { accountStore } from './sync-storage/account-store';
-import type { IPushSubscriptionSyncer } from '../../shared';
+import type { IPushSubscriptionSyncer, IUnlockableSecuredEncryptedStorage } from '../../shared';
 import {
     AccountDataKey,
     BaseSecureSecretEncryptor,
@@ -355,7 +355,8 @@ export function useCreateAccount(options?: { setActive?: boolean }) {
 }
 
 function useConnectorMutation<TVars>(
-    createConnector: (vars: TVars) => Promise<RawOnboardingConnector<SyncedStorageStructure>>
+    createConnector: (vars: TVars) => Promise<RawOnboardingConnector<SyncedStorageStructure>>,
+    afterOnboarded?: (account: SyncAccount, vars: TVars) => Promise<void>
 ) {
     const logger = useLogger('account-connect');
 
@@ -377,10 +378,14 @@ function useConnectorMutation<TVars>(
 
             return {
                 connectionString: connector.data.toString('base64url'),
-                onboardedPromise: connector.waitForCompletion().then(onboarded => ({
-                    account: onboarded.account,
-                    inviterIkPubHex: onboarded.inviterIkPub?.toString('hex') ?? null
-                })),
+                onboardedPromise: connector.waitForCompletion().then(async onboarded => {
+                    await afterOnboarded?.(onboarded.account, vars);
+
+                    return {
+                        account: onboarded.account,
+                        inviterIkPubHex: onboarded.inviterIkPub?.toString('hex') ?? null
+                    };
+                }),
                 abort() {
                     connector.abort();
                 }
@@ -409,11 +414,27 @@ function useConnectorMutation<TVars>(
 }
 
 export function useCreateExistingAccountConnector() {
+    const { storage } = useAppContext();
     const factory = useAccountsFactory();
+    const logger = useLogger('account-connect');
 
     return useConnectorMutation(
-        ({ secureEncryptedStorage }: { secureEncryptedStorage: ITreeStorage }) =>
-            factory.connectToExistingSyncAccount(secureEncryptedStorage)
+        ({
+            secureEncryptedStorage
+        }: {
+            secureEncryptedStorage: IUnlockableSecuredEncryptedStorage;
+        }) => factory.connectToExistingSyncAccount(secureEncryptedStorage),
+        async (account, { secureEncryptedStorage }) => {
+            if (secureEncryptedStorage.isLocked) {
+                return;
+            }
+
+            try {
+                await new AccountDataKey(account, storage.sync).create(secureEncryptedStorage);
+            } catch (error) {
+                logger.warn('the account data key was not derived at sign-in', error);
+            }
+        }
     );
 }
 

@@ -112,8 +112,11 @@ Child keys are derived from the Master Key.
 - **Account data key:** A client-derived MasterKey key (section 1.2, domain `account-data-key`) that encrypts data in
   synchronized state that the application must read without user interaction, with the payload format of section 4.2.
   Every device of the account derives the same key, so data encrypted on one device opens on another. A device derives
-  it while the MasterKey is already unlocked when it creates the account; a device that holds the account without it
-  (onboarding, or an account created before the key existed) derives it once without a user-presence check. The key is
+  it while the MasterKey is already unlocked: when it creates the account, or at the end of onboarding, before the
+  storage the onboarding opened is closed. A device that still holds the account without it (an account created or
+  onboarded before the key existed, or an onboarding interrupted before the key was stored) derives it once without a
+  user-presence check; on a platform whose secure storage cannot be read without the user, that derivation raises the
+  platform prompt. The key is
   then cached in operational storage, inside the account's own storage node, so deleting the account removes it. It is
   an operational key: it MUST NOT protect anything that can move funds or authorize account operations. Today it
   encrypts the Flame view key.
