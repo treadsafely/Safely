@@ -12,8 +12,10 @@ import {
     sCameraAccessGranted,
     sCameraAccessStatus,
     sDeepLinkUrl,
+    sIsFirstRun,
     sIsFullScreen,
     sLogLines,
+    sSecureEncryptedOpenOutcome,
     sUnlockOutcome
 } from '../shared/ipc';
 
@@ -113,6 +115,17 @@ const bridge: DesktopBridge = {
     secretStore: {
         async unlock() {
             return sUnlockOutcome.parse(await ipcRenderer.invoke(IPC_CHANNEL.secretStore.unlock));
+        },
+        async isFirstRun() {
+            return sIsFirstRun.parse(await ipcRenderer.invoke(IPC_CHANNEL.secretStore.isFirstRun));
+        },
+        async openSecureEncrypted(isWrite: boolean) {
+            return sSecureEncryptedOpenOutcome.parse(
+                await ipcRenderer.invoke(IPC_CHANNEL.secretStore.openSecureEncrypted, { isWrite })
+            );
+        },
+        async lockSecureEncrypted(): Promise<void> {
+            await ipcRenderer.invoke(IPC_CHANNEL.secretStore.lockSecureEncrypted);
         }
     },
 

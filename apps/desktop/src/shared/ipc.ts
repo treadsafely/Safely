@@ -26,7 +26,10 @@ export const IPC_CHANNEL = {
     },
 
     secretStore: {
-        unlock: 'safely:secret-store:unlock'
+        unlock: 'safely:secret-store:unlock',
+        isFirstRun: 'safely:secret-store:is-first-run',
+        openSecureEncrypted: 'safely:secret-store:open-secure-encrypted',
+        lockSecureEncrypted: 'safely:secret-store:lock-secure-encrypted'
     },
 
     camera: {
@@ -126,3 +129,22 @@ export const sUnlockOutcome = z.discriminatedUnion('state', [
 ]);
 export type UnlockOutcome = z.infer<typeof sUnlockOutcome>;
 export type UnlockFailure = Exclude<UnlockOutcome['state'], 'unlocked'>;
+
+export const sIsFirstRun = z.boolean();
+
+export const sSecureEncryptedOpenRequest = z.object({ isWrite: z.boolean() });
+
+// `absent` is a scope nothing was ever written to: a read of it answers empty and raises no prompt
+export const sSecureEncryptedOpenOutcome = z.object({
+    state: z.enum([
+        'notRequired',
+        'opened',
+        'absent',
+        'unsupported',
+        'cancelled',
+        'lost',
+        'mismatch',
+        'failed'
+    ])
+});
+export type SecureEncryptedOpenOutcome = z.infer<typeof sSecureEncryptedOpenOutcome>;

@@ -13,7 +13,7 @@ import { logStore, mainLogger } from './logger';
 import { installApplicationMenu } from './menu';
 import { useSeparateDevUserData } from './paths';
 import { hardenSession, hardenWebContents } from './security';
-import { createStores, getStore } from './store';
+import { createStores, getSecretBackend, getStore } from './store';
 import { createMainWindow } from './window';
 import { WindowStateStore } from './window-state';
 import { IPC_CHANNEL } from '../shared/ipc';
@@ -73,6 +73,19 @@ async function attachMainWindow(): Promise<BrowserWindow> {
         }
     });
 
+    // the renderer counts who holds the secure scope open; a renderer that is gone or starting over holds nothing
+    window.webContents.on('did-start-navigation', details => {
+        if (details.isMainFrame && !details.isSameDocument) {
+            getSecretBackend().lockSecureEncrypted();
+        }
+    });
+    window.webContents.on('render-process-gone', () => getSecretBackend().lockSecureEncrypted());
+
+    // per committed navigation: a reload or a crash may bring a new renderer process
+    window.webContents.on('did-navigate', () => {
+        getSecretBackend().protectProcess(window.webContents.getOSProcessId());
+    });
+
     window.on('enter-full-screen', () => notifyFullScreen(true));
     window.on('leave-full-screen', () => notifyFullScreen(false));
 
@@ -126,6 +139,7 @@ if (!app.requestSingleInstanceLock()) {
             hardenSession(devServerUrl);
             /* Before the handlers: an IPC call that arrives without a store must not be served. */
             createStores();
+            getSecretBackend().protectProcess(null);
             logStore.cleanup();
             registerIpcHandlers(() => mainWindow, deepLinks);
 
