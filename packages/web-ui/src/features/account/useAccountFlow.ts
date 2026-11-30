@@ -61,6 +61,8 @@ export function useAccountFlow(props: AccountFlowProps) {
         signInStorage.current = null;
     }, []);
 
+    useEffect(() => closeSignInStorage, [closeSignInStorage]);
+
     const addStep: AddAccountStep | null = isAddOpen ? (innerAddStep ?? 'menu') : null;
 
     const resetSignIn = signIn.reset;

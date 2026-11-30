@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { MnemonicResource, PortfolioNetworkType } from '@safely/core';
 import { OnboardingAbortedError } from '@safely/sync';
@@ -9,6 +9,7 @@ import type {
     OnboardedAccount
 } from '@safely/ux';
 import {
+    SecurityCheckCancelledError,
     useAccountConnectedCallback,
     useAppContext,
     useCreateAccount,
@@ -25,6 +26,7 @@ import { useLedgerFlow } from '@safely/web-ui';
 import { ROUTE } from '../../shared';
 import { isBiometryAvailable } from '../biometry';
 import { usePasscode } from '../passcode';
+import { useSecureEncryptedStoreLease } from '../secret-store';
 
 export type OnboardingStep =
     'import' | 'watch' | 'ledger' | 'signIn' | 'signInSuccess' | 'passcode' | 'biometry';
@@ -57,6 +59,7 @@ export function useOnboardingFlow() {
 
     const hasAccount = useHasAccount();
     const signIn = useCreateExistingAccountConnector();
+    const secureEncryptedStoreLease = useSecureEncryptedStoreLease();
     const toLedgerFirstPortfolio = useLedgerFirstPortfolio();
     const signInStorage = useRef<IUnlockableSecuredEncryptedStorage | null>(null);
 
@@ -68,6 +71,8 @@ export function useOnboardingFlow() {
         signInStorage.current?.[Symbol.dispose]();
         signInStorage.current = null;
     }, []);
+
+    useEffect(() => closeSignInStorage, [closeSignInStorage]);
 
     const close = useCallback(() => {
         source.current = null;
@@ -126,18 +131,23 @@ export function useOnboardingFlow() {
         signInStorage.current = secureEncryptedStorage;
 
         try {
+            // opened for writing now, on the click: left to the first write, the platform prompt would come up when the other device scans
+            await secureEncryptedStoreLease.open(true);
             await signIn.mutateAsync({ secureEncryptedStorage });
         } catch (error) {
             closeSignInStorage();
 
-            if (!(error instanceof OnboardingAbortedError)) {
+            if (
+                !(error instanceof OnboardingAbortedError) &&
+                !(error instanceof SecurityCheckCancelledError)
+            ) {
                 errorToast(error);
             }
             return;
         }
 
         setStep('signIn');
-    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast]);
+    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreLease]);
 
     const onAccountConnected = useCallback(
         (onboarded: OnboardedAccount) => {
