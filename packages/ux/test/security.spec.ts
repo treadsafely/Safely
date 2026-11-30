@@ -148,6 +148,93 @@ describe('UnlockableSecuredEncryptedStorage', () => {
     });
 });
 
+describe('UnlockableSecuredEncryptedStorage holding the platform storage open', () => {
+    let holders: number;
+    let security: Security;
+    let secured: UnlockableSecuredEncryptedStorage;
+
+    beforeEach(() => {
+        holders = 0;
+        security = {
+            check: vi.fn(async () => undefined),
+            retain: vi.fn(() => {
+                holders += 1;
+            }),
+            release: vi.fn(() => {
+                holders -= 1;
+            })
+        };
+        secured = new UnlockableSecuredEncryptedStorage(createMemoryStorage(), security);
+    });
+
+    it('holds only for the length of one operation while locked', async () => {
+        await secured.setItem('a', '1');
+        await secured.getItem('a');
+
+        expect(security.retain).toHaveBeenCalledTimes(2);
+        expect(holders).toBe(0);
+    });
+
+    it('is already holding when the check runs', async () => {
+        let holdersAtCheck = -1;
+        vi.mocked(security.check).mockImplementation(async () => {
+            holdersAtCheck = holders;
+        });
+
+        await secured.getItem('a');
+
+        expect(holdersAtCheck).toBe(1);
+    });
+
+    it('holds from unlock() until dispose, across operations', async () => {
+        await secured.unlock();
+        await secured.setItem('a', '1');
+        await secured.getItem('a');
+
+        expect(security.retain).toHaveBeenCalledTimes(1);
+        expect(holders).toBe(1);
+
+        secured[Symbol.dispose]();
+
+        expect(holders).toBe(0);
+    });
+
+    it('holds from UNSAFE_SKIP_SECURITY_CHECK_unlock() until dispose', async () => {
+        secured.UNSAFE_SKIP_SECURITY_CHECK_unlock();
+        await secured.getItem('a');
+
+        expect(holders).toBe(1);
+
+        secured[Symbol.dispose]();
+
+        expect(holders).toBe(0);
+    });
+
+    it('releases once however many times it is disposed', async () => {
+        await secured.unlock();
+        secured[Symbol.dispose]();
+        secured[Symbol.dispose]();
+
+        expect(holders).toBe(0);
+    });
+
+    it('releases when the unlock check is refused', async () => {
+        vi.mocked(security.check).mockRejectedValueOnce(new Error('denied'));
+
+        await expect(secured.unlock()).rejects.toThrow('denied');
+
+        expect(holders).toBe(0);
+    });
+
+    it('releases when a locked operation fails', async () => {
+        vi.mocked(security.check).mockRejectedValueOnce(new Error('denied'));
+
+        await expect(secured.getItem('a')).rejects.toThrow('denied');
+
+        expect(holders).toBe(0);
+    });
+});
+
 describe('UnlockableSecureSecretEncryptor', () => {
     function createSyncEncryptor(): IVaultSecretEncryptor {
         return {
