@@ -3,7 +3,6 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { FileCodec } from './json-store';
 import { plainJsonCodec } from './json-store';
 import { KeychainError } from './keychain-error';
-import type { SealedKeySession } from './sealed-key-session';
 import type { SecretScope } from './types';
 
 const FORMAT_VERSION = 1;
@@ -11,15 +10,19 @@ const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
 const HEADER_LENGTH = 1 + NONCE_LENGTH;
 
+export interface DataKeyHolder {
+    getDataKey(): Buffer;
+}
+
 export class SealedCodec implements FileCodec {
     constructor(
-        private readonly session: SealedKeySession,
+        private readonly session: DataKeyHolder,
         private readonly scope: SecretScope
     ) {}
 
     public encode(data: Map<string, string>): string {
         const nonce = randomBytes(NONCE_LENGTH);
-        const cipher = createCipheriv('aes-256-gcm', this.session.dataKey(), nonce);
+        const cipher = createCipheriv('aes-256-gcm', this.session.getDataKey(), nonce);
 
         cipher.setAAD(this.associatedData());
 
@@ -37,7 +40,7 @@ export class SealedCodec implements FileCodec {
     }
 
     public decode(content: string): Map<string, string> {
-        const key = this.session.dataKey();
+        const key = this.session.getDataKey();
 
         if (content === '') {
             return new Map();
@@ -60,7 +63,11 @@ export class SealedCodec implements FileCodec {
         try {
             const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 
-            return plainJsonCodec.decode(plaintext.toString('utf8'));
+            try {
+                return plainJsonCodec.decode(plaintext.toString('utf8'));
+            } finally {
+                plaintext.fill(0);
+            }
         } catch (cause) {
             throw new KeychainError('CORRUPT', { cause });
         }

@@ -1,21 +1,19 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { z } from 'zod';
 
 import type { Logger } from '@safely/sync';
 
 import { KeychainError } from './keychain-error';
+import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
 import type { UnlockOutcome } from '../../shared/ipc';
 import type { HelloSignResult, WindowsHello } from '../plugins/hello';
 import { writeFileAtomic } from '../utils/atomic-file';
 import { isMissingFile } from '../utils/missing-file';
 
 const HEADER_VERSION = 1;
-const KEY_INFO = 'safely-desktop-hello-v1';
-const DATA_KEY_LENGTH = 32;
+const KEY_INFO = 'safely-desktop-hello-encrypted-v1';
 const CHALLENGE_LENGTH = 32;
-const NONCE_LENGTH = 12;
-const TAG_LENGTH = 16;
 const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';
 
 const sHeader = z.object({
@@ -32,8 +30,8 @@ type HeaderRead = { kind: 'absent' } | { kind: 'unreadable' } | { kind: 'present
 
 export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX + installId;
 
-/* the data key of both sealed scopes: unwrapped once per launch, held until quit — see .claude/rules/desktop-secret-store-windows.md */
-export class SealedKeySession {
+/* the data key of the `encrypted` scope: unwrapped once per launch, held until quit — see .claude/rules/desktop-secret-store-windows.md */
+export class EncryptedKeySession {
     private key: Buffer | null = null;
 
     private pending: Promise<UnlockOutcome> | null = null;
@@ -45,7 +43,7 @@ export class SealedKeySession {
         private readonly logger: Logger
     ) {}
 
-    public dataKey(): Buffer {
+    public getDataKey(): Buffer {
         if (!this.key) {
             throw new KeychainError('UNAVAILABLE');
         }
@@ -79,10 +77,22 @@ export class SealedKeySession {
         this.key = null;
     }
 
-    public async credentialName(): Promise<string | null> {
+    public async isFirstRun(): Promise<boolean> {
         const read = await this.readHeader();
 
-        return read.kind === 'present' ? credentialNameOf(read.header.installId) : null;
+        return read.kind === 'absent' && !(await this.hasScopeData());
+    }
+
+    public async readInstallId(): Promise<string | null> {
+        const read = await this.readHeader();
+
+        return read.kind === 'present' ? read.header.installId : null;
+    }
+
+    public async readCredentialName(): Promise<string | null> {
+        const installId = await this.readInstallId();
+
+        return installId === null ? null : credentialNameOf(installId);
     }
 
     /* best-effort: an orphaned credential is harmless, it only piles up in the NGC container */
@@ -132,7 +142,7 @@ export class SealedKeySession {
             return { state: outcomeOf(signed.status, 'present') };
         }
 
-        const wrappingKey = deriveWrappingKey(signed.signature, header);
+        const wrappingKey = deriveWrappingKey(signed.signature, header, KEY_INFO);
 
         try {
             const key = unwrap(wrappingKey, header);
@@ -175,7 +185,7 @@ export class SealedKeySession {
                 return { state: outcomeOf(signed.status, 'absent') };
             }
 
-            const wrappingKey = deriveWrappingKey(signed.signature, draft);
+            const wrappingKey = deriveWrappingKey(signed.signature, draft, KEY_INFO);
 
             try {
                 const key = randomBytes(DATA_KEY_LENGTH);
@@ -245,52 +255,4 @@ function outcomeOf(
     }
 
     return status;
-}
-
-function deriveWrappingKey(signature: Buffer, draft: HeaderDraft): Buffer {
-    return Buffer.from(
-        hkdfSync(
-            'sha256',
-            signature,
-            Buffer.from(draft.challenge, 'base64'),
-            KEY_INFO,
-            DATA_KEY_LENGTH
-        )
-    );
-}
-
-const associatedData = (draft: HeaderDraft): Buffer =>
-    Buffer.from(`${draft.version}\u0000${draft.installId}\u0000${draft.challenge}`, 'utf8');
-
-function wrap(wrappingKey: Buffer, draft: HeaderDraft, key: Buffer): string {
-    const nonce = randomBytes(NONCE_LENGTH);
-    const cipher = createCipheriv('aes-256-gcm', wrappingKey, nonce);
-
-    cipher.setAAD(associatedData(draft));
-
-    const ciphertext = Buffer.concat([cipher.update(key), cipher.final()]);
-
-    return Buffer.concat([nonce, ciphertext, cipher.getAuthTag()]).toString('base64');
-}
-
-function unwrap(wrappingKey: Buffer, header: Header): Buffer | null {
-    const blob = Buffer.from(header.wrappedDataKey, 'base64');
-
-    if (blob.length !== NONCE_LENGTH + DATA_KEY_LENGTH + TAG_LENGTH) {
-        return null;
-    }
-
-    const decipher = createDecipheriv('aes-256-gcm', wrappingKey, blob.subarray(0, NONCE_LENGTH));
-
-    decipher.setAAD(associatedData(header));
-    decipher.setAuthTag(blob.subarray(blob.length - TAG_LENGTH));
-
-    try {
-        return Buffer.concat([
-            decipher.update(blob.subarray(NONCE_LENGTH, blob.length - TAG_LENGTH)),
-            decipher.final()
-        ]);
-    } catch {
-        return null;
-    }
 }

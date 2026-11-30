@@ -49,7 +49,8 @@ export class JsonStore implements Store {
 
     constructor(
         private readonly filePath: string,
-        private readonly codec: FileCodec = plainJsonCodec
+        private readonly codec: FileCodec = plainJsonCodec,
+        private readonly isReadCached = true
     ) {}
 
     public async get(key: string): Promise<string | null> {
@@ -110,9 +111,13 @@ export class JsonStore implements Store {
                 return this.data;
             }
 
-            this.data = await readStore(this.filePath, this.codec);
+            const data = await readStore(this.filePath, this.codec);
 
-            return this.data;
+            if (this.isReadCached) {
+                this.data = data;
+            }
+
+            return data;
         });
     }
 
@@ -125,7 +130,9 @@ export class JsonStore implements Store {
 
             await writeFileAtomic(this.filePath, this.codec.encode(next));
 
-            this.data = next;
+            if (this.isReadCached) {
+                this.data = next;
+            }
         });
     }
 

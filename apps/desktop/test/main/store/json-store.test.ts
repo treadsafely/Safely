@@ -145,4 +145,26 @@ describe('JsonStore', () => {
         expect(await fs.readFile(filePath, 'utf8')).toBe('answer=42');
         expect(await new JsonStore(filePath, codec).get('answer')).toBe('42');
     });
+
+    it('reads the file again on every call when the read cache is off', async () => {
+        let decodes = 0;
+        const codec: FileCodec = {
+            encode: data => JSON.stringify(Object.fromEntries(data)),
+            decode: content => {
+                decodes += 1;
+
+                return new Map(
+                    Object.entries(content === '' ? {} : (JSON.parse(content) as object))
+                ) as Map<string, string>;
+            }
+        };
+        const store = new JsonStore(filePath, codec, false);
+
+        await store.set('answer', '42');
+        decodes = 0;
+
+        expect(await store.get('answer')).toBe('42');
+        expect(await store.get('answer')).toBe('42');
+        expect(decodes).toBe(2);
+    });
 });
