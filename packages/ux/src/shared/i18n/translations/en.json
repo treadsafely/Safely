@@ -107,6 +107,15 @@
             "message": "Wallets and accounts stored in Safely on this PC will be removed. You will need your recovery phrase or another linked device to get them back.",
             "confirm": "Erase",
             "cancel": "Cancel"
+        },
+        "consent": {
+            "title": "Protected by Windows Hello",
+            "description": "Safely locks your wallet data with Windows Hello. You'll confirm with it each time you open the app and before important actions.",
+            "warning": {
+                "title": "Don't reset or turn off Windows Hello",
+                "description": "If you do, Safely's data on this PC is lost for good."
+            },
+            "acknowledgement": "I understand that if I reset or turn off Windows Hello, Safely's data on this PC is lost for good and can be restored only with my recovery phrase or another linked device."
         }
     },
     "logs": {

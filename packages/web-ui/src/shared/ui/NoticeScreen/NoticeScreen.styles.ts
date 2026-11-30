@@ -40,7 +40,8 @@ export const textStyles = css({
     flexDirection: 'column',
     alignItems: 'center',
     gap: '8',
-    whiteSpace: 'pre-line'
+    whiteSpace: 'pre-line',
+    textWrap: 'balance'
 });
 
 export const actionsStyles = css({
