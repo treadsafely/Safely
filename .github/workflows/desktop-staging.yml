@@ -42,7 +42,9 @@ jobs:
       ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
 
   # Its own group: a Windows build never waits behind, or evicts, a TestFlight upload.
+  # Skipped until the Store identity exists as repository variables: without it the build can only fail.
   pipeline-windows:
+    if: ${{ vars.DESKTOP_MSIX_IDENTITY_NAME != '' && vars.DESKTOP_MSIX_PUBLISHER != '' && vars.DESKTOP_MSIX_PUBLISHER_DISPLAY_NAME != '' }}
     concurrency:
       group: desktop-build-windows
       cancel-in-progress: false

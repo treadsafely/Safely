@@ -337,8 +337,10 @@ local build with a development certificate it creates.
   on `right`. Tuned on real hardware, not here.
 - `.github/workflows/desktop-build-windows.yml`, called by `desktop-staging.yml` in its own
   concurrency group, builds the package on `windows-latest` and keeps it as a run artifact for three
-  days. No upload to the Store yet: the first submissions are by hand in Partner Center, to a
-  private audience, then package flights.
+  days. The job is skipped while any of the three `DESKTOP_MSIX_*` repository variables is unset —
+  the identity is Partner Center's, and without it the build could only fail. No upload to the
+  Store yet: the first submissions are by hand in Partner Center, to a private audience, then
+  package flights.
 
 ## Not measured yet
 

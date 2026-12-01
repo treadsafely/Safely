@@ -326,7 +326,9 @@ release with the build already uploaded. The other is
 `desktop-release.yml`'s `release` failing after a good upload: "Re-run failed jobs" there re-runs
 only it and the report, since the called pipeline succeeded — the number is spent and recorded, the
 package sits in the run's artifact for 3 days, and a full re-run would upload a second build for
-nothing.
+nothing. A third is the Windows package (`desktop-build-windows.yml`) failing while the macOS
+pipeline succeeded: "Re-run failed jobs" rebuilds only the package, which has no counter, where a
+full re-run would upload a second TestFlight build of the same commit; its Slack report says so.
 
 Two outcomes leave the counter behind a number Apple already holds, and the next run then fails
 validation as a duplicate build: `upload` failing after App Store Connect took the package (an
