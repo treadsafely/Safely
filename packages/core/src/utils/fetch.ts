@@ -2,10 +2,6 @@ import { z } from 'zod';
 
 import type { Logger } from '@safely/sync';
 
-export interface RequestSigner {
-    sign(method: string, pathWithQuery: string, body: string): Promise<string>;
-}
-
 export class ApiError extends Error {
     public readonly name: string = 'ApiError';
 
@@ -39,18 +35,14 @@ export class ApiClient {
 
     protected readonly logger?: Logger;
 
-    protected readonly signer?: RequestSigner;
-
     constructor(
         protected readonly apiName: string,
         protected readonly baseUrl: string,
         headers: Record<string, string> = {},
-        logger?: Logger,
-        signer?: RequestSigner
+        logger?: Logger
     ) {
         this.headers = { ...headers };
         this.logger = logger?.child(apiName);
-        this.signer = signer;
     }
 
     public toJSON(): string {
@@ -60,12 +52,10 @@ export class ApiClient {
     protected async getJson<T extends z.ZodTypeAny, Q extends object>(
         path: string,
         schema: T,
-        query?: Q,
-        opts?: { sign?: boolean }
+        query?: Q
     ): Promise<z.infer<T>> {
         const url = this.buildUrl(path, query);
-        const headers = await this.authHeaders('GET', url, '', opts);
-        const response = await this.performFetch(url, { method: 'GET', headers });
+        const response = await this.performFetch(url, { method: 'GET' });
         return await this.parseAndValidate(response, schema);
     }
 
@@ -88,26 +78,19 @@ export class ApiClient {
         path: string,
         body: unknown,
         schema: T,
-        query?: object,
-        opts?: { sign?: boolean }
+        query?: object
     ): Promise<z.infer<T>>;
     protected async postJson<T extends z.ZodTypeAny>(
         path: string,
         body: unknown,
         schema?: T,
-        query?: object,
-        opts?: { sign?: boolean }
+        query?: object
     ): Promise<z.infer<T> | void> {
         const url = this.buildUrl(path, query);
-        const bodyString = JSON.stringify(body);
-        const headers = {
-            'Content-Type': 'application/json',
-            ...(await this.authHeaders('POST', url, bodyString, opts))
-        };
         const response = await this.performFetch(url, {
             method: 'POST',
-            headers,
-            body: bodyString
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
         });
 
         if (!schema) {
@@ -159,18 +142,6 @@ export class ApiClient {
         const response = await this.performFetch(url, { method: 'DELETE' });
 
         if (!response.ok) await this.parseAndThrow(response);
-    }
-
-    private async authHeaders(
-        method: string,
-        url: string,
-        body: string,
-        opts?: { sign?: boolean }
-    ): Promise<Record<string, string>> {
-        if (!opts?.sign || !this.signer) return {};
-        const parsed = new URL(url);
-        const pathWithQuery = parsed.pathname + parsed.search;
-        return { Authorization: await this.signer.sign(method, pathWithQuery, body) };
     }
 
     private buildUrl(path: string, query?: object): string {

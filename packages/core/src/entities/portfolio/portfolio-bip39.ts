@@ -6,7 +6,6 @@ import {
     sPortfolioBip39
 } from '@safely/sync-storage';
 
-import type { ReadOnlyCredential } from '../auth-cert';
 import type { IDerivation } from '../derivation';
 import { Derivation, DerivationChainItemBtcSeed } from '../derivation';
 import type { IPortfolioBip39, PortfolioSecretRevealedStatus } from './I-portfolio';
@@ -220,21 +219,6 @@ export class PortfolioBip39 implements IPortfolioBip39 {
 
     public getMnemonic(): Promise<string[]> {
         return this.mnemonicVault.getMnemonic();
-    }
-
-    public async createReadOnlyCredential(
-        encryptor: ISecureSecretEncryptor,
-        derivationIndex: number = this.derivations[0].index
-    ): Promise<ReadOnlyCredential> {
-        const vault = new MnemonicVault(encryptor, this.mnemonicVault.encryptedSecret);
-        const seedProducer = new BtcBip39SeedProducer(vault);
-
-        return DerivationChainItemBtcSeed.createReadOnlyCredential({
-            seedProducer,
-            walletType: BtcWalletType.NATIVE_SEGWIT,
-            network: this.networkType,
-            derivationIndex
-        });
     }
 
     public toJSON(): SPortfolioBip39 {

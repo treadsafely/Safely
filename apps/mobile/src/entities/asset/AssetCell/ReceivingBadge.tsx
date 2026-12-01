@@ -11,13 +11,7 @@ import { Text, TouchableOpacity } from '@mobile/shared/ui';
 
 import { styles } from './ReceivingBadge.styles';
 
-export const ReceivingBadges = ({
-    utxos,
-    purchaseTxids
-}: {
-    utxos: BtcApiUtxoWithOptionalTx[];
-    purchaseTxids: ReadonlySet<string>;
-}) => {
+export const ReceivingBadges = ({ utxos }: { utxos: BtcApiUtxoWithOptionalTx[] }) => {
     const { t } = useTranslation();
     const formatter = useNumberFormatter();
     const navigation = useNavigation();
@@ -50,14 +44,9 @@ export const ReceivingBadges = ({
                     onPress={() => handleReceivingPress(u)}
                 >
                     <Text variant="bodyM" color="primary">
-                        {t(
-                            purchaseTxids.has(u.txid)
-                                ? 'pendingFunds.purchase'
-                                : 'pendingFunds.receiving',
-                            {
-                                amount: BtcAssetAmount.fromWeiAmount(u.value).format(formatter)
-                            }
-                        )}
+                        {t('pendingFunds.receiving', {
+                            amount: BtcAssetAmount.fromWeiAmount(u.value).format(formatter)
+                        })}
                     </Text>
                 </TouchableOpacity>
             ))}

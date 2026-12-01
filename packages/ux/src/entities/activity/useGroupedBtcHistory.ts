@@ -1,21 +1,19 @@
-import type { InfiniteData } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { groupByDateWithPending } from '@safely/core';
 
 import { isActivityItemPending } from './pending';
 import type {
-    BtcHistoryItem,
+    BtcActivityItem,
+    BtcHistoryData,
     BtcHistoryItemsDatedGroup,
-    BtcHistoryPage,
-    IBtcHistoryFilters,
-    IBtcHistoryPageParam
+    IBtcHistoryFilters
 } from './types';
 import { useBtcHistory } from './useBtcHistory';
 
 export function useGroupedBtcHistory(filters: IBtcHistoryFilters = {}) {
     return useBtcHistory<BtcHistoryItemsDatedGroup[]>(filters, {
-        select: useCallback((data: InfiniteData<BtcHistoryPage, IBtcHistoryPageParam>) => {
+        select: useCallback((data: BtcHistoryData) => {
             if (!data?.pages?.length) {
                 return [];
             }
@@ -27,7 +25,7 @@ export function useGroupedBtcHistory(filters: IBtcHistoryFilters = {}) {
     });
 }
 
-export function groupBtcActivityItems(items: BtcHistoryItem[]): BtcHistoryItemsDatedGroup[] {
+export function groupBtcActivityItems(items: BtcActivityItem[]): BtcHistoryItemsDatedGroup[] {
     return groupByDateWithPending(items, item => item.timestamp, {
         order: 'desc',
         getIsPending: isActivityItemPending
