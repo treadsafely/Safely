@@ -33,7 +33,7 @@ export interface DesktopSecretStoreBridge {
     openEncrypted(): Promise<EncryptedOpenOutcome>;
     areSecretStoresInitialised(): Promise<boolean>;
     openSecureEncrypted(isWrite: boolean): Promise<SecureEncryptedOpenOutcome>;
-    lockSecureEncrypted(): Promise<void>;
+    closeSecureEncrypted(): Promise<void>;
 }
 
 export interface DesktopCameraBridge {

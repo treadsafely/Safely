@@ -128,8 +128,8 @@ const bridge: DesktopBridge = {
                 await ipcRenderer.invoke(IPC_CHANNEL.secretStore.openSecureEncrypted, { isWrite })
             );
         },
-        async lockSecureEncrypted(): Promise<void> {
-            await ipcRenderer.invoke(IPC_CHANNEL.secretStore.lockSecureEncrypted);
+        async closeSecureEncrypted(): Promise<void> {
+            await ipcRenderer.invoke(IPC_CHANNEL.secretStore.closeSecureEncrypted);
         }
     },
 

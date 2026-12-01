@@ -31,7 +31,7 @@ export function createSecretBackend(directory) {
         openEncrypted: () => Promise.resolve({ state: 'opened', isPresenceVerified: false }),
         areSecretStoresInitialised: () => Promise.resolve(true),
         openSecureEncrypted: () => Promise.resolve({ state: 'notRequired' }),
-        lockSecureEncrypted: () => undefined,
+        closeSecureEncrypted: () => undefined,
         protectProcess: () => undefined,
         eraseSecretStores: () =>
             Promise.all([encryptedStore.clear(), secureEncryptedStore.clear()]).then(() => undefined),

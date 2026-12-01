@@ -86,8 +86,8 @@ export class SealedBackend implements SecretBackend {
         return this.secureEncryptedSession.open(windowHandle, isWrite);
     }
 
-    public lockSecureEncrypted(): void {
-        this.secureEncryptedSession.lock();
+    public closeSecureEncrypted(): void {
+        this.secureEncryptedSession.close();
     }
 
     // best-effort: a process that could not be narrowed still runs, exactly as exposed as before
@@ -100,8 +100,8 @@ export class SealedBackend implements SecretBackend {
     }
 
     public async eraseSecretStores(): Promise<void> {
-        this.encryptedSession.reset();
-        this.secureEncryptedSession.lock();
+        this.encryptedSession.close();
+        this.secureEncryptedSession.close();
 
         const credentialName = await this.encryptedSession.readCredentialName();
 

@@ -366,7 +366,7 @@ describe('SealedBackend', () => {
 
         it('writes its file with its header, so a write that never comes is not a loss', async () => {
             await backend.openSecureEncrypted(null, true);
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
 
             await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
                 state: 'opened'
@@ -388,14 +388,14 @@ describe('SealedBackend', () => {
             expect(secure.wrappedDataKey).not.toBe(launch.wrappedDataKey);
         });
 
-        it('raises one prompt while it is held and another after a lock', async () => {
+        it('raises one prompt while it is held and another after a close', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
             await backend.openSecureEncrypted(null, false);
 
             expect(secureEncryptedOpenCalls()).toBe(1);
 
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
 
             await expect(backend.secureEncryptedStore.get('sync/master_key')).rejects.toMatchObject(
                 {
@@ -409,22 +409,22 @@ describe('SealedBackend', () => {
             expect(await backend.secureEncryptedStore.get('sync/master_key')).toBe('c3d4');
         });
 
-        it('leaves the launch scope open when it locks', async () => {
+        it('leaves the launch scope open when it closes', async () => {
             await backend.encryptedStore.set('sync/sync_key', 'a1b2');
             await backend.openSecureEncrypted(null, true);
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
 
             expect(await backend.encryptedStore.get('sync/sync_key')).toBe('a1b2');
         });
 
-        it('stays closed when a lock arrives while the prompt is up', async () => {
+        it('stays closed when a close arrives while the prompt is up', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
 
             const opening = backend.openSecureEncrypted(null, false);
 
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
 
             await expect(opening).resolves.toEqual({ state: 'failed' });
             await expect(backend.secureEncryptedStore.get('sync/master_key')).rejects.toMatchObject(
@@ -446,7 +446,7 @@ describe('SealedBackend', () => {
         it('answers lost when the credential is gone', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
             hello.credentials.clear();
 
             await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
@@ -457,7 +457,7 @@ describe('SealedBackend', () => {
         it('answers lost when its header is missing while its file exists', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
             await fs.rm(path.join(directory, SECURE_ENCRYPTED_HEADER_FILE));
 
             await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
@@ -469,7 +469,7 @@ describe('SealedBackend', () => {
         it('answers lost when its file is missing while its header exists', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
             await fs.rm(path.join(directory, SECURE_ENCRYPTED_FILE));
 
             await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
@@ -480,7 +480,7 @@ describe('SealedBackend', () => {
         it('answers mismatch when the credential signs differently', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
-            backend.lockSecureEncrypted();
+            backend.closeSecureEncrypted();
             hello.rotateKey();
 
             await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({

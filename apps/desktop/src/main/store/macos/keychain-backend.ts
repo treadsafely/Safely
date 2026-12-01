@@ -34,7 +34,7 @@ export class KeychainBackend implements SecretBackend {
         return Promise.resolve({ state: 'notRequired' });
     }
 
-    public lockSecureEncrypted(): void {
+    public closeSecureEncrypted(): void {
         // nothing is held between reads: the keychain answers each one on its own
     }
 

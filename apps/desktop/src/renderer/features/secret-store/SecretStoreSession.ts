@@ -1,7 +1,7 @@
 export class SecretStoreSession {
     private coldStartPresence = false;
 
-    public recordUnlock(isPresenceVerified: boolean): void {
+    public recordColdStartPresence(isPresenceVerified: boolean): void {
         this.coldStartPresence = isPresenceVerified;
     }
 

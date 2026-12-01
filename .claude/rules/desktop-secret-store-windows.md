@@ -96,21 +96,27 @@ left out until a memory dump on real hardware says how long those strings surviv
 `master_key` and `vault_key`, not `dmk_prv` (noble's ed25519 turns the scalar into a hex string) and
 not a mnemonic.
 
-**When the secure key is locked.** Whoever opened it locks it — there is no timer and no count of
+**When the secure key is closed.** Whoever opened it closes it — there is no timer and no count of
 holders. `Security` in `@safely/ux` has an optional `close` next to `check`, absent on macOS and
 mobile, and `UnlockableSecuredEncryptedStorage` calls it: a locked instance after each operation,
 an unlocked one (`unlock()` or `UNSAFE_SKIP_SECURITY_CHECK_unlock()`) on `[Symbol.dispose]`. That
 is what makes one action one prompt: `master_key` and `vault_key` read in the same `using` block
 share one opening. The dispose closes even an instance that was never unlocked, because it may
 arrive while the prompt of `unlock()` is still up; main then fails that opening (below) instead of
-leaving a key nobody will lock. On the desktop `close` is `SecureEncryptedStoreAccess.lock()`
+leaving a key nobody will close. On the desktop `close` is `SecureEncryptedStoreAccess.close()`
 (`features/secret-store/`), and `SecureEncryptedStoreAccess.guard` wraps the store itself so every
-access opens before it reads — it never locks. Main also locks when the renderer navigates or dies
-(`main/index.ts`), and a lock that arrives while the prompt is up wins over the opening.
+access opens before it reads — it never closes. Main also closes when the renderer navigates or dies
+(`main/index.ts`), and a close that arrives while the prompt is up wins over the opening.
+
+The words are fixed: the secure key is *opened* and *closed* (`openSecureEncrypted` /
+`closeSecureEncrypted`), and "lock" is left to the lock screen and to the passcode check of
+`UnlockableSecuredEncryptedStorage`. A *store* is main's backing store and whatever addresses it over
+the bridge (`secretStore`, `SecureEncryptedStoreAccess`); a *storage* is an `IStorage` /
+`ITreeStorage` in the renderer and `@safely/ux` (`secureEncryptedStorage`, `getSecureEncrypted`).
 
 A count of holders was tried and removed: no flow keeps two storages unlocked at once, so the count
 guarded nothing, and one instance that was never disposed kept the key in main until reload. The
-accepted cost is that two instances alive together would lock under each other — the second one
+accepted cost is that two instances alive together would close under each other — the second one
 prompts again, or fails if its opening was already queued. The one known case is adding a Flame
 devnet wallet on an account whose `account-data-key` is missing (two prompts instead of one).
 

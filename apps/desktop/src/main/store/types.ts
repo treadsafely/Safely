@@ -25,7 +25,7 @@ export interface SecretBackend {
         windowHandle: Buffer | null,
         isWrite: boolean
     ): Promise<SecureEncryptedOpenOutcome>;
-    lockSecureEncrypted(): void;
+    closeSecureEncrypted(): void;
     protectProcess(processId: number | null): void;
     eraseSecretStores(): Promise<void>;
     isPresenceCheckAvailable(): Promise<boolean>;

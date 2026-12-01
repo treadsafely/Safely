@@ -83,7 +83,7 @@ const secureEncryptedStorageGate: Security = {
             await securityGate.check(options);
         }
     },
-    close: () => secureEncryptedStoreAccess.lock()
+    close: () => secureEncryptedStoreAccess.close()
 };
 
 const queryClient = createQueryClient(logger);

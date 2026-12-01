@@ -4,7 +4,7 @@ import type { IEnumerableStorage } from '@safely/core';
 import type { Logger } from '@safely/sync';
 import { SecurityCheckCancelledError } from '@safely/ux';
 
-import { SecureEncryptedStoreLease } from '../../src/renderer/features/secret-store/SecureEncryptedStoreLease';
+import { SecureEncryptedStoreAccess } from '../../src/renderer/features/secret-store/SecureEncryptedStoreAccess';
 import type { DesktopSecretStoreBridge } from '../../src/shared/bridge';
 import type { SecureEncryptedOpenOutcome } from '../../src/shared/ipc';
 
@@ -24,58 +24,40 @@ const storage: IEnumerableStorage = {
     removeItemsWithPrefix: () => Promise.resolve()
 };
 
-describe('SecureEncryptedStoreLease', () => {
+describe('SecureEncryptedStoreAccess', () => {
     let state: SecureEncryptedOpenOutcome['state'];
     let openSecureEncrypted: ReturnType<
         typeof vi.fn<DesktopSecretStoreBridge['openSecureEncrypted']>
     >;
-    let lockSecureEncrypted: ReturnType<
-        typeof vi.fn<DesktopSecretStoreBridge['lockSecureEncrypted']>
+    let closeSecureEncrypted: ReturnType<
+        typeof vi.fn<DesktopSecretStoreBridge['closeSecureEncrypted']>
     >;
-    let lease: SecureEncryptedStoreLease;
+    let access: SecureEncryptedStoreAccess;
     let guarded: IEnumerableStorage;
 
     beforeEach(() => {
         state = 'opened';
         openSecureEncrypted = vi.fn(() => Promise.resolve({ state }));
-        lockSecureEncrypted = vi.fn(() => Promise.resolve());
-        lease = new SecureEncryptedStoreLease(
-            { openSecureEncrypted, lockSecureEncrypted } as unknown as DesktopSecretStoreBridge,
+        closeSecureEncrypted = vi.fn(() => Promise.resolve());
+        access = new SecureEncryptedStoreAccess(
+            { openSecureEncrypted, closeSecureEncrypted } as unknown as DesktopSecretStoreBridge,
             logger
         );
         vi.clearAllMocks();
-        guarded = lease.guard(storage);
+        guarded = access.guard(storage);
     });
 
-    it('opens for a read, reads and locks when nobody else holds the store', async () => {
+    it('opens for a read and leaves the closing to its caller', async () => {
         await expect(guarded.getItem('key')).resolves.toBe('value');
 
         expect(openSecureEncrypted).toHaveBeenCalledWith(false);
-        expect(lockSecureEncrypted).toHaveBeenCalledOnce();
+        expect(closeSecureEncrypted).not.toHaveBeenCalled();
     });
 
-    it('keeps the store open across operations while someone holds it', async () => {
-        lease.retain();
-        await guarded.getItem('key');
-        await guarded.setItem('key', 'value');
+    it('closes the store in main', () => {
+        access.close();
 
-        expect(lockSecureEncrypted).not.toHaveBeenCalled();
-
-        lease.release();
-
-        expect(lockSecureEncrypted).toHaveBeenCalledOnce();
-    });
-
-    it('locks only after the last holder leaves', () => {
-        lease.retain();
-        lease.retain();
-        lease.release();
-
-        expect(lockSecureEncrypted).not.toHaveBeenCalled();
-
-        lease.release();
-
-        expect(lockSecureEncrypted).toHaveBeenCalledOnce();
+        expect(closeSecureEncrypted).toHaveBeenCalledOnce();
     });
 
     it('answers empty for a scope never written, without reaching the store', async () => {
@@ -96,18 +78,17 @@ describe('SecureEncryptedStoreLease', () => {
         expect(setItem).toHaveBeenCalledWith('key', 'value');
     });
 
-    it('turns a closed prompt into a cancelled security check and still locks', async () => {
+    it('turns a closed prompt into a cancelled security check', async () => {
         state = 'cancelled';
 
         await expect(guarded.getItem('key')).rejects.toBeInstanceOf(SecurityCheckCancelledError);
 
         expect(getItem).not.toHaveBeenCalled();
-        expect(lockSecureEncrypted).toHaveBeenCalledOnce();
     });
 
     it('reports a lost store to its listeners and fails the operation', async () => {
         const onLoss = vi.fn();
-        lease.onLoss(onLoss);
+        access.onLoss(onLoss);
         state = 'lost';
 
         await expect(guarded.getItem('key')).rejects.toThrow();
@@ -120,9 +101,10 @@ describe('SecureEncryptedStoreLease', () => {
 
         await guarded.getItem('key');
         await guarded.getItem('key');
+        access.close();
 
         expect(openSecureEncrypted).toHaveBeenCalledOnce();
-        expect(lockSecureEncrypted).not.toHaveBeenCalled();
+        expect(closeSecureEncrypted).not.toHaveBeenCalled();
         expect(getItem).toHaveBeenCalledTimes(2);
     });
 });

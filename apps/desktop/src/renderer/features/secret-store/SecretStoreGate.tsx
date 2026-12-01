@@ -15,7 +15,7 @@ import { platform } from '../../platform';
 type GateState =
     | { kind: 'pending' }
     | { kind: 'consent' }
-    | { kind: 'unlocked' }
+    | { kind: 'opened' }
     | { kind: 'failed'; failure: EncryptedOpenFailure };
 
 export interface SecretStoreGateProps {
@@ -57,7 +57,7 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
     useEffect(() => {
         let isCancelled = false;
 
-        const unlock = async (): Promise<GateState> => {
+        const open = async (): Promise<GateState> => {
             if (!hasConsented && !(await platform.secretStore.areSecretStoresInitialised())) {
                 return { kind: 'consent' };
             }
@@ -68,19 +68,19 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
                 return { kind: 'failed', failure: outcome.state };
             }
 
-            session.recordUnlock(outcome.isPresenceVerified);
+            session.recordColdStartPresence(outcome.isPresenceVerified);
 
-            return { kind: 'unlocked' };
+            return { kind: 'opened' };
         };
 
-        unlock().then(
+        open().then(
             next => {
                 if (!isCancelled) {
                     setState(next);
                 }
             },
             (error: unknown) => {
-                logger.error('the secret store did not answer the unlock', error);
+                logger.error('the secret store did not answer the open', error);
 
                 if (!isCancelled) {
                     setState({ kind: 'failed', failure: 'failed' });
@@ -95,7 +95,7 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
 
     useEffect(() => access.onLoss(failure => setState({ kind: 'failed', failure })), [access]);
 
-    if (state.kind === 'unlocked') {
+    if (state.kind === 'opened') {
         return (
             <SecureEncryptedStoreAccessContext value={access}>
                 <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>

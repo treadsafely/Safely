@@ -169,9 +169,9 @@ export function registerIpcHandlers(
         getSecretBackend().openSecureEncrypted(windowHandleOf(getWindow()), payload.isWrite)
     );
 
-    ipcMain.handle(IPC_CHANNEL.secretStore.lockSecureEncrypted, event => {
+    ipcMain.handle(IPC_CHANNEL.secretStore.closeSecureEncrypted, event => {
         assertTrustedSender(event);
-        getSecretBackend().lockSecureEncrypted();
+        getSecretBackend().closeSecureEncrypted();
     });
 
     ipcMain.handle(IPC_CHANNEL.camera.accessStatus, (event): CameraAccessStatus => {

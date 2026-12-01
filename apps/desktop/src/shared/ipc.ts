@@ -29,7 +29,7 @@ export const IPC_CHANNEL = {
         openEncrypted: 'safely:secret-store:open-encrypted',
         areSecretStoresInitialised: 'safely:secret-store:are-secret-stores-initialised',
         openSecureEncrypted: 'safely:secret-store:open-secure-encrypted',
-        lockSecureEncrypted: 'safely:secret-store:lock-secure-encrypted'
+        closeSecureEncrypted: 'safely:secret-store:close-secure-encrypted'
     },
 
     camera: {

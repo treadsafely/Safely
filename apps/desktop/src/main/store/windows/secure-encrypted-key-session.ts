@@ -15,13 +15,13 @@ import { SecretStoreError } from '../secret-store-error';
 
 const KEY_INFO = 'safely-desktop-hello-secure-encrypted-v1';
 
-// the data key of the `secureEncrypted` scope: opened by a Hello signature per action, wiped on lock — see .claude/rules/desktop-secret-store-windows.md
+// the data key of the `secureEncrypted` scope: opened by a Hello signature per action, wiped on close — see .claude/rules/desktop-secret-store-windows.md
 export class SecureEncryptedKeySession {
     private key: Buffer | null = null;
 
-    private queue: Promise<unknown> = Promise.resolve();
+    private openQueue: Promise<unknown> = Promise.resolve();
 
-    private lockCount = 0;
+    private closeCount = 0;
 
     constructor(
         private readonly hello: WindowsHello,
@@ -44,9 +44,9 @@ export class SecureEncryptedKeySession {
         windowHandle: Buffer | null,
         isWrite: boolean
     ): Promise<SecureEncryptedOpenOutcome> {
-        const lockCount = this.lockCount;
-        const outcome = this.queue.then(() =>
-            this.openOnce(windowHandle, isWrite, lockCount).catch(
+        const closeCount = this.closeCount;
+        const outcome = this.openQueue.then(() =>
+            this.openOnce(windowHandle, isWrite, closeCount).catch(
                 (error: unknown): SecureEncryptedOpenOutcome => {
                     this.logger.error('the secure scope could not be opened', error);
                     this.wipe();
@@ -56,13 +56,13 @@ export class SecureEncryptedKeySession {
             )
         );
 
-        this.queue = outcome;
+        this.openQueue = outcome;
 
         return outcome;
     }
 
-    public lock(): void {
-        this.lockCount += 1;
+    public close(): void {
+        this.closeCount += 1;
         this.wipe();
     }
 
@@ -74,10 +74,10 @@ export class SecureEncryptedKeySession {
     private async openOnce(
         windowHandle: Buffer | null,
         isWrite: boolean,
-        lockCount: number
+        closeCount: number
     ): Promise<SecureEncryptedOpenOutcome> {
-        // a lock that came after the request must win, or nothing would ever wipe the key
-        if (lockCount !== this.lockCount) {
+        // a close that came after the request must win, or nothing would ever wipe the key
+        if (closeCount !== this.closeCount) {
             return { state: 'failed' };
         }
 
@@ -124,7 +124,7 @@ export class SecureEncryptedKeySession {
             return { state: key };
         }
 
-        if (lockCount !== this.lockCount) {
+        if (closeCount !== this.closeCount) {
             key.fill(0);
 
             return { state: 'failed' };

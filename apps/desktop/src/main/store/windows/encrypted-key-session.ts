@@ -20,7 +20,7 @@ export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX
 export class EncryptedKeySession {
     private key: Buffer | null = null;
 
-    private pending: Promise<EncryptedOpenOutcome> | null = null;
+    private pendingOpen: Promise<EncryptedOpenOutcome> | null = null;
 
     constructor(
         private readonly hello: WindowsHello,
@@ -43,22 +43,22 @@ export class EncryptedKeySession {
             return Promise.resolve({ state: 'opened', isPresenceVerified: false });
         }
 
-        if (!this.pending) {
-            this.pending = this.openOnce(windowHandle)
+        if (!this.pendingOpen) {
+            this.pendingOpen = this.openOnce(windowHandle)
                 .catch((error: unknown): EncryptedOpenOutcome => {
                     this.logger.error('the sealed store could not be opened', error);
 
                     return { state: 'failed' };
                 })
                 .finally(() => {
-                    this.pending = null;
+                    this.pendingOpen = null;
                 });
         }
 
-        return this.pending;
+        return this.pendingOpen;
     }
 
-    public reset(): void {
+    public close(): void {
         this.key?.fill(0);
         this.key = null;
     }

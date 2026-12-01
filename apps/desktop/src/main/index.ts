@@ -117,13 +117,13 @@ async function attachMainWindow(): Promise<BrowserWindow> {
         }
     });
 
-    // the renderer locks the secure scope when it is done with it; one that is gone or starting over never will
+    // the renderer closes the secure scope when it is done with it; one that is gone or starting over never will
     window.webContents.on('did-start-navigation', details => {
         if (details.isMainFrame && !details.isSameDocument) {
-            getSecretBackend().lockSecureEncrypted();
+            getSecretBackend().closeSecureEncrypted();
         }
     });
-    window.webContents.on('render-process-gone', () => getSecretBackend().lockSecureEncrypted());
+    window.webContents.on('render-process-gone', () => getSecretBackend().closeSecureEncrypted());
 
     // per committed navigation: a reload or a crash may bring a new renderer process
     window.webContents.on('did-navigate', () => {
