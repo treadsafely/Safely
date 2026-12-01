@@ -45,11 +45,11 @@ describe('KeychainBackend', () => {
         vi.clearAllMocks();
     });
 
-    it('is unlocked from the start, with no presence of its own', async () => {
+    it('is open from the start, with no presence of its own', async () => {
         const backend = await createBackend();
 
-        await expect(backend.unlock()).resolves.toEqual({
-            state: 'unlocked',
+        await expect(backend.openEncrypted()).resolves.toEqual({
+            state: 'opened',
             isPresenceVerified: false
         });
     });
@@ -57,12 +57,12 @@ describe('KeychainBackend', () => {
     it('erases both scopes', async () => {
         const backend = await createBackend();
 
-        await backend.encrypted.set('a', '1');
-        await backend.secureEncrypted.set('b', '2');
-        await backend.erase();
+        await backend.encryptedStore.set('a', '1');
+        await backend.secureEncryptedStore.set('b', '2');
+        await backend.eraseSecretStores();
 
-        expect(await backend.encrypted.get('a')).toBeNull();
-        expect(await backend.secureEncrypted.get('b')).toBeNull();
+        expect(await backend.encryptedStore.get('a')).toBeNull();
+        expect(await backend.secureEncryptedStore.get('b')).toBeNull();
     });
 
     it('has no presence check off macOS without asking Electron', async () => {

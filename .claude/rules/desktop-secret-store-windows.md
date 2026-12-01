@@ -29,7 +29,7 @@ root; "Process protection" below narrows that default and does not turn it into 
 ## The design
 
 One backend per platform, chosen once in `src/main/store/secret-backend.ts`, behind `SecretBackend`
-(`store/types.ts`): the two secret scopes as `Store`s, an `unlock`, an `erase`, and the presence
+(`store/types.ts`): the two secret scopes as `Store`s, an `openEncrypted`, an `eraseSecretStores`, and the presence
 check. `KeychainBackend` is macOS — unlocked from the start, Touch ID as the presence check.
 `SealedBackend` is Windows, and it seals the two scopes under **two different keys**:
 `encrypted` under one opened at launch and held until quit, `secureEncrypted` under one opened for
@@ -74,7 +74,7 @@ The first version had one key for both scopes, opened at launch and held until q
 decrypted maps of both scopes cached in main: a memory dump at any moment gave `master_key`,
 `vault_key` and `dmk_prv`. The scopes are now sealed apart, by what reads them:
 
-- **`encrypted` — the launch key** (`EncryptedKeySession`). `unlock` runs once per launch, from the
+- **`encrypted` — the launch key** (`EncryptedKeySession`). `openEncrypted` runs once per launch, from the
   renderer's `SecretStoreGate` before anything reads a scope, and the data key and the decrypted
   map then stay in main until the process ends. Sync runs under the lock screen and under a hidden
   window (`desktop-app.md`), reading `SyncKey` from this scope for every snapshot; a key wiped on
@@ -138,8 +138,8 @@ gate for both was tried the same day and taken back: turning the Hello toggle on
 twice, once as the check and once as the proof that the factor works, where macOS asks the passcode
 and then Touch ID.
 
-`unlock` is single-flight and idempotent: a reload or a second retry while the prompt is up joins
-the pending one, and once the key is held the answer is `unlocked` with `isPresenceVerified: false`
+`openEncrypted` is single-flight and idempotent: a reload or a second retry while the prompt is up joins
+the pending one, and once the key is held the answer is `opened` with `isPresenceVerified: false`
 and no prompt. It takes no payload — the credential name, the challenge and the window handle never
 cross IPC. Main waits for the window to be shown before asking for a signature: the window is
 created hidden, and a prompt raised before `ready-to-show` has nothing to sit over. `openSecureEncrypted`
@@ -175,10 +175,10 @@ store can therefore be exercised only on hardware; a VM covers the build, the pa
 
 ## The first run asks for consent
 
-Before the first `unlock`, `SecretStoreGate` shows `SecretStoreConsentPage` (`web-ui`): why Hello is
+Before the first `openEncrypted`, `SecretStoreGate` shows `SecretStoreConsentPage` (`web-ui`): why Hello is
 asked at every launch and before important actions, and — as its own block with a mandatory
 checkbox — that resetting or turning off Hello loses the data on this PC for good. No consent flag
-is stored: "first run" is `SecretBackend.isFirstRun()`, the same rule `unlock` applies (no header
+is stored: "first run" is `SecretBackend.areSecretStoresInitialised()` answering false, the same rule `openEncrypted` applies (no header
 and no scope data), so the page comes back after an erase and never shows over existing data, where
 a missing header is `lost`. The same warning is a row in the Security settings
 (`secret-store-copy.ts`). The copy says "reset or turn off", not "change": changing the PIN should
@@ -188,7 +188,7 @@ keep the key, and that is still to be measured.
 
 | Outcome | When | What the gate shows |
 | --- | --- | --- |
-| `unlocked` | the signature opened the header, or the key was already held | the app |
+| `opened` | the signature opened the header, or the key was already held | the app |
 | `unsupported` | no Hello PIN set up, Hello disabled by policy, or no TPM attestation | "Windows Hello is required", retry only |
 | `cancelled` | the user closed the prompt | retry |
 | `failed` | a transient platform failure, or a header or scope file that cannot be read for a reason other than absence | retry |
@@ -206,9 +206,9 @@ keypad. `lost` and `mismatch` in the middle of a session — Hello reset while t
 
 A first run is **only** an absent header with absent or empty scope files: the Secure Enclave design
 that macOS removed lost every value when its one small file went missing, and this store must never
-start over on top of data. An unknown header version is `lost`, never a re-initialisation. `erase`
+start over on top of data. An unknown header version is `lost`, never a re-initialisation. `eraseSecretStores`
 is never automatic — the gate asks for confirmation, says the recovery phrase is needed, and goes
-through `clearAllData()` and a reload. The order inside `erase` matters: both data keys are dropped
+through `clearAllData()` and a reload. The order inside `eraseSecretStores` matters: both data keys are dropped
 first, so a write still queued fails instead of recreating a scope file; the scope files go inside
 their stores' write queues, then both headers, then the credential — an orphaned credential is
 harmless, an orphaned file is not. After the unlock, a scope blob that fails to authenticate is
@@ -264,7 +264,7 @@ can be tried on real hardware.
 | no TPM, or attestation unavailable | `unsupported` — decided above |
 | new PC, reinstall from the Store | `userData` is gone with the package: a first run; an orphaned credential in the NGC container is harmless |
 | header deleted, scope files present | `lost` |
-| the credential of another install of ours | its own `installId`: separate header, separate credential, separate `erase` |
+| the credential of another install of ours | its own `installId`: separate header, separate credential, separate `eraseSecretStores` |
 | the wrap does not open | `mismatch`, never a new header |
 | Hello reset while the app runs | the launch key is still held, so `encrypted` and sync keep working; the next sensitive action answers `lost` and the gate shows the erase screen |
 | secure header without its file, or the file without its header | `lost` |
@@ -276,7 +276,7 @@ can be tried on real hardware.
 ## Development builds
 
 `pnpm start` runs on the development stub on both platforms — the stub now replaces
-`store/secret-backend.ts` whole (`vite.main.config.ts`): plain `JsonStore` files, `unlocked` at once,
+`store/secret-backend.ts` whole (`vite.main.config.ts`): plain `JsonStore` files, `opened` at once,
 never a first run, `openSecureEncrypted` answering `notRequired`, no process protection, Touch ID where the
 host has it. The stub is a string and is not type checked: a member added to `SecretBackend` has to
 be added there by hand, or it fails only at runtime in development. On Windows an unpackaged `userData` is under `%APPDATA%` (Roaming),

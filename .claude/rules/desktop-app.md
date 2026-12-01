@@ -159,10 +159,10 @@ value is a keychain item, and what it is worth is decided by the access group in
 There is **no unlocked state** in main on macOS, so nothing has to be locked on hide or suspend —
 `desktop-secret-store.md` lists what was tried before this design and why it is not coming back.
 **Windows is the one exception**: its scopes are sealed files under two keys — main holds the data
-key of `encrypted` from the `safely:secret-store:unlock` call the renderer makes at boot until the
+key of `encrypted` from the `safely:secret-store:open-encrypted` call the renderer makes at boot until the
 process ends, opens the one of `secureEncrypted` only for the length of a sensitive action, and nothing
 locks it on hide or suspend on purpose, because sync keeps reading keys under the lock screen
-(`desktop-secret-store-windows.md`). On macOS that channel answers `unlocked` at once.
+(`desktop-secret-store-windows.md`). On macOS that channel answers `opened` at once.
 
 The price of the file's write-through is a full rewrite per mutation, which is fine at wallet scale;
 if the data outgrows it, the way out is an embedded store with a write-ahead log (SQLite) — not a

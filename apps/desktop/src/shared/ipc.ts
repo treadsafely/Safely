@@ -26,8 +26,8 @@ export const IPC_CHANNEL = {
     },
 
     secretStore: {
-        unlock: 'safely:secret-store:unlock',
-        isFirstRun: 'safely:secret-store:is-first-run',
+        openEncrypted: 'safely:secret-store:open-encrypted',
+        areSecretStoresInitialised: 'safely:secret-store:are-secret-stores-initialised',
         openSecureEncrypted: 'safely:secret-store:open-secure-encrypted',
         lockSecureEncrypted: 'safely:secret-store:lock-secure-encrypted'
     },
@@ -123,14 +123,14 @@ export const sSecretStoreErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
 export type SecretStoreErrorCode = z.infer<typeof sSecretStoreErrorCode>;
 
 /* `isPresenceVerified` is true only when a prompt was answered in this call, never on a repeat */
-export const sUnlockOutcome = z.discriminatedUnion('state', [
-    z.object({ state: z.literal('unlocked'), isPresenceVerified: z.boolean() }),
+export const sEncryptedOpenOutcome = z.discriminatedUnion('state', [
+    z.object({ state: z.literal('opened'), isPresenceVerified: z.boolean() }),
     z.object({ state: z.enum(['unsupported', 'cancelled', 'lost', 'mismatch', 'failed']) })
 ]);
-export type UnlockOutcome = z.infer<typeof sUnlockOutcome>;
-export type UnlockFailure = Exclude<UnlockOutcome['state'], 'unlocked'>;
+export type EncryptedOpenOutcome = z.infer<typeof sEncryptedOpenOutcome>;
+export type EncryptedOpenFailure = Exclude<EncryptedOpenOutcome['state'], 'opened'>;
 
-export const sIsFirstRun = z.boolean();
+export const sAreSecretStoresInitialised = z.boolean();
 
 export const sSecureEncryptedOpenRequest = z.object({ isWrite: z.boolean() });
 

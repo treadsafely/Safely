@@ -3,11 +3,11 @@ import type { Logger } from '@safely/sync';
 import { SecurityCheckCancelledError } from '@safely/ux';
 
 import type { DesktopSecretStoreBridge } from '../../../shared/bridge';
-import type { UnlockFailure } from '../../../shared/ipc';
+import type { EncryptedOpenFailure } from '../../../shared/ipc';
 
 export type SecureAccess = 'notRequired' | 'opened' | 'absent';
 
-export type SecureEncryptedStoreLoss = Extract<UnlockFailure, 'lost' | 'mismatch'>;
+export type SecureEncryptedStoreLoss = Extract<EncryptedOpenFailure, 'lost' | 'mismatch'>;
 
 // who holds the `secureEncrypted` scope open in main: the last one out locks it — see .claude/rules/desktop-secret-store-windows.md
 export class SecureEncryptedStoreLease {

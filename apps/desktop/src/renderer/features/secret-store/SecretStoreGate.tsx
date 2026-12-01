@@ -8,7 +8,7 @@ import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
 import type { SecureEncryptedStoreLease } from './SecureEncryptedStoreLease';
 import { SecureEncryptedStoreLeaseContext } from './SecureEncryptedStoreLease.context';
-import type { UnlockFailure } from '../../../shared/ipc';
+import type { EncryptedOpenFailure } from '../../../shared/ipc';
 import { logger } from '../../logger';
 import { platform } from '../../platform';
 
@@ -16,13 +16,13 @@ type GateState =
     | { kind: 'pending' }
     | { kind: 'consent' }
     | { kind: 'unlocked' }
-    | { kind: 'failed'; failure: UnlockFailure };
+    | { kind: 'failed'; failure: EncryptedOpenFailure };
 
 export interface SecretStoreGateProps {
     lease: SecureEncryptedStoreLease;
 }
 
-const ERASABLE_FAILURES: ReadonlySet<UnlockFailure> = new Set(['lost', 'mismatch']);
+const ERASABLE_FAILURES: ReadonlySet<EncryptedOpenFailure> = new Set(['lost', 'mismatch']);
 
 export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
     lease,
@@ -58,13 +58,13 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
         let isCancelled = false;
 
         const unlock = async (): Promise<GateState> => {
-            if (!hasConsented && (await platform.secretStore.isFirstRun())) {
+            if (!hasConsented && !(await platform.secretStore.areSecretStoresInitialised())) {
                 return { kind: 'consent' };
             }
 
-            const outcome = await platform.secretStore.unlock();
+            const outcome = await platform.secretStore.openEncrypted();
 
-            if (outcome.state !== 'unlocked') {
+            if (outcome.state !== 'opened') {
                 return { kind: 'failed', failure: outcome.state };
             }
 

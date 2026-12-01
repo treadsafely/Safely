@@ -150,17 +150,20 @@ export function registerIpcHandlers(
         getSecretBackend().verifyPresence(windowHandleOf(getWindow()), payload.reason)
     );
 
-    ipcMain.handle(IPC_CHANNEL.secretStore.unlock, async event => {
+    ipcMain.handle(IPC_CHANNEL.secretStore.openEncrypted, async event => {
         assertTrustedSender(event);
 
-        return getSecretBackend().unlock(await windowHandleWhenShown(getWindow()));
+        return getSecretBackend().openEncrypted(await windowHandleWhenShown(getWindow()));
     });
 
-    ipcMain.handle(IPC_CHANNEL.secretStore.isFirstRun, (event): Promise<boolean> => {
-        assertTrustedSender(event);
+    ipcMain.handle(
+        IPC_CHANNEL.secretStore.areSecretStoresInitialised,
+        (event): Promise<boolean> => {
+            assertTrustedSender(event);
 
-        return getSecretBackend().isFirstRun();
-    });
+            return getSecretBackend().areSecretStoresInitialised();
+        }
+    );
 
     handle(IPC_CHANNEL.secretStore.openSecureEncrypted, sSecureEncryptedOpenRequest, payload =>
         getSecretBackend().openSecureEncrypted(windowHandleOf(getWindow()), payload.isWrite)

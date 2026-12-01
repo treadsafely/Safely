@@ -4,7 +4,7 @@ import type {
     AppState,
     CameraAccessStatus,
     SecureEncryptedOpenOutcome,
-    UnlockOutcome
+    EncryptedOpenOutcome
 } from './ipc';
 
 /**
@@ -30,8 +30,8 @@ export interface DesktopBiometryBridge {
 }
 
 export interface DesktopSecretStoreBridge {
-    unlock(): Promise<UnlockOutcome>;
-    isFirstRun(): Promise<boolean>;
+    openEncrypted(): Promise<EncryptedOpenOutcome>;
+    areSecretStoresInitialised(): Promise<boolean>;
     openSecureEncrypted(isWrite: boolean): Promise<SecureEncryptedOpenOutcome>;
     lockSecureEncrypted(): Promise<void>;
 }

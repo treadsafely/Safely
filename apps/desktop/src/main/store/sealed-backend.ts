@@ -9,7 +9,7 @@ import { SealedCodec } from './sealed-codec';
 import { SealedHeaderFile } from './sealed-header-file';
 import { SecureEncryptedKeySession } from './secure-encrypted-key-session';
 import type { SecretBackend, SecretScope } from './types';
-import type { SecureEncryptedOpenOutcome, UnlockOutcome } from '../../shared/ipc';
+import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../shared/ipc';
 import type { WindowsHello } from '../plugins/hello';
 
 const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
@@ -21,9 +21,9 @@ const SCOPE_FILE: Record<SecretScope, string> = {
 };
 
 export class SealedBackend implements SecretBackend {
-    public readonly encrypted: JsonStore;
+    public readonly encryptedStore: JsonStore;
 
-    public readonly secureEncrypted: JsonStore;
+    public readonly secureEncryptedStore: JsonStore;
 
     private readonly encryptedSession: EncryptedKeySession;
 
@@ -57,26 +57,26 @@ export class SealedBackend implements SecretBackend {
             this.encryptedSession,
             new SealedHeaderFile(this.secureEncryptedHeaderPath),
             scopePaths.secureEncrypted,
-            () => this.secureEncrypted.clear(),
+            () => this.secureEncryptedStore.clear(),
             logger
         );
-        this.encrypted = new JsonStore(
+        this.encryptedStore = new JsonStore(
             scopePaths.encrypted,
             new SealedCodec(this.encryptedSession, 'encrypted')
         );
-        this.secureEncrypted = new JsonStore(
+        this.secureEncryptedStore = new JsonStore(
             scopePaths.secureEncrypted,
             new SealedCodec(this.secureEncryptedSession, 'secureEncrypted'),
             false
         );
     }
 
-    public unlock(windowHandle: Buffer | null): Promise<UnlockOutcome> {
-        return this.encryptedSession.unlock(windowHandle);
+    public openEncrypted(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
+        return this.encryptedSession.open(windowHandle);
     }
 
-    public isFirstRun(): Promise<boolean> {
-        return this.encryptedSession.isFirstRun();
+    public areSecretStoresInitialised(): Promise<boolean> {
+        return this.encryptedSession.isInitialised();
     }
 
     public openSecureEncrypted(
@@ -99,13 +99,13 @@ export class SealedBackend implements SecretBackend {
         }
     }
 
-    public async erase(): Promise<void> {
+    public async eraseSecretStores(): Promise<void> {
         this.encryptedSession.reset();
         this.secureEncryptedSession.lock();
 
         const credentialName = await this.encryptedSession.readCredentialName();
 
-        await Promise.all([this.encrypted.erase(), this.secureEncrypted.erase()]);
+        await Promise.all([this.encryptedStore.erase(), this.secureEncryptedStore.erase()]);
         await Promise.all([
             fs.rm(this.secureEncryptedHeaderPath, { force: true }),
             fs.rm(this.encryptedHeaderPath, { force: true })

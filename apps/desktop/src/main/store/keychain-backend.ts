@@ -4,30 +4,30 @@ import type { Logger } from '@safely/sync';
 
 import { KeychainStore } from './keychain-store';
 import type { SecretBackend, SecretScope } from './types';
-import type { SecureEncryptedOpenOutcome, UnlockOutcome } from '../../shared/ipc';
+import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../shared/ipc';
 import type { Keychain } from '../plugins/keychain';
 
 /* nothing to unlock: an item is readable whenever the code signature is ours, so the gate is the renderer's */
 export class KeychainBackend implements SecretBackend {
-    public readonly encrypted: KeychainStore;
+    public readonly encryptedStore: KeychainStore;
 
-    public readonly secureEncrypted: KeychainStore;
+    public readonly secureEncryptedStore: KeychainStore;
 
     constructor(
         keychain: Keychain,
         services: Record<SecretScope, string>,
         private readonly logger: Logger
     ) {
-        this.encrypted = new KeychainStore(keychain, services.encrypted);
-        this.secureEncrypted = new KeychainStore(keychain, services.secureEncrypted);
+        this.encryptedStore = new KeychainStore(keychain, services.encrypted);
+        this.secureEncryptedStore = new KeychainStore(keychain, services.secureEncrypted);
     }
 
-    public unlock(): Promise<UnlockOutcome> {
-        return Promise.resolve({ state: 'unlocked', isPresenceVerified: false });
+    public openEncrypted(): Promise<EncryptedOpenOutcome> {
+        return Promise.resolve({ state: 'opened', isPresenceVerified: false });
     }
 
-    public isFirstRun(): Promise<boolean> {
-        return Promise.resolve(false);
+    public areSecretStoresInitialised(): Promise<boolean> {
+        return Promise.resolve(true);
     }
 
     public openSecureEncrypted(): Promise<SecureEncryptedOpenOutcome> {
@@ -42,8 +42,8 @@ export class KeychainBackend implements SecretBackend {
         // macOS already keeps processes of the same user out of each other's memory
     }
 
-    public async erase(): Promise<void> {
-        await Promise.all([this.encrypted.clear(), this.secureEncrypted.clear()]);
+    public async eraseSecretStores(): Promise<void> {
+        await Promise.all([this.encryptedStore.clear(), this.secureEncryptedStore.clear()]);
     }
 
     public isPresenceCheckAvailable(): Promise<boolean> {

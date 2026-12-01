@@ -30,7 +30,14 @@ function requireStores(): Stores {
 export function getStore(scope: StoreScope): Store {
     const current = requireStores();
 
-    return scope === 'regular' ? current.regular : current.backend[scope];
+    switch (scope) {
+        case 'regular':
+            return current.regular;
+        case 'encrypted':
+            return current.backend.encryptedStore;
+        case 'secureEncrypted':
+            return current.backend.secureEncryptedStore;
+    }
 }
 
 export function getSecretBackend(): SecretBackend {
@@ -43,7 +50,7 @@ export async function clearStores(): Promise<void> {
         return;
     }
 
-    await Promise.all([stores.regular.clear(), stores.backend.erase()]);
+    await Promise.all([stores.regular.clear(), stores.backend.eraseSecretStores()]);
 }
 
 export { SecretStoreError } from './secret-store-error';

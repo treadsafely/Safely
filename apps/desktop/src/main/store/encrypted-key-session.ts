@@ -7,7 +7,7 @@ import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
 import { SecretStoreError } from './secret-store-error';
-import type { UnlockOutcome } from '../../shared/ipc';
+import type { EncryptedOpenOutcome } from '../../shared/ipc';
 import type { HelloSignResult, WindowsHello } from '../plugins/hello';
 import { isMissingFile } from '../utils/missing-file';
 
@@ -20,7 +20,7 @@ export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX
 export class EncryptedKeySession {
     private key: Buffer | null = null;
 
-    private pending: Promise<UnlockOutcome> | null = null;
+    private pending: Promise<EncryptedOpenOutcome> | null = null;
 
     constructor(
         private readonly hello: WindowsHello,
@@ -38,15 +38,15 @@ export class EncryptedKeySession {
     }
 
     // single-flight: a reload or a second retry while the prompt is up must not raise another
-    public unlock(windowHandle: Buffer | null): Promise<UnlockOutcome> {
+    public open(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
         if (this.key) {
-            return Promise.resolve({ state: 'unlocked', isPresenceVerified: false });
+            return Promise.resolve({ state: 'opened', isPresenceVerified: false });
         }
 
         if (!this.pending) {
-            this.pending = this.unlockOnce(windowHandle)
-                .catch((error: unknown): UnlockOutcome => {
-                    this.logger.error('the sealed store could not be unlocked', error);
+            this.pending = this.openOnce(windowHandle)
+                .catch((error: unknown): EncryptedOpenOutcome => {
+                    this.logger.error('the sealed store could not be opened', error);
 
                     return { state: 'failed' };
                 })
@@ -63,10 +63,10 @@ export class EncryptedKeySession {
         this.key = null;
     }
 
-    public async isFirstRun(): Promise<boolean> {
+    public async isInitialised(): Promise<boolean> {
         const read = await this.headerFile.read();
 
-        return read.kind === 'absent' && !(await this.hasScopeData());
+        return read.kind !== 'absent' || (await this.hasScopeData());
     }
 
     public async readInstallId(): Promise<string | null> {
@@ -90,7 +90,7 @@ export class EncryptedKeySession {
         }
     }
 
-    private async unlockOnce(windowHandle: Buffer | null): Promise<UnlockOutcome> {
+    private async openOnce(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
         const read = await this.headerFile.read();
 
         if (read.kind === 'unreadable') {
@@ -110,13 +110,16 @@ export class EncryptedKeySession {
         }
 
         if (read.kind === 'present') {
-            return this.open(read.header, windowHandle);
+            return this.unwrapKey(read.header, windowHandle);
         }
 
-        return this.create(windowHandle);
+        return this.createKey(windowHandle);
     }
 
-    private async open(header: SealedHeader, windowHandle: Buffer | null): Promise<UnlockOutcome> {
+    private async unwrapKey(
+        header: SealedHeader,
+        windowHandle: Buffer | null
+    ): Promise<EncryptedOpenOutcome> {
         const signed = await this.hello.sign(
             credentialNameOf(header.installId),
             'open',
@@ -145,11 +148,11 @@ export class EncryptedKeySession {
             signed.signature.fill(0);
         }
 
-        return { state: 'unlocked', isPresenceVerified: true };
+        return { state: 'opened', isPresenceVerified: true };
     }
 
     // a first launch that stops after the credential exists deletes it, or every retry leaves one behind
-    private async create(windowHandle: Buffer | null): Promise<UnlockOutcome> {
+    private async createKey(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
         const draft = SealedHeaderFile.draft(randomBytes(16).toString('hex'));
         const credentialName = credentialNameOf(draft.installId);
 
@@ -187,7 +190,7 @@ export class EncryptedKeySession {
             throw error;
         }
 
-        return { state: 'unlocked', isPresenceVerified: true };
+        return { state: 'opened', isPresenceVerified: true };
     }
 
     // a stat failure that is not an absent file must surface, or a new header goes over data
@@ -211,7 +214,7 @@ export class EncryptedKeySession {
 function outcomeOf(
     status: Exclude<HelloSignResult['status'], 'signed'>,
     headerKind: SealedHeaderRead['kind']
-): Exclude<UnlockOutcome['state'], 'unlocked'> {
+): Exclude<EncryptedOpenOutcome['state'], 'opened'> {
     if (status === 'notFound') {
         return headerKind === 'present' ? 'lost' : 'failed';
     }
