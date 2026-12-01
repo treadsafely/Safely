@@ -164,7 +164,9 @@ with the toggle off the passcode is the only factor, and the lock screen stays. 
 locks the first time only after a background transition, as before.
 
 The **presence check that is bound to no key** — `UserConsentVerifier` through the same
-`safely:biometry:*` channels — is what the lock screen and `securityGate` use. The biometry toggle
+`safely:biometry:*` channels — is what the lock screen and `securityGate` use. `SealedBackend`
+answers false when the platform call itself fails, as `KeychainBackend` does: a rejection would
+skip the passcode the caller falls back to. The biometry toggle
 decides those two: whether Hello opens the lock screen, and whether a settings change asks Hello
 or the keypad. Reading `secureEncrypted` asks for the key's own signature instead, toggle or no
 toggle. Its copy is chosen once, in `features/biometry/biometry-copy.ts`; `biometry.presence`
@@ -211,7 +213,10 @@ keep the key, and that is still to be measured.
 renderer stops asking), `opened`, and `absent` — a secure scope nothing was ever written to, which
 a read answers as empty **with no prompt and no header**; only a write creates it. Its header and
 its file come together or not at all: one without the other is `lost`, never an empty scope, or a
-deleted file would read as "no keys". `cancelled` reaches the caller as
+deleted file would read as "no keys". So the first write never leaves half of the pair: a close
+that arrived during the prompt is noticed before the header is written, and a scope file that
+could not be created takes the header back with it (`createScope`) — otherwise a user who walked
+away from the first prompt would meet the erase screen with nothing stored. `cancelled` reaches the caller as
 `SecurityCheckCancelledError`, so the shared flows treat a closed Hello prompt like a closed
 keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — put
 `SecretStoreGate` back on the erase screen through `SecureEncryptedStoreAccess.onLoss`.

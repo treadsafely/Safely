@@ -116,11 +116,24 @@ export class SealedBackend implements SecretBackend {
         }
     }
 
-    public isPresenceCheckAvailable(): Promise<boolean> {
-        return this.hello.isSupported();
+    // both answer false on a platform failure, as the keychain backend does: the caller's next move is the passcode
+    public async isPresenceCheckAvailable(): Promise<boolean> {
+        try {
+            return await this.hello.isSupported();
+        } catch (error) {
+            this.logger.warn('Windows Hello did not answer whether it is available', error);
+
+            return false;
+        }
     }
 
-    public verifyPresence(windowHandle: Buffer | null, message: string): Promise<boolean> {
-        return this.hello.verifyPresence(windowHandle, message);
+    public async verifyPresence(windowHandle: Buffer | null, message: string): Promise<boolean> {
+        try {
+            return await this.hello.verifyPresence(windowHandle, message);
+        } catch (error) {
+            this.logger.warn('Windows Hello did not verify the presence', error);
+
+            return false;
+        }
     }
 }

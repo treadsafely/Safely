@@ -434,6 +434,40 @@ describe('SealedBackend', () => {
             );
         });
 
+        it('writes no header when a close arrives during the first prompt', async () => {
+            vi.spyOn(hello, 'sign').mockImplementationOnce((...parameters) => {
+                backend.closeSecureEncrypted();
+
+                return hello.sign(...parameters);
+            });
+
+            await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
+                state: 'failed'
+            });
+            await expect(
+                fs.stat(path.join(directory, SECURE_ENCRYPTED_HEADER_FILE))
+            ).rejects.toMatchObject({ code: 'ENOENT' });
+            await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
+                state: 'opened'
+            });
+        });
+
+        it('removes the header when the scope file cannot be created', async () => {
+            vi.spyOn(backend.secureEncryptedStore, 'clear').mockRejectedValueOnce(
+                new Error('disk full')
+            );
+
+            await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
+                state: 'failed'
+            });
+            await expect(
+                fs.stat(path.join(directory, SECURE_ENCRYPTED_HEADER_FILE))
+            ).rejects.toMatchObject({ code: 'ENOENT' });
+            await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
+                state: 'opened'
+            });
+        });
+
         it('answers cancelled and writes no header when the first prompt is closed', async () => {
             hello.answerWith('cancelled');
 
@@ -495,6 +529,22 @@ describe('SealedBackend', () => {
             await fs.rm(path.join(directory, SECURE_ENCRYPTED_FILE));
 
             await expect(reopen().openEncrypted(null)).resolves.toEqual({ state: 'lost' });
+        });
+    });
+
+    describe('the presence check', () => {
+        it('answers false when Windows Hello fails to say whether it is available', async () => {
+            vi.spyOn(hello, 'isSupported').mockRejectedValueOnce(new Error('RPC failed'));
+
+            await expect(backend.isPresenceCheckAvailable()).resolves.toBe(false);
+            expect(warn).toHaveBeenCalledOnce();
+        });
+
+        it('answers false when the Windows Hello prompt fails', async () => {
+            vi.spyOn(hello, 'verifyPresence').mockRejectedValueOnce(new Error('invalid window'));
+
+            await expect(backend.verifyPresence(null, 'confirm')).resolves.toBe(false);
+            expect(warn).toHaveBeenCalledOnce();
         });
     });
 
