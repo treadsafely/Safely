@@ -2,7 +2,7 @@ import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useState } from 'react';
 
 import { useAppContext, useToast, useTranslate } from '@safely/ux';
-import { LoaderScreen, SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
+import { SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
@@ -104,7 +104,7 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
     }
 
     if (state.kind === 'pending') {
-        return <LoaderScreen />;
+        return null;
     }
 
     if (state.kind === 'consent') {

@@ -6,7 +6,6 @@ paths:
   - 'apps/desktop/src/renderer/platform/**'
   - 'apps/desktop/src/renderer/features/**'
   - 'apps/desktop/src/renderer/shared/**'
-  - 'apps/desktop/src/main/biometry.ts'
   - 'apps/desktop/native/keychain/**'
   - 'apps/desktop/test/main/store/**'
   - 'apps/desktop/test/main/plugins/**'
@@ -333,9 +332,9 @@ the sandbox and an application group matching `ElectronTeamID`, that every helpe
 upload (`.github/workflows/desktop-build.yml`).
 
 It cannot check that securityd honours any of it — a profile can be present, unexpired and still name
-the wrong App ID or omit this machine. That half is exercised by **launching the app** and writing
-through the encrypted-store panel in `ScaffoldView.tsx` — with one item per key that is the same path
-the app takes on its first store call, so there is deliberately no headless self-test beside it.
+the wrong App ID or omit this machine. That half is exercised by **launching the app** and going
+through onboarding — with one item per key that is the app's first store call, so there is
+deliberately no headless self-test beside it.
 
 What neither covers:
 

@@ -60,8 +60,10 @@ export class SealedCodec implements FileCodec {
         decipher.setAAD(this.associatedData());
         decipher.setAuthTag(tag);
 
+        const part = decipher.update(ciphertext);
+
         try {
-            const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+            const plaintext = Buffer.concat([part, decipher.final()]);
 
             try {
                 return plainJsonCodec.decode(plaintext.toString('utf8'));
@@ -70,6 +72,8 @@ export class SealedCodec implements FileCodec {
             }
         } catch (cause) {
             throw new SecretStoreError('CORRUPT', { cause });
+        } finally {
+            part.fill(0);
         }
     }
 

@@ -1,3 +1,4 @@
+import { Decipheriv } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -415,6 +416,25 @@ describe('SealedBackend', () => {
             backend.closeSecureEncrypted();
 
             expect(await backend.encryptedStore.get('sync/sync_key')).toBe('a1b2');
+        });
+
+        it('wipes every decrypted chunk the cipher handed back', async () => {
+            await backend.openSecureEncrypted(null, true);
+            await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
+            backend.closeSecureEncrypted();
+
+            const update = vi.spyOn(Decipheriv.prototype, 'update');
+
+            await backend.openSecureEncrypted(null, false);
+            await backend.secureEncryptedStore.get('sync/master_key');
+            backend.closeSecureEncrypted();
+
+            const chunks = update.mock.results.map(result => result.value as Buffer);
+
+            update.mockRestore();
+
+            expect(chunks.length).toBeGreaterThan(0);
+            expect(chunks.every(chunk => chunk.every(byte => byte === 0))).toBe(true);
         });
 
         it('stays closed when a close arrives while the prompt is up', async () => {

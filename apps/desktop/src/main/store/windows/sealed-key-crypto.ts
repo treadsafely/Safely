@@ -50,13 +50,14 @@ function unwrap(wrappingKey: Buffer, header: SealedHeader): Buffer | null {
     decipher.setAAD(associatedData(header));
     decipher.setAuthTag(blob.subarray(blob.length - TAG_LENGTH));
 
+    const part = decipher.update(blob.subarray(NONCE_LENGTH, blob.length - TAG_LENGTH));
+
     try {
-        return Buffer.concat([
-            decipher.update(blob.subarray(NONCE_LENGTH, blob.length - TAG_LENGTH)),
-            decipher.final()
-        ]);
+        return Buffer.concat([part, decipher.final()]);
     } catch {
         return null;
+    } finally {
+        part.fill(0);
     }
 }
 
