@@ -3,9 +3,9 @@ import { systemPreferences } from 'electron';
 import type { Logger } from '@safely/sync';
 
 import { KeychainStore } from './keychain-store';
-import type { SecretBackend, SecretScope } from './types';
-import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../shared/ipc';
-import type { Keychain } from '../plugins/keychain';
+import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../../shared/ipc';
+import type { Keychain } from '../../plugins/keychain';
+import type { SecretBackend, SecretScope } from '../types';
 
 /* nothing to unlock: an item is readable whenever the code signature is ours, so the gate is the renderer's */
 export class KeychainBackend implements SecretBackend {

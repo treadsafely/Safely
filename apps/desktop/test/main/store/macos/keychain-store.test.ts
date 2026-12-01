@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { FakeKeychain } from './fake-keychain';
 import { createFakeKeychain } from './fake-keychain';
-import { KeychainStore } from '../../../src/main/store/keychain-store';
-import { SecretStoreError } from '../../../src/main/store/secret-store-error';
+import { KeychainStore } from '../../../../src/main/store/macos/keychain-store';
+import { SecretStoreError } from '../../../../src/main/store/secret-store-error';
 
 const SERVICE = 'test.encrypted';
 const OTHER_SERVICE = 'test.secureEncrypted';

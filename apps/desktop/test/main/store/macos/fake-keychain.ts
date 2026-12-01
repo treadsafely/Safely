@@ -1,4 +1,4 @@
-import type { Keychain } from '../../../src/main/plugins/keychain';
+import type { Keychain } from '../../../../src/main/plugins/keychain';
 
 export interface FakeKeychain extends Keychain {
     /** What the addon would have written, so a test can assert on the item rather than on a read. */

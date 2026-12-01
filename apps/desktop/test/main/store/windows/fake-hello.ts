@@ -4,7 +4,7 @@ import type {
     HelloCredentialMode,
     HelloSignResult,
     WindowsHello
-} from '../../../src/main/plugins/hello';
+} from '../../../../src/main/plugins/hello';
 
 export type FakeHelloAnswer = Exclude<HelloSignResult['status'], 'signed'>;
 

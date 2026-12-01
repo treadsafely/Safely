@@ -368,12 +368,12 @@ before the store is relied upon.
 ## Tests
 
 The store takes the keychain through its constructor, so the tests hand it a fake
-(`apps/desktop/test/main/store/fake-keychain.ts` — a test double, not the development stub, which
+(`apps/desktop/test/main/store/macos/fake-keychain.ts` — a test double, not the development stub, which
 is not importable). Covered: round trip, absent key, replace rather than duplicate, prefix listing
 and prefix deletion, empty prefix behaving as `clear`, one service never touching another, values
 staying byte-exact across the UTF-8 round trip, a non-UTF-8 item reported as `CORRUPT`, and a
 platform failure arriving as `UNAVAILABLE` with the cause preserved.
-`test/main/store/keychain-backend.test.ts` covers the Touch ID half of `KeychainBackend` against a
+`test/main/store/macos/keychain-backend.test.ts` covers the Touch ID half of `KeychainBackend` against a
 mocked `systemPreferences`.
 
 `test/main/plugins/keychain/keychain-addon.test.ts` covers the loader: with no addon to load,
@@ -415,7 +415,7 @@ Electron; the Store MSIX replaces an installer; an elevated helper service is no
 
 ## Implementation status
 
-Done: `native/keychain`, `src/main/plugins/keychain/`, `src/main/store/keychain-store.ts`, the third
+Done: `native/keychain`, `src/main/plugins/keychain/`, `src/main/store/macos/keychain-store.ts`, the third
 IPC channel group, and `createSecureEncrypted()` returning a real storage. The addon behaves
 correctly on an unsigned host (see the `isAvailable()` note above) and works against securityd in a
 development-signed, sandboxed MAS build on macOS 26 — writes through the dev tools, onboarding and

@@ -28,7 +28,7 @@ function setPlatform(value: string): void {
 const SERVICES = { encrypted: 'test.encrypted', secureEncrypted: 'test.secureEncrypted' };
 
 async function createBackend() {
-    const { KeychainBackend } = await import('../../../src/main/store/keychain-backend');
+    const { KeychainBackend } = await import('../../../../src/main/store/macos/keychain-backend');
 
     return new KeychainBackend(createFakeKeychain(), SERVICES, { info } as unknown as Logger);
 }

@@ -7,8 +7,8 @@ import type { Logger } from '@safely/sync';
 
 import type { FakeHello } from './fake-hello';
 import { createFakeHello } from './fake-hello';
-import { credentialNameOf } from '../../../src/main/store/encrypted-key-session';
-import { SealedBackend } from '../../../src/main/store/sealed-backend';
+import { credentialNameOf } from '../../../../src/main/store/windows/encrypted-key-session';
+import { SealedBackend } from '../../../../src/main/store/windows/sealed-backend';
 
 const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
 const SECURE_ENCRYPTED_HEADER_FILE = 'sealed-secure-encrypted-key.json';

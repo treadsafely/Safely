@@ -4,13 +4,13 @@ import path from 'node:path';
 import type { Logger } from '@safely/sync';
 
 import { EncryptedKeySession } from './encrypted-key-session';
-import { JsonStore } from './json-store';
+import { JsonStore } from '../json-store';
 import { SealedCodec } from './sealed-codec';
 import { SealedHeaderFile } from './sealed-header-file';
 import { SecureEncryptedKeySession } from './secure-encrypted-key-session';
-import type { SecretBackend, SecretScope } from './types';
-import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../shared/ipc';
-import type { WindowsHello } from '../plugins/hello';
+import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../../shared/ipc';
+import type { WindowsHello } from '../../plugins/hello';
+import type { SecretBackend, SecretScope } from '../types';
 
 const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
 const SECURE_ENCRYPTED_HEADER_FILE = 'sealed-secure-encrypted-key.json';

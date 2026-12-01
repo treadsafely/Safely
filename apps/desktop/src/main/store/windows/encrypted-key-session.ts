@@ -6,10 +6,10 @@ import type { Logger } from '@safely/sync';
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
-import { SecretStoreError } from './secret-store-error';
-import type { EncryptedOpenOutcome } from '../../shared/ipc';
-import type { HelloSignResult, WindowsHello } from '../plugins/hello';
-import { isMissingFile } from '../utils/missing-file';
+import type { EncryptedOpenOutcome } from '../../../shared/ipc';
+import type { HelloSignResult, WindowsHello } from '../../plugins/hello';
+import { isMissingFile } from '../../utils/missing-file';
+import { SecretStoreError } from '../secret-store-error';
 
 const KEY_INFO = 'safely-desktop-hello-encrypted-v1';
 const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';

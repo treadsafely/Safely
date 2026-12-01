@@ -512,7 +512,7 @@ the renderer only has a console transport there.
   the platform's backend, so neither addon is loaded — by a plugin registered only for `serve`.
   Nothing branches at runtime, no module in `src/` can import the stub, and a packaged build has
   nothing to resolve it with. The test doubles are separate files that `src/` never exports
-  (`test/main/store/fake-keychain.ts`, `fake-hello.ts`); `desktop-secret-store.md` has the reasoning
+  (`test/main/store/macos/fake-keychain.ts`, `windows/fake-hello.ts`); `desktop-secret-store.md` has the reasoning
   and the trade-off.
 - **The camera needs three build-time entries**, in `forge.config.ts` and `signing/`:
   `usageDescription.Camera` (Electron's own plist carries a generic string, which is what the macOS

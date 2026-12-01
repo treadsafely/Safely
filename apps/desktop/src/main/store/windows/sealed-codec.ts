@@ -1,9 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-import type { FileCodec } from './json-store';
-import { plainJsonCodec } from './json-store';
-import { SecretStoreError } from './secret-store-error';
-import type { SecretScope } from './types';
+import type { FileCodec } from '../json-store';
+import { plainJsonCodec } from '../json-store';
+import { SecretStoreError } from '../secret-store-error';
+import type { SecretScope } from '../types';
 
 const FORMAT_VERSION = 1;
 const NONCE_LENGTH = 12;

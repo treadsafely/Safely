@@ -1,6 +1,6 @@
-import { SecretStoreError } from './secret-store-error';
-import type { Store } from './types';
-import type { Keychain } from '../plugins/keychain';
+import type { Keychain } from '../../plugins/keychain';
+import { SecretStoreError } from '../secret-store-error';
+import type { Store } from '../types';
 
 /* `fatal` on purpose: a value that is not the UTF-8 we wrote is a corrupt item, not a lossy one. */
 const decoder = new TextDecoder('utf-8', { fatal: true });

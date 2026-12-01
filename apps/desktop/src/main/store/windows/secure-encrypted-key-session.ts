@@ -8,10 +8,10 @@ import type { EncryptedKeySession } from './encrypted-key-session';
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
-import { SecretStoreError } from './secret-store-error';
-import type { SecureEncryptedOpenOutcome } from '../../shared/ipc';
-import type { WindowsHello } from '../plugins/hello';
-import { isMissingFile } from '../utils/missing-file';
+import type { SecureEncryptedOpenOutcome } from '../../../shared/ipc';
+import type { WindowsHello } from '../../plugins/hello';
+import { isMissingFile } from '../../utils/missing-file';
+import { SecretStoreError } from '../secret-store-error';
 
 const KEY_INFO = 'safely-desktop-hello-secure-encrypted-v1';
 

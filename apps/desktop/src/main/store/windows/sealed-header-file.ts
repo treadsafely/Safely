@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { z } from 'zod';
 
-import { writeFileAtomic } from '../utils/atomic-file';
-import { isMissingFile } from '../utils/missing-file';
+import { writeFileAtomic } from '../../utils/atomic-file';
+import { isMissingFile } from '../../utils/missing-file';
 
 const HEADER_VERSION = 1;
 const CHALLENGE_LENGTH = 32;

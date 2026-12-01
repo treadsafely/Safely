@@ -2,13 +2,12 @@
 paths:
   - 'apps/desktop/native/hello/**'
   - 'apps/desktop/src/main/plugins/hello/**'
-  - 'apps/desktop/src/main/store/sealed-*.ts'
+  - 'apps/desktop/src/main/store/windows/**'
   - 'apps/desktop/src/main/store/secret-backend.ts'
-  - 'apps/desktop/src/main/store/keychain-backend.ts'
+  - 'apps/desktop/src/main/store/macos/keychain-backend.ts'
   - 'apps/desktop/src/renderer/features/secret-store/**'
   - 'apps/desktop/windows/**'
-  - 'apps/desktop/test/main/store/sealed-*.ts'
-  - 'apps/desktop/test/main/store/fake-hello.ts'
+  - 'apps/desktop/test/main/store/windows/**'
   - '.github/workflows/desktop-build-windows.yml'
 ---
 
@@ -56,7 +55,7 @@ the length of a sensitive action and wiped after it ("Two keys" below).
   and the macOS file promises that editing a file resets no counter. Whole-file rollback is what
   remains, and it is undetected. The blob is the whole scope map as JSON, a random nonce per write,
   the scope name and format version as associated data, written through `JsonStore` with the
-  `SealedCodec` (`store/sealed-codec.ts`) — the same write-through, atomic rename and serialised
+  `SealedCodec` (`store/windows/sealed-codec.ts`) — the same write-through, atomic rename and serialised
   mutations as `regular.json`;
 - the files, under `userData/store/`: `sealed-encrypted-key.json` and `sealed-secure-encrypted-key.json` (the two
   headers, nothing secret in them), `sealed-encrypted.json`, `sealed-secure-encrypted.json`. Under
@@ -65,7 +64,7 @@ the length of a sensitive action and wiped after it ("Two keys" below).
 The crypto is Node's `crypto` in main, not the addon: the addon (`native/hello`, C++/WinRT, N-API)
 knows four things about Hello — `isSupported`, `sign`, `verifyPresence`, `deleteCredential` — plus
 `protectProcess`, and holds no state. A data key in main's JavaScript heap is exactly as exposed as
-one in C++ in the same process, and the TypeScript half is what the tests cover (`test/main/store/sealed-backend.test.ts`, with
+one in C++ in the same process, and the TypeScript half is what the tests cover (`test/main/store/windows/sealed-backend.test.ts`, with
 `fake-hello.ts` as a deterministic signer).
 
 ## Two keys — decided 2026-11-29
