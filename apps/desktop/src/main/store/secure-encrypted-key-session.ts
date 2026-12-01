@@ -5,10 +5,10 @@ import type { Logger } from '@safely/sync';
 
 import { credentialNameOf } from './encrypted-key-session';
 import type { EncryptedKeySession } from './encrypted-key-session';
-import { KeychainError } from './keychain-error';
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
+import { SecretStoreError } from './secret-store-error';
 import type { SecureEncryptedOpenOutcome } from '../../shared/ipc';
 import type { WindowsHello } from '../plugins/hello';
 import { isMissingFile } from '../utils/missing-file';
@@ -34,7 +34,7 @@ export class SecureEncryptedKeySession {
 
     public getDataKey(): Buffer {
         if (!this.key) {
-            throw new KeychainError('UNAVAILABLE');
+            throw new SecretStoreError('UNAVAILABLE');
         }
 
         return this.key;

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { FakeKeychain } from './fake-keychain';
 import { createFakeKeychain } from './fake-keychain';
-import { KeychainError } from '../../../src/main/store/keychain-error';
 import { KeychainStore } from '../../../src/main/store/keychain-store';
+import { SecretStoreError } from '../../../src/main/store/secret-store-error';
 
 const SERVICE = 'test.encrypted';
 const OTHER_SERVICE = 'test.secureEncrypted';
@@ -107,7 +107,7 @@ describe('KeychainStore', () => {
 
         const error: unknown = await store.get('sync_key').catch((thrown: unknown) => thrown);
 
-        expect(error).toBeInstanceOf(KeychainError);
+        expect(error).toBeInstanceOf(SecretStoreError);
         expect(error).toMatchObject({ code: 'UNAVAILABLE', cause });
     });
 

@@ -1,4 +1,4 @@
-import { KeychainError } from './keychain-error';
+import { SecretStoreError } from './secret-store-error';
 import type { Store } from './types';
 import type { Keychain } from '../plugins/keychain';
 
@@ -26,7 +26,7 @@ export class KeychainStore implements Store {
         try {
             return decoder.decode(stored);
         } catch (cause) {
-            throw new KeychainError('CORRUPT', { cause });
+            throw new SecretStoreError('CORRUPT', { cause });
         }
     }
 
@@ -64,7 +64,7 @@ export class KeychainStore implements Store {
         try {
             return await operation();
         } catch (cause) {
-            throw new KeychainError('UNAVAILABLE', { cause });
+            throw new SecretStoreError('UNAVAILABLE', { cause });
         }
     }
 }

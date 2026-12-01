@@ -119,8 +119,8 @@ export const sCameraAccessGranted = z.boolean();
  * message could name a key or an OSStatus, and it crosses the process boundary verbatim.
  * `CORRUPT` is an item that exists and does not hold the UTF-8 we wrote — never treated as absence.
  */
-export const sKeychainErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
-export type KeychainErrorCode = z.infer<typeof sKeychainErrorCode>;
+export const sSecretStoreErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
+export type SecretStoreErrorCode = z.infer<typeof sSecretStoreErrorCode>;
 
 /* `isPresenceVerified` is true only when a prompt was answered in this call, never on a repeat */
 export const sUnlockOutcome = z.discriminatedUnion('state', [

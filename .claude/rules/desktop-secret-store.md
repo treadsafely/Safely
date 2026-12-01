@@ -241,7 +241,7 @@ which is what narrows the return to a non-null `Keychain`.
 `test/main/plugins/keychain/keychain-addon.test.ts` pins both halves — that it exits, and that it
 does not throw — by mocking the logger and spying on `process.exit`.
 
-`KeychainError` (in `keychain-store.ts`, carrying the `sKeychainErrorCode` the renderer sees) is for
+`SecretStoreError` (in `secret-store-error.ts`, carrying the `sSecretStoreErrorCode` the renderer sees) is for
 per-operation failures only — by the time IPC can be answered, the keychain is known to work.
 
 Prefix filtering and prefix deletion are **not** in the addon — they live in `KeychainStore`, where

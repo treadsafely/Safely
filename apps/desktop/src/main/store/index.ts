@@ -46,5 +46,5 @@ export async function clearStores(): Promise<void> {
     await Promise.all([stores.regular.clear(), stores.backend.erase()]);
 }
 
-export { KeychainError } from './keychain-error';
+export { SecretStoreError } from './secret-store-error';
 export type { SecretBackend, Store, StoreScope } from './types';

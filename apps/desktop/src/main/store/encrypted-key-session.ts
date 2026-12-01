@@ -3,10 +3,10 @@ import fs from 'node:fs/promises';
 
 import type { Logger } from '@safely/sync';
 
-import { KeychainError } from './keychain-error';
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
 import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
+import { SecretStoreError } from './secret-store-error';
 import type { UnlockOutcome } from '../../shared/ipc';
 import type { HelloSignResult, WindowsHello } from '../plugins/hello';
 import { isMissingFile } from '../utils/missing-file';
@@ -31,7 +31,7 @@ export class EncryptedKeySession {
 
     public getDataKey(): Buffer {
         if (!this.key) {
-            throw new KeychainError('UNAVAILABLE');
+            throw new SecretStoreError('UNAVAILABLE');
         }
 
         return this.key;

@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 import type { FileCodec } from './json-store';
 import { plainJsonCodec } from './json-store';
-import { KeychainError } from './keychain-error';
+import { SecretStoreError } from './secret-store-error';
 import type { SecretScope } from './types';
 
 const FORMAT_VERSION = 1;
@@ -49,7 +49,7 @@ export class SealedCodec implements FileCodec {
         const blob = Buffer.from(content, 'base64');
 
         if (blob.length < HEADER_LENGTH + TAG_LENGTH || blob[0] !== FORMAT_VERSION) {
-            throw new KeychainError('CORRUPT');
+            throw new SecretStoreError('CORRUPT');
         }
 
         const nonce = blob.subarray(1, HEADER_LENGTH);
@@ -69,7 +69,7 @@ export class SealedCodec implements FileCodec {
                 plaintext.fill(0);
             }
         } catch (cause) {
-            throw new KeychainError('CORRUPT', { cause });
+            throw new SecretStoreError('CORRUPT', { cause });
         }
     }
 
