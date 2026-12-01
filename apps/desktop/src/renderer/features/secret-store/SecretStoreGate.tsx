@@ -6,8 +6,8 @@ import { LoaderScreen, SecretStoreConsentPage, SecretStoreGatePage } from '@safe
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
-import type { SecureEncryptedStoreLease } from './SecureEncryptedStoreLease';
-import { SecureEncryptedStoreLeaseContext } from './SecureEncryptedStoreLease.context';
+import type { SecureEncryptedStoreAccess } from './SecureEncryptedStoreAccess';
+import { SecureEncryptedStoreAccessContext } from './SecureEncryptedStoreAccess.context';
 import type { EncryptedOpenFailure } from '../../../shared/ipc';
 import { logger } from '../../logger';
 import { platform } from '../../platform';
@@ -19,13 +19,13 @@ type GateState =
     | { kind: 'failed'; failure: EncryptedOpenFailure };
 
 export interface SecretStoreGateProps {
-    lease: SecureEncryptedStoreLease;
+    access: SecureEncryptedStoreAccess;
 }
 
 const ERASABLE_FAILURES: ReadonlySet<EncryptedOpenFailure> = new Set(['lost', 'mismatch']);
 
 export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
-    lease,
+    access,
     children
 }) => {
     const t = useTranslate();
@@ -93,13 +93,13 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
         };
     }, [attempt, hasConsented, session]);
 
-    useEffect(() => lease.onLoss(failure => setState({ kind: 'failed', failure })), [lease]);
+    useEffect(() => access.onLoss(failure => setState({ kind: 'failed', failure })), [access]);
 
     if (state.kind === 'unlocked') {
         return (
-            <SecureEncryptedStoreLeaseContext value={lease}>
+            <SecureEncryptedStoreAccessContext value={access}>
                 <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>
-            </SecureEncryptedStoreLeaseContext>
+            </SecureEncryptedStoreAccessContext>
         );
     }
 

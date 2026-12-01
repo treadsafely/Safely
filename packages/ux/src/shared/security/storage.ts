@@ -15,8 +15,6 @@ export class UnlockableSecuredEncryptedStorage
 {
     #isLocked = true;
 
-    #isHeld = false;
-
     public get isLocked() {
         return this.#isLocked;
     }
@@ -47,55 +45,27 @@ export class UnlockableSecuredEncryptedStorage
             return operation();
         }
 
-        this.security.retain?.();
-
         try {
             await this.security.check();
 
             return await operation();
         } finally {
-            this.security.release?.();
-        }
-    }
-
-    private hold() {
-        if (!this.#isHeld) {
-            this.#isHeld = true;
-            this.security.retain?.();
-        }
-    }
-
-    private drop() {
-        if (this.#isHeld) {
-            this.#isHeld = false;
-            this.security.release?.();
+            this.security.close?.();
         }
     }
 
     public async unlock() {
-        this.hold();
-
-        try {
-            await this.security.check();
-        } catch (error) {
-            if (this.#isLocked) {
-                this.drop();
-            }
-
-            throw error;
-        }
-
+        await this.security.check();
         this.#isLocked = false;
     }
 
     public UNSAFE_SKIP_SECURITY_CHECK_unlock() {
-        this.hold();
         this.#isLocked = false;
     }
 
     public [Symbol.dispose]() {
         this.#isLocked = true;
-        this.drop();
+        this.security.close?.();
     }
 }
 

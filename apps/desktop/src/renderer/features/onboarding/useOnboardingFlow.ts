@@ -26,7 +26,7 @@ import { useLedgerFlow } from '@safely/web-ui';
 import { ROUTE } from '../../shared';
 import { isBiometryAvailable } from '../biometry';
 import { usePasscode } from '../passcode';
-import { useSecureEncryptedStoreLease } from '../secret-store';
+import { useSecureEncryptedStoreAccess } from '../secret-store';
 
 export type OnboardingStep =
     'import' | 'watch' | 'ledger' | 'signIn' | 'signInSuccess' | 'passcode' | 'biometry';
@@ -59,7 +59,7 @@ export function useOnboardingFlow() {
 
     const hasAccount = useHasAccount();
     const signIn = useCreateExistingAccountConnector();
-    const secureEncryptedStoreLease = useSecureEncryptedStoreLease();
+    const secureEncryptedStoreAccess = useSecureEncryptedStoreAccess();
     const toLedgerFirstPortfolio = useLedgerFirstPortfolio();
     const signInStorage = useRef<IUnlockableSecuredEncryptedStorage | null>(null);
 
@@ -123,6 +123,10 @@ export function useOnboardingFlow() {
     );
 
     const startSignIn = useCallback(async () => {
+        if (signInStorage.current !== null) {
+            return;
+        }
+
         signIn.reset();
 
         /* the store stays open until the pairing ends: the connector reads it while the QR is up */
@@ -132,9 +136,14 @@ export function useOnboardingFlow() {
 
         try {
             // opened for writing now, on the click: left to the first write, the platform prompt would come up when the other device scans
-            await secureEncryptedStoreLease.open(true);
+            await secureEncryptedStoreAccess.open(true);
             await signIn.mutateAsync({ secureEncryptedStorage });
         } catch (error) {
+            // closed from outside meanwhile: that already disposed the storage, and the flow is no longer this call's
+            if (signInStorage.current !== secureEncryptedStorage) {
+                return;
+            }
+
             closeSignInStorage();
 
             if (
@@ -146,8 +155,12 @@ export function useOnboardingFlow() {
             return;
         }
 
+        if (signInStorage.current !== secureEncryptedStorage) {
+            return;
+        }
+
         setStep('signIn');
-    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreLease]);
+    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreAccess]);
 
     const onAccountConnected = useCallback(
         (onboarded: OnboardedAccount) => {

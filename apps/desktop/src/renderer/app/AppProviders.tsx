@@ -34,7 +34,7 @@ import {
     passcodePrompt,
     qrScanPrompt,
     SecretStoreGate,
-    SecureEncryptedStoreLease
+    SecureEncryptedStoreAccess
 } from '../features';
 import { i18n } from '../i18n';
 import { fileTransport, logger } from '../logger';
@@ -56,8 +56,8 @@ async function clearLockoutAfterFactor(): Promise<void> {
 
 const biometryPrompt = new BiometryPrompt(platform.biometry, () => i18n.t(biometryCopy.reason));
 
-const secureEncryptedStoreLease = new SecureEncryptedStoreLease(platform.secretStore, logger);
-const secureEncryptedStorage = secureEncryptedStoreLease.guard(
+const secureEncryptedStoreAccess = new SecureEncryptedStoreAccess(platform.secretStore, logger);
+const secureEncryptedStorage = secureEncryptedStoreAccess.guard(
     platform.storage.SECURE_ENCRYPTED_DESKTOP_STORAGE_ONLY_APP_LEVEL_USE
 );
 
@@ -79,15 +79,11 @@ const securityGate: Security = {
 const secureEncryptedStorageGate: Security = {
     // a Hello prompt that opened the scope is the check; with nothing to open, ask biometry or the passcode
     async check(options) {
-        if (
-            (await secureEncryptedStoreLease.hold(() => secureEncryptedStoreLease.open(false))) !==
-            'opened'
-        ) {
+        if ((await secureEncryptedStoreAccess.open(false)) !== 'opened') {
             await securityGate.check(options);
         }
     },
-    retain: () => secureEncryptedStoreLease.retain(),
-    release: () => secureEncryptedStoreLease.release()
+    close: () => secureEncryptedStoreAccess.lock()
 };
 
 const queryClient = createQueryClient(logger);
@@ -179,7 +175,7 @@ export const AppProviders: FC<PropsWithChildren<AppProvidersProps>> = ({ loader,
                     <ScreenProtectionProvider protect={platform.protectScreen}>
                         <ErrorBoundary logger={logger} fallback={<FatalError />}>
                             <LedgerSessionProvider>
-                                <SecretStoreGate lease={secureEncryptedStoreLease}>
+                                <SecretStoreGate access={secureEncryptedStoreAccess}>
                                     <Suspense fallback={loader}>
                                         <SyncStorageProvider>{children}</SyncStorageProvider>
                                     </Suspense>

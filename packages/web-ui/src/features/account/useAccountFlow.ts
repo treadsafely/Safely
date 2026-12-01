@@ -79,31 +79,43 @@ export function useAccountFlow(props: AccountFlowProps) {
     }, [closeAdd, defaultName]);
 
     const startSignIn = useCallback(async () => {
+        if (signInStorage.current !== null) {
+            return;
+        }
+
         signIn.reset();
 
         const secureEncryptedStorage = getSecureEncrypted();
+        signInStorage.current = secureEncryptedStorage;
+
+        const isClosedMeanwhile = () => signInStorage.current !== secureEncryptedStorage;
 
         try {
             await secureEncryptedStorage.unlock();
-        } catch (error) {
-            secureEncryptedStorage[Symbol.dispose]();
 
-            if (!(error instanceof SecurityCheckCancelledError)) {
+            if (isClosedMeanwhile()) {
+                secureEncryptedStorage[Symbol.dispose]();
+                return;
+            }
+
+            await signIn.mutateAsync({ secureEncryptedStorage });
+        } catch (error) {
+            if (isClosedMeanwhile()) {
+                return;
+            }
+
+            closeSignInStorage();
+
+            if (
+                !(error instanceof OnboardingAbortedError) &&
+                !(error instanceof SecurityCheckCancelledError)
+            ) {
                 errorToast(error);
             }
             return;
         }
 
-        signInStorage.current = secureEncryptedStorage;
-
-        try {
-            await signIn.mutateAsync({ secureEncryptedStorage });
-        } catch (error) {
-            closeSignInStorage();
-
-            if (!(error instanceof OnboardingAbortedError)) {
-                errorToast(error);
-            }
+        if (isClosedMeanwhile()) {
             return;
         }
 

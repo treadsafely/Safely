@@ -117,7 +117,7 @@ async function attachMainWindow(): Promise<BrowserWindow> {
         }
     });
 
-    // the renderer counts who holds the secure scope open; a renderer that is gone or starting over holds nothing
+    // the renderer locks the secure scope when it is done with it; one that is gone or starting over never will
     window.webContents.on('did-start-navigation', details => {
         if (details.isMainFrame && !details.isSameDocument) {
             getSecretBackend().lockSecureEncrypted();

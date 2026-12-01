@@ -17,6 +17,6 @@ export {
     usePasscode,
     type UsePasscodeResult
 } from './passcode';
-export { SecretStoreGate, SecureEncryptedStoreLease } from './secret-store';
+export { SecretStoreGate, SecureEncryptedStoreAccess } from './secret-store';
 export { SecuritySection } from './security';
 export { QrScanFlow, qrScanPrompt, type QrScanPromptOptions } from './qr-scan';

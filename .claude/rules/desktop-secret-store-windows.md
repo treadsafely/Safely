@@ -96,20 +96,27 @@ left out until a memory dump on real hardware says how long those strings surviv
 `master_key` and `vault_key`, not `dmk_prv` (noble's ed25519 turns the scalar into a hex string) and
 not a mnemonic.
 
-**Who holds the secure key open.** The renderer counts holders in `SecureEncryptedStoreLease`
-(`features/secret-store/`) and tells main to lock when the last one leaves — there is no timer.
-`Security` in `@safely/ux` has `retain`/`release` next to `check`, both optional and absent on
-macOS and mobile, and `UnlockableSecuredEncryptedStorage` calls them: a locked instance holds for
-one operation, an unlocked one (`unlock()` or `UNSAFE_SKIP_SECURITY_CHECK_unlock()`) from the
-unlock until `[Symbol.dispose]`, and it retains *before* the check so a release elsewhere cannot
-close what the check just opened. That is what makes one action one prompt: `master_key` and
-`vault_key` read in the same `using` block share one opening. `SecureEncryptedStoreLease.guard` wraps the
-store itself, so an access that came through no wrapper still opens, reads and locks. Main also
-locks when the renderer navigates or dies (`main/index.ts`), because a renderer that is gone holds
-nothing, and a lock that arrives while the prompt is up wins over the opening. The two sign-in
-flows keep their storage in a ref for the whole pairing, so both dispose it on unmount
-(`useOnboardingFlow`, `useAccountFlow`) — otherwise a lock screen raised in the middle of a pairing
-would leave the key held until quit.
+**When the secure key is locked.** Whoever opened it locks it — there is no timer and no count of
+holders. `Security` in `@safely/ux` has an optional `close` next to `check`, absent on macOS and
+mobile, and `UnlockableSecuredEncryptedStorage` calls it: a locked instance after each operation,
+an unlocked one (`unlock()` or `UNSAFE_SKIP_SECURITY_CHECK_unlock()`) on `[Symbol.dispose]`. That
+is what makes one action one prompt: `master_key` and `vault_key` read in the same `using` block
+share one opening. The dispose closes even an instance that was never unlocked, because it may
+arrive while the prompt of `unlock()` is still up; main then fails that opening (below) instead of
+leaving a key nobody will lock. On the desktop `close` is `SecureEncryptedStoreAccess.lock()`
+(`features/secret-store/`), and `SecureEncryptedStoreAccess.guard` wraps the store itself so every
+access opens before it reads — it never locks. Main also locks when the renderer navigates or dies
+(`main/index.ts`), and a lock that arrives while the prompt is up wins over the opening.
+
+A count of holders was tried and removed: no flow keeps two storages unlocked at once, so the count
+guarded nothing, and one instance that was never disposed kept the key in main until reload. The
+accepted cost is that two instances alive together would lock under each other — the second one
+prompts again, or fails if its opening was already queued. The one known case is adding a Flame
+devnet wallet on an account whose `account-data-key` is missing (two prompts instead of one).
+
+The two sign-in flows keep their storage in a ref for the whole pairing (`useOnboardingFlow`,
+`useAccountFlow`): the ref is set before the prompt so closing the flow reaches it, a second start
+while one is running is ignored, and a call that finds another storage in the ref leaves it alone.
 
 **What `UNSAFE_SKIP_SECURITY_CHECK_unlock()` means here.** On macOS and mobile it means "no user
 interaction". On Windows it means only "no passcode keypad": the store cannot be read without the
@@ -201,7 +208,7 @@ its file come together or not at all: one without the other is `lost`, never an 
 deleted file would read as "no keys". `cancelled` reaches the caller as
 `SecurityCheckCancelledError`, so the shared flows treat a closed Hello prompt like a closed
 keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — put
-`SecretStoreGate` back on the erase screen through `SecureEncryptedStoreLease.onLoss`.
+`SecretStoreGate` back on the erase screen through `SecureEncryptedStoreAccess.onLoss`.
 
 A first run is **only** an absent header with absent or empty scope files: the Secure Enclave design
 that macOS removed lost every value when its one small file went missing, and this store must never

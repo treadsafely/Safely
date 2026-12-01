@@ -2,8 +2,7 @@ import type { ITreeStorage } from '@safely/sync';
 
 export interface Security {
     check(options?: { title?: string; subtitle?: string }): Promise<void>;
-    retain?(): void;
-    release?(): void;
+    close?(): void;
 }
 
 export interface IUnlockableSecuredEncryptedStorage extends ITreeStorage {
