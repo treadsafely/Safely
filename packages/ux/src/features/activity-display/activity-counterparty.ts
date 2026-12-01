@@ -6,8 +6,7 @@ import { findContactMetaByAddress, findPortfolioMetaByAddress } from '../../enti
 export type ActivityCounterparty =
     | { kind: 'contact'; meta: ContactMeta }
     | { kind: 'portfolio'; meta: PortfolioMeta }
-    | { kind: 'address'; label: string }
-    | { kind: 'provider'; label: string };
+    | { kind: 'address'; label: string };
 
 export type KnownCounterparties = {
     contacts: Contact[];

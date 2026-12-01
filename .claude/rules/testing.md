@@ -7,9 +7,7 @@ paths:
 # Tests
 
 vitest is the runner in every package. Tests are **not** colocated with source: they live in
-`<pkg>/test/**` and mirror the `src/` structure (`packages/core/test/blockchain-api/btc/…`). Rare
-exceptions such as `packages/core/src/entities/auth-cert/auth-cert.spec.ts` are not a model for new
-code.
+`<pkg>/test/**` and mirror the `src/` structure (`packages/core/test/blockchain-api/btc/…`).
 
 The extension follows the package's convention, not personal taste:
 

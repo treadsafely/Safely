@@ -43,12 +43,6 @@ const Counterparty = ({ counterparty }: { counterparty: ActivityCounterparty }) 
             );
         case 'address':
             return <Cell.Subtitle color="secondary">{counterparty.label}</Cell.Subtitle>;
-        case 'provider':
-            return (
-                <Cell.Subtitle textTransform="capitalize" color="secondary">
-                    {counterparty.label}
-                </Cell.Subtitle>
-            );
     }
 };
 

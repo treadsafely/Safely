@@ -168,7 +168,6 @@
         "actions": {
             "send": "Отправить",
             "receive": "Получить",
-            "buy": "Купить",
             "scan": "Скан"
         },
         "status": {
@@ -863,8 +862,7 @@
         "total": "Итого",
         "estimatedTime": "≈ {{minutes}} минут",
         "ok": "OK",
-        "receiving": "Получение {{amount}}…",
-        "purchase": "Покупка {{amount}}…"
+        "receiving": "Получение {{amount}}…"
     },
     "assetCell": {
         "history": "История"
@@ -944,32 +942,6 @@
                     "block": "Блок {{height}}"
                 }
             }
-        },
-        "orderInfo": {
-            "purchase": {
-                "default": "Покупка",
-                "failed": "Не удалось купить",
-                "cancelled": "Отмена покупки"
-            },
-            "sale": {
-                "default": "Продажа",
-                "failed": "Не удалось продать",
-                "cancelled": "Отмена продажи"
-            },
-            "paid": "Оплачено",
-            "received": "Получено",
-            "provider": "Провайдер",
-            "order": "Ордер",
-            "transaction": "Транзакция",
-            "support": "Поддержка",
-            "status": {
-                "title": "Статус",
-                "pending": "В обработке",
-                "failed": "Ошибка",
-                "cancelled": "Отменён",
-                "completed": "Завершён",
-                "contactSupport": "Обратитесь в поддержку за подробностями"
-            }
         }
     },
     "importWalletScreen": {
@@ -1023,14 +995,6 @@
             "unsafeProtocol": "Небезопасный протокол",
             "failedToOpen": "Не удалось открыть ссылку"
         }
-    },
-    "exchange": {
-        "title": "Выберите способ оплаты для покупки Bitcoin",
-        "availabilityVaries": "Доступность может различаться в зависимости от региона",
-        "disclaimer": "Вы будете перенаправлены на {{providerName}}. <terms>Условия</terms> и <privacy>Политика конфиденциальности</privacy> {{providerName}} применяются.",
-        "continue": "Продолжить с {{providerName}}",
-        "dontShowAgain": "Не показывать это снова",
-        "buyingGuide": "Инструкция по покупке"
     },
     "ledgerSign": {
         "retry": "Повторить",

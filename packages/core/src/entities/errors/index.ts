@@ -10,7 +10,6 @@ export * from './linking-unsafe-protocol.error';
 export * from './portfolio-already-exists.error';
 export * from './portfolio-generation-failed.error';
 export * from './outputs-are-spending-more-than-inputs.error';
-export * from './invalid-blockchain-and-token.error';
 export * from './ledger-signing-cancelled.error';
 export * from './qr-scan-cancelled.error';
 export * from './ledger-device-busy.error';

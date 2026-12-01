@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useRef } from 'react';
 
 import {
-    type BtcHistoryItem,
+    type BtcActivityItem,
     useBtcHistoryGroups,
     useBtcHistoryPolling,
     useLastBroadcastedBtcTx
@@ -22,7 +22,7 @@ import {
 type BtcHistoryListProps = {
     scroll: HistoryScroll;
     header: ReactNode;
-    onNavigateToActivityItem: (activity: BtcHistoryItem) => void;
+    onNavigateToActivityItem: (activity: BtcActivityItem) => void;
 };
 
 export const BtcHistoryList = (props: BtcHistoryListProps) => {

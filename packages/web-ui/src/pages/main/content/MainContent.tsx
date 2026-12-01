@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { useEffect } from 'react';
 
 import type { FlameHistoryItem } from '@safely/core';
-import type { BtcHistoryItem } from '@safely/ux';
+import type { BtcActivityItem } from '@safely/ux';
 import { useActivePortfolio, useActivePortfolioWallets } from '@safely/ux';
 
 import { Balance } from './Balance';
@@ -16,7 +16,7 @@ export type MainContentProps = {
     onSend: () => void;
     onReceive: () => void;
     onScan: () => void;
-    onSelectBtcActivity: (activity: BtcHistoryItem) => void;
+    onSelectBtcActivity: (activity: BtcActivityItem) => void;
     onSelectFlameActivity: (activity: FlameHistoryItem) => void;
     onPortfolioChange: () => void;
 };
