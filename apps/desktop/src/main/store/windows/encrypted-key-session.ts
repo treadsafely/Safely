@@ -5,7 +5,7 @@ import type { Logger } from '@safely/sync';
 
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
-import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
+import { openDataKey, sealNewDataKey } from './sealed-key-crypto';
 import type { EncryptedOpenOutcome } from '../../../shared/ipc';
 import type { HelloSignResult, WindowsHello } from '../../plugins/hello';
 import { isMissingFile } from '../../utils/missing-file';
@@ -131,22 +131,15 @@ export class EncryptedKeySession {
             return { state: outcomeOf(signed.status, 'present') };
         }
 
-        const wrappingKey = deriveWrappingKey(signed.signature, header, KEY_INFO);
+        const key = openDataKey(signed.signature, header, KEY_INFO);
 
-        try {
-            const key = unwrap(wrappingKey, header);
+        if (!key) {
+            this.logger.warn('the sealed store header does not open with this signature');
 
-            if (!key) {
-                this.logger.warn('the sealed store header does not open with this signature');
-
-                return { state: 'mismatch' };
-            }
-
-            this.key = key;
-        } finally {
-            wrappingKey.fill(0);
-            signed.signature.fill(0);
+            return { state: 'mismatch' };
         }
+
+        this.key = key;
 
         return { state: 'opened', isPresenceVerified: true };
     }
@@ -170,20 +163,10 @@ export class EncryptedKeySession {
                 return { state: outcomeOf(signed.status, 'absent') };
             }
 
-            const wrappingKey = deriveWrappingKey(signed.signature, draft, KEY_INFO);
+            const sealed = sealNewDataKey(signed.signature, draft, KEY_INFO);
 
-            try {
-                const key = randomBytes(DATA_KEY_LENGTH);
-                await this.headerFile.write({
-                    ...draft,
-                    wrappedDataKey: wrap(wrappingKey, draft, key)
-                });
-
-                this.key = key;
-            } finally {
-                wrappingKey.fill(0);
-                signed.signature.fill(0);
-            }
+            await this.headerFile.write(sealed.header);
+            this.key = sealed.key;
         } catch (error) {
             await this.discardCredential(credentialName);
 

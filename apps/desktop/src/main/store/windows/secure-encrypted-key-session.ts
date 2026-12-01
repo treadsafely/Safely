@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 
 import type { Logger } from '@safely/sync';
@@ -7,7 +6,7 @@ import { credentialNameOf } from './encrypted-key-session';
 import type { EncryptedKeySession } from './encrypted-key-session';
 import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
-import { DATA_KEY_LENGTH, deriveWrappingKey, unwrap, wrap } from './sealed-key-crypto';
+import { openDataKey, sealNewDataKey } from './sealed-key-crypto';
 import type { SecureEncryptedOpenOutcome } from '../../../shared/ipc';
 import type { WindowsHello } from '../../plugins/hello';
 import { isMissingFile } from '../../utils/missing-file';
@@ -115,10 +114,11 @@ export class SecureEncryptedKeySession {
             return { state: 'mismatch' };
         }
 
-        const key =
-            read.kind === 'present'
-                ? await this.unwrapKey(read.header, windowHandle)
-                : await this.createKey(installId, windowHandle);
+        if (read.kind === 'absent') {
+            return this.createScope(installId, windowHandle, closeCount);
+        }
+
+        const key = await this.unwrapKey(read.header, windowHandle);
 
         if (!Buffer.isBuffer(key)) {
             return { state: key };
@@ -131,11 +131,6 @@ export class SecureEncryptedKeySession {
         }
 
         this.key = key;
-
-        // the header never stays without its file: a later open would read that pair as a loss
-        if (read.kind === 'absent') {
-            await this.initialiseScope();
-        }
 
         return { state: 'opened' };
     }
@@ -150,49 +145,53 @@ export class SecureEncryptedKeySession {
             return signature;
         }
 
-        const wrappingKey = deriveWrappingKey(signature, header, KEY_INFO);
+        const key = openDataKey(signature, header, KEY_INFO);
 
-        try {
-            const key = unwrap(wrappingKey, header);
+        if (!key) {
+            this.logger.warn('the secure scope header does not open with this signature');
 
-            if (!key) {
-                this.logger.warn('the secure scope header does not open with this signature');
-
-                return 'mismatch';
-            }
-
-            return key;
-        } finally {
-            wrappingKey.fill(0);
-            signature.fill(0);
+            return 'mismatch';
         }
+
+        return key;
     }
 
-    private async createKey(
+    // the header never stays without its file: a later open would read that pair as a loss
+    private async createScope(
         installId: string,
-        windowHandle: Buffer | null
-    ): Promise<Buffer | FailureState> {
+        windowHandle: Buffer | null,
+        closeCount: number
+    ): Promise<SecureEncryptedOpenOutcome> {
         const draft = SealedHeaderFile.draft(installId);
         const signature = await this.sign(draft, windowHandle);
 
         if (!Buffer.isBuffer(signature)) {
-            return signature;
+            return { state: signature };
         }
 
-        const wrappingKey = deriveWrappingKey(signature, draft, KEY_INFO);
+        const { key, header } = sealNewDataKey(signature, draft, KEY_INFO);
+
+        if (closeCount !== this.closeCount) {
+            key.fill(0);
+
+            return { state: 'failed' };
+        }
+
+        // held before the writes: a close that lands during them wipes it, and the scope write then fails
+        this.key = key;
 
         try {
-            const key = randomBytes(DATA_KEY_LENGTH);
-            await this.headerFile.write({
-                ...draft,
-                wrappedDataKey: wrap(wrappingKey, draft, key)
+            await this.headerFile.write(header);
+            await this.initialiseScope();
+        } catch (error) {
+            await this.headerFile.remove().catch((removeError: unknown) => {
+                this.logger.warn('the secure scope header was not removed', removeError);
             });
 
-            return key;
-        } finally {
-            wrappingKey.fill(0);
-            signature.fill(0);
+            throw error;
         }
+
+        return { state: 'opened' };
     }
 
     // always `open`: the credential is the launch-time one, this session never creates its own

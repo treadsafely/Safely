@@ -57,4 +57,8 @@ export class SealedHeaderFile {
     public write(header: SealedHeader): Promise<void> {
         return writeFileAtomic(this.filePath, JSON.stringify(header));
     }
+
+    public remove(): Promise<void> {
+        return fs.rm(this.filePath, { force: true });
+    }
 }

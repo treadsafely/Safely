@@ -2,16 +2,17 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
 
-export const DATA_KEY_LENGTH = 32;
+export interface SealedDataKey {
+    key: Buffer;
+    header: SealedHeader;
+}
+
+const DATA_KEY_LENGTH = 32;
 
 const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
 
-export function deriveWrappingKey(
-    signature: Buffer,
-    draft: SealedHeaderDraft,
-    keyInfo: string
-): Buffer {
+function deriveWrappingKey(signature: Buffer, draft: SealedHeaderDraft, keyInfo: string): Buffer {
     return Buffer.from(
         hkdfSync(
             'sha256',
@@ -26,7 +27,7 @@ export function deriveWrappingKey(
 const associatedData = (draft: SealedHeaderDraft): Buffer =>
     Buffer.from(`${draft.version}\u0000${draft.installId}\u0000${draft.challenge}`, 'utf8');
 
-export function wrap(wrappingKey: Buffer, draft: SealedHeaderDraft, key: Buffer): string {
+function wrap(wrappingKey: Buffer, draft: SealedHeaderDraft, key: Buffer): string {
     const nonce = randomBytes(NONCE_LENGTH);
     const cipher = createCipheriv('aes-256-gcm', wrappingKey, nonce);
 
@@ -37,7 +38,7 @@ export function wrap(wrappingKey: Buffer, draft: SealedHeaderDraft, key: Buffer)
     return Buffer.concat([nonce, ciphertext, cipher.getAuthTag()]).toString('base64');
 }
 
-export function unwrap(wrappingKey: Buffer, header: SealedHeader): Buffer | null {
+function unwrap(wrappingKey: Buffer, header: SealedHeader): Buffer | null {
     const blob = Buffer.from(header.wrappedDataKey, 'base64');
 
     if (blob.length !== NONCE_LENGTH + DATA_KEY_LENGTH + TAG_LENGTH) {
@@ -56,5 +57,37 @@ export function unwrap(wrappingKey: Buffer, header: SealedHeader): Buffer | null
         ]);
     } catch {
         return null;
+    }
+}
+
+export function openDataKey(
+    signature: Buffer,
+    header: SealedHeader,
+    keyInfo: string
+): Buffer | null {
+    const wrappingKey = deriveWrappingKey(signature, header, keyInfo);
+
+    try {
+        return unwrap(wrappingKey, header);
+    } finally {
+        wrappingKey.fill(0);
+        signature.fill(0);
+    }
+}
+
+export function sealNewDataKey(
+    signature: Buffer,
+    draft: SealedHeaderDraft,
+    keyInfo: string
+): SealedDataKey {
+    const wrappingKey = deriveWrappingKey(signature, draft, keyInfo);
+
+    try {
+        const key = randomBytes(DATA_KEY_LENGTH);
+
+        return { key, header: { ...draft, wrappedDataKey: wrap(wrappingKey, draft, key) } };
+    } finally {
+        wrappingKey.fill(0);
+        signature.fill(0);
     }
 }
