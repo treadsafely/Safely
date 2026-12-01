@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { IEnumerableStorage, SSecretDecrypted, SSecretEncrypted } from '@safely/core';
 import { TreeStorage } from '@safely/core';
 import type { IVaultSecretEncryptor, ITreeStorage } from '@safely/sync';
 import { MKDerivationDomain } from '@safely/sync';
@@ -12,7 +11,8 @@ import {
     UnlockableSecuredEncryptedStorage
 } from '../src/shared/security';
 
-function createMemoryStorage(): IEnumerableStorage {
+// return types are inferred on purpose: the mocks stay properties, which `expect(mock)` can take unbound
+function createMemoryStorage() {
     const map = new Map<string, string>();
     return {
         getItem: vi.fn(async (key: string) => map.get(key) ?? null),
@@ -37,13 +37,13 @@ function createMemoryStorage(): IEnumerableStorage {
     };
 }
 
-function createSecurity(): Security & { check: ReturnType<typeof vi.fn> } {
-    return { check: vi.fn(async () => undefined) };
+function createSecurity() {
+    return { check: vi.fn<Security['check']>(async () => undefined) };
 }
 
 describe('UnlockableSecuredEncryptedStorage', () => {
-    let storage: IEnumerableStorage;
-    let security: Security & { check: ReturnType<typeof vi.fn> };
+    let storage: ReturnType<typeof createMemoryStorage>;
+    let security: ReturnType<typeof createSecurity>;
     let secured: UnlockableSecuredEncryptedStorage;
 
     beforeEach(() => {
@@ -217,10 +217,12 @@ describe('UnlockableSecuredEncryptedStorage closing the platform storage', () =>
 });
 
 describe('UnlockableSecureSecretEncryptor', () => {
-    function createSyncEncryptor(): IVaultSecretEncryptor {
+    function createSyncEncryptor() {
         return {
-            encrypt: vi.fn(async (plaintext: SSecretDecrypted) => `enc(${plaintext})`),
-            decrypt: vi.fn(async (ciphertext: SSecretEncrypted) =>
+            encrypt: vi.fn<IVaultSecretEncryptor['encrypt']>(
+                async plaintext => `enc(${plaintext})`
+            ),
+            decrypt: vi.fn<IVaultSecretEncryptor['decrypt']>(async ciphertext =>
                 ciphertext.replace(/^enc\((.*)\)$/, '$1')
             )
         };
@@ -306,8 +308,8 @@ describe('UnlockableSecureSecretEncryptor', () => {
         await enc.encrypt('a');
         await enc.decrypt('enc(a)');
 
-        const encStorage = (sync.encrypt as ReturnType<typeof vi.fn>).mock.calls[0][1];
-        const decStorage = (sync.decrypt as ReturnType<typeof vi.fn>).mock.calls[0][1];
+        const encStorage = sync.encrypt.mock.calls[0][1];
+        const decStorage = sync.decrypt.mock.calls[0][1];
         expect(encStorage).not.toBe(decStorage);
     });
 
@@ -329,7 +331,7 @@ describe('UnlockableSecureSecretEncryptor', () => {
 
     it('passes through encrypt errors from the sync encryptor', async () => {
         const sync = createSyncEncryptor();
-        (sync.encrypt as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('boom'));
+        sync.encrypt.mockRejectedValueOnce(new Error('boom'));
         const { factory } = createFactory();
         const enc = new UnlockableSecureSecretEncryptor(sync, factory);
 
