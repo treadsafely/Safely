@@ -1,6 +1,6 @@
 import type { Logger } from '@safely/sync';
 
-import { type PsbtRequest, BtcPsbtBuilder } from './btc-psbt-builder';
+import { type PsbtAddressOutput, BtcPsbtBuilder } from './btc-psbt-builder';
 import { BtcSendDustError } from './errors';
 import type { BtcEstimation } from './types';
 import { getUtxoTotal, utxoPathToStruct } from './utils';
@@ -25,7 +25,7 @@ export class BtcTransactionTemplate {
 
     private readonly logger?: Logger;
 
-    public get outputs(): PsbtRequest['outputs'] {
+    public get outputs(): PsbtAddressOutput[] {
         const total = getUtxoTotal(this.utxos);
         const recipientOutput = {
             address: this.request.recipientAddress,

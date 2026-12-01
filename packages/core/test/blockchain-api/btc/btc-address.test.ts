@@ -1,3 +1,4 @@
+import { Address, NETWORK, OutScript, TEST_NETWORK } from '@scure/btc-signer';
 import { describe, expect, it } from 'vitest';
 
 import { BtcAddress } from '../../../src/blockchain-api/btc/btc-address';
@@ -27,8 +28,46 @@ describe('BtcAddress', () => {
             ).toBe('P2TR');
         });
 
+        it('classifies bech32 P2WSH (bc1q… with a 32-byte program)', () => {
+            const address = Address(NETWORK).encode({ type: 'wsh', hash: new Uint8Array(32) });
+            expect(address.length).toBe(62);
+            expect(BtcAddress.type(address)).toBe('P2WSH');
+        });
+
+        it('classifies testnet legacy addresses', () => {
+            const hash = new Uint8Array(20).fill(3);
+
+            expect(BtcAddress.type(Address(TEST_NETWORK).encode({ type: 'pkh', hash }))).toBe(
+                'P2PKH'
+            );
+            expect(BtcAddress.type(Address(TEST_NETWORK).encode({ type: 'sh', hash }))).toBe(
+                'P2SH'
+            );
+        });
+
+        it('classifies uppercase bech32', () => {
+            expect(BtcAddress.type('BC1QCLEG3JTMVLAR6CGM24VPQ6N8EW3D0HAME0AV83')).toBe('P2WPKH');
+        });
+
         it('throws on unknown prefix', () => {
             expect(() => BtcAddress.type('zzz')).toThrow();
+        });
+
+        it('throws on a future witness version', () => {
+            expect(() => BtcAddress.type('bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs')).toThrow();
+        });
+    });
+
+    describe('scriptType()', () => {
+        it('classifies a standard scriptPubKey', () => {
+            const script = OutScript.encode({ type: 'wsh', hash: new Uint8Array(32) });
+
+            expect(BtcAddress.scriptType(script)).toBe('P2WSH');
+        });
+
+        it('returns undefined for a non-address script', () => {
+            expect(BtcAddress.scriptType(new Uint8Array([0x6a, 0x01, 0x00]))).toBeUndefined();
+            expect(BtcAddress.scriptType(new Uint8Array([0x51]))).toBeUndefined();
         });
     });
 
@@ -72,6 +111,22 @@ describe('BtcAddress', () => {
         it('rejects garbage', () => {
             expect(BtcAddress.validate('not-an-address')).toBe(false);
             expect(BtcAddress.validate('')).toBe(false);
+        });
+    });
+
+    describe('dustLimit()', () => {
+        it.each([
+            ['P2WPKH', 'bc1qcleg3jtmvlar6cgm24vpq6n8ew3d0hame0av83', 294n],
+            ['P2PKH', Address(NETWORK).encode({ type: 'pkh', hash: new Uint8Array(20) }), 546n],
+            ['P2SH', Address(NETWORK).encode({ type: 'sh', hash: new Uint8Array(20) }), 540n],
+            ['P2WSH', Address(NETWORK).encode({ type: 'wsh', hash: new Uint8Array(32) }), 330n],
+            [
+                'P2TR',
+                Address(NETWORK).encode({ type: 'tr', pubkey: new Uint8Array(32).fill(2) }),
+                330n
+            ]
+        ])('returns the relay dust threshold for %s', (_, address, dust) => {
+            expect(BtcAddress.dustLimit(address).weiAmount).toBe(dust);
         });
     });
 });

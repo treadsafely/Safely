@@ -1,4 +1,4 @@
-import Big from 'big.js';
+import type Big from 'big.js';
 
 import type { Logger } from '@safely/sync';
 
@@ -11,7 +11,7 @@ import { BtcFeeType } from './types';
 import { getUtxoTotal } from './utils';
 import type { BtcApi, BtcApiEstimatedFee, BtcApiUtxo } from '../../api/btc';
 import type { BtcAsset, CryptoAssetAmount, SignableBtcWallet } from '../../entities';
-import { BtcAssetAmount } from '../../entities/asset';
+import type { BtcAssetAmount } from '../../entities/asset';
 import { btcNetworkConfig } from '../../entities/blockchain';
 import { OutputsAreSpendingMoreThanInputsError } from '../../entities/errors/outputs-are-spending-more-than-inputs.error';
 import type { IIdentifiable } from '../../utils';
@@ -22,19 +22,6 @@ export type SpentUtxo = { txid: string; vout: number; value: string };
 // Abort max send if the form-preview amount and the confirmation re-estimate differ
 // by more than this. Fixed (not fee-proportional): a manipulated fee can't widen it.
 const MAX_ESTIMATE_DRIFT_TOLERANCE_SAT = 10_000n;
-
-function getDustSat(walletAddress: string) {
-    const type = BtcAddress.type(walletAddress);
-    switch (type) {
-        // Bitcoin Core's GetDustThreshold (policy/policy.cpp) for a P2WPKH output at the default
-        // dustRelayFee of 3000 sat/kvB: (31 + 67) * 3 = 294 sat. Outputs strictly
-        // below this are rejected by the node with reject reason "dust" (-26).
-        case 'P2WPKH':
-            return 294n;
-        default:
-            throw new Error('Unsupported address type');
-    }
-}
 
 export class BtcEstimator implements IIdentifiable {
     public readonly id: string;
@@ -133,34 +120,34 @@ export class BtcEstimator implements IIdentifiable {
 
         const { feeSatVb, targetBlock } = await this.getFeeValue(request.feeType);
 
-        const vSizeNoChange = this.psbtBuilder.calculateTransactionVSize({
-            inputs: utxos,
-            outputs: [{ address: request.recipientAddress, value: request.amount.weiAmount }]
-        });
-        const feeNoChange = BtcAssetAmount.fromWeiAmount(
-            feeSatVb.mul(toBig(vSizeNoChange)).round(0, Big.roundUp)
+        const feeNoChange = this.psbtBuilder.calculateFee(
+            {
+                inputs: utxos,
+                outputs: [{ address: request.recipientAddress, value: request.amount.weiAmount }]
+            },
+            feeSatVb
         );
 
         if (totalBalance.lt(request.amount.add(feeNoChange))) {
             throw new BtcInsufficientFundsForFeeError('Not enough funds to cover the fee');
         }
 
-        const vSizeWithChange = this.psbtBuilder.calculateTransactionVSize({
-            inputs: utxos,
-            outputs: [
-                { address: request.recipientAddress, value: request.amount.weiAmount },
-                { address: this.wallet.address, value: 1n }
-            ]
-        });
-        const feeWithChange = BtcAssetAmount.fromWeiAmount(
-            feeSatVb.mul(toBig(vSizeWithChange)).round(0, Big.roundUp)
+        const feeWithChange = this.psbtBuilder.calculateFee(
+            {
+                inputs: utxos,
+                outputs: [
+                    { address: request.recipientAddress, value: request.amount.weiAmount },
+                    { address: this.wallet.address, value: 1n }
+                ]
+            },
+            feeSatVb
         );
 
         let fee: CryptoAssetAmount<BtcAsset>;
         let hasChange: boolean;
 
         const change = totalBalance.weiAmount - request.amount.weiAmount - feeWithChange.weiAmount; // might be negative
-        if (change < getDustSat(this.wallet.address)) {
+        if (change < BtcAddress.dustLimit(this.wallet.address).weiAmount) {
             fee = totalBalance.sub(request.amount);
             hasChange = false;
         } else {
@@ -198,13 +185,10 @@ export class BtcEstimator implements IIdentifiable {
 
         const totalBalance = getUtxoTotal(utxos);
 
-        const vSize = this.psbtBuilder.calculateTransactionVSize({
-            inputs: utxos,
-            outputs: [{ address: request.recipientAddress, value: 1n }]
-        });
-
-        const feeSat = feeSatVb.mul(toBig(vSize)).round(0, Big.roundUp);
-        const fee = BtcAssetAmount.fromWeiAmount(feeSat);
+        const fee = this.psbtBuilder.calculateFee(
+            { inputs: utxos, outputs: [{ address: request.recipientAddress, value: 1n }] },
+            feeSatVb
+        );
 
         if (totalBalance.lt(fee)) {
             throw new BtcInsufficientFundsForFeeError(

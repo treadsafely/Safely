@@ -1,5 +1,6 @@
-import { Address, NETWORK, OutScript, TEST_NETWORK, Transaction } from '@scure/btc-signer';
+import { Address, NETWORK, OutScript, Script, TEST_NETWORK, Transaction } from '@scure/btc-signer';
 import type { BTC_NETWORK } from '@scure/btc-signer/utils.js';
+import Big from 'big.js';
 import { describe, it, expect } from 'vitest';
 
 import type { BtcApiUtxo } from '../../../src/api/btc';
@@ -325,6 +326,76 @@ describe('BtcPsbtBuilder', () => {
                     prevTxMap([testnetInput])
                 )
             ).toThrow(/invalid output address/);
+        });
+    });
+
+    describe('script outputs, lock time and bigint values', () => {
+        const opReturn = Script.encode(['RETURN', new Uint8Array(40).fill(9)]);
+
+        it('rejects an unrecognised script output by default', () => {
+            const request = {
+                inputs: [utxo()],
+                outputs: [{ script: opReturn, value: 5_000n }]
+            };
+
+            expect(() => builder.buildPsbt(request)).toThrow(/unknown output script/);
+            expect(() => builder.calculateTransactionVSize(request)).toThrow(
+                /unknown output script/
+            );
+        });
+
+        it('writes a raw script output next to address outputs when explicitly allowed', () => {
+            const psbt = builder.buildPsbt({
+                inputs: [utxo()],
+                outputs: [
+                    { script: opReturn, value: 5_000n },
+                    { address: RECIPIENT_ADDR, value: 40_000n }
+                ],
+                allowUnknownOutputs: true
+            });
+
+            expect(psbt.getOutput(0)).toMatchObject({ script: opReturn, amount: 5_000n });
+            expect(psbt.getOutputAddress(1, mainnet)).toBe(RECIPIENT_ADDR);
+        });
+
+        it('sets the requested lock time and keeps it 0 by default', () => {
+            const request = {
+                inputs: [utxo()],
+                outputs: [{ address: RECIPIENT_ADDR, value: 40_000n }]
+            };
+
+            expect(builder.buildPsbt({ ...request, lockTime: 900_144 }).lockTime).toBe(900_144);
+            expect(builder.buildPsbt(request).lockTime).toBe(0);
+        });
+
+        it('accepts input values as bigint', () => {
+            const psbt = builder.buildPsbt({
+                inputs: [{ txid: TXID, vout: 0, value: 100_000n, address: WALLET_ADDR }],
+                outputs: [{ address: RECIPIENT_ADDR, value: 40_000n }]
+            });
+
+            expect(psbt.getInput(0).witnessUtxo?.amount).toBe(100_000n);
+        });
+    });
+
+    describe('calculateFee', () => {
+        const request = {
+            inputs: [utxo()],
+            outputs: [{ address: RECIPIENT_ADDR, value: 40_000n }]
+        };
+
+        it('multiplies the estimated vsize by the fee rate', () => {
+            const vSize = builder.calculateTransactionVSize(request);
+
+            expect(builder.calculateFee(request, new Big(3)).weiAmount).toBe(vSize * 3n);
+        });
+
+        it('rounds a fractional fee up', () => {
+            const vSize = builder.calculateTransactionVSize(request);
+
+            expect(builder.calculateFee(request, new Big('1.1')).weiAmount).toBe(
+                (vSize * 11n + 9n) / 10n
+            );
         });
     });
 });

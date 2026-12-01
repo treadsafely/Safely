@@ -80,6 +80,25 @@ sweep, and never together with a behaviour change, where the diff hides the move
 schema — zod is available in every package through `catalog:`. The ban is a lint error; reaching for
 zod rather than a cast is not.
 
+## Crypto amounts are `AssetAmount` subtypes
+
+A crypto amount is carried, computed and returned as its `AssetAmount` subtype — `BtcAssetAmount` /
+`CryptoAssetAmount<BtcAsset>`, `FlameAssetAmount` — never as a raw `bigint`, `number` or `string` of
+sats. Arithmetic and comparison go through the type (`add`, `sub`, `lt`, `gt`, `eq`), not operators.
+`BtcEstimator` is the model.
+
+Raw values stay only where there is an explicit reason, and are converted at that boundary:
+
+- parsing backend responses (zod schemas, `BtcApiUtxo.value: string`);
+- the serialization layer that hands values to a library (`PsbtRequest` values for scure);
+- UI input logic that edits the string the user types.
+
+Two traps: the constructor throws on a negative amount, so compare before you subtract (a raw
+`a - b` "checked afterwards" becomes a generic `Error`); and `add`/`sub` return
+`CryptoAssetAmount<T>`, so a field or return value that holds a computed amount is typed
+`CryptoAssetAmount<BtcAsset>` (as `BtcEstimation` does) and new amounts are created with
+`BtcAssetAmount.fromWeiAmount`.
+
 ## No chained ternaries
 
 A ternary carries one `?`. When a value depends on more than one condition, don't chain them

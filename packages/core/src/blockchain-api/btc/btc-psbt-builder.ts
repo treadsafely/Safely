@@ -1,12 +1,23 @@
 import { Address, OutScript, Transaction } from '@scure/btc-signer';
 import type { BTC_NETWORK } from '@scure/btc-signer/utils.js';
+import Big from 'big.js';
 
 import { BtcAddress } from './btc-address';
 import type { BtcApiUtxo } from '../../api/btc';
+import { BtcAssetAmount } from '../../entities/asset';
+import { toBig } from '../../utils';
+
+export type PsbtInput = Pick<BtcApiUtxo, 'txid' | 'vout' | 'address'> & { value: string | bigint };
+
+export type PsbtAddressOutput = { address: string; value: bigint };
+
+export type PsbtOutput = PsbtAddressOutput | { script: Uint8Array; value: bigint };
 
 export type PsbtRequest = {
-    inputs: BtcApiUtxo[];
-    outputs: { address: string; value: bigint }[];
+    inputs: PsbtInput[];
+    outputs: PsbtOutput[];
+    lockTime?: number;
+    allowUnknownOutputs?: boolean;
 };
 
 // Worst-case ECDSA signature in DER encoding plus 1-byte sighash flag (BIP66).
@@ -35,14 +46,23 @@ export class BtcPsbtBuilder {
         return BigInt(tx.vsize);
     }
 
+    public calculateFee(req: PsbtRequest, feeRateSatVb: Big): BtcAssetAmount {
+        const vSize = this.calculateTransactionVSize(req);
+        return BtcAssetAmount.fromWeiAmount(feeRateSatVb.mul(toBig(vSize)).round(0, Big.roundUp));
+    }
+
     private build(
-        { inputs, outputs }: PsbtRequest,
+        { inputs, outputs, lockTime, allowUnknownOutputs = false }: PsbtRequest,
         options:
             { forEstimation: true } | { forEstimation: false; prevTxs?: Map<string, Uint8Array> }
     ): Transaction {
-        const tx = new Transaction();
+        const tx = new Transaction({ lockTime, allowUnknownOutputs });
 
         outputs.forEach(o => {
+            if ('script' in o) {
+                tx.addOutput({ script: o.script, amount: o.value });
+                return;
+            }
             if (!BtcAddress.validate(o.address, this.bitcoinNetwork)) {
                 throw new Error(`invalid output address: ${o.address}`);
             }
