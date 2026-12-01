@@ -15,7 +15,6 @@ import { DestructiveConfirmSheet } from '@mobile/screens/DestructiveConfirmSheet
 import { DeviceLinkedModal } from '@mobile/screens/DeviceLinkedModal';
 import { DeviceSupportWizardModal } from '@mobile/screens/DeviceSupportWizardModal';
 import { DeviceUnarchivedSheet } from '@mobile/screens/DeviceUnarchivedSheet';
-import { ExchangeModal } from '@mobile/screens/ExchangeModal';
 import { FlameTransactionScreen } from '@mobile/screens/FlameTransactionScreen';
 import { ImportFlameDevnetWalletModal } from '@mobile/screens/ImportFlameDevnetWalletModal';
 import { LinkDeviceWarningModal } from '@mobile/screens/LinkDeviceWarningModal';
@@ -26,9 +25,7 @@ import { OnboardingImportWalletScreen } from '@mobile/screens/OnboardingImportWa
 import { OnboardingNotificationsScreen } from '@mobile/screens/OnboardingNotificationsScreen';
 import { OnboardingPasscodeScreen } from '@mobile/screens/OnboardingPasscodeScreen';
 import { OnboardingWatchAccountScreen } from '@mobile/screens/OnboardingWatchAccountScreen';
-import { OrderScreen } from '@mobile/screens/OrderScreen';
 import { PendingFundsSheet } from '@mobile/screens/PendingFundsSheet';
-import { ProviderSheet } from '@mobile/screens/ProviderSheet';
 import { QRScanModal } from '@mobile/screens/QRScanModal';
 import { ReceiveAssetModal } from '@mobile/screens/ReceiveAssetModal';
 import { RemoveWalletSheet } from '@mobile/screens/RemoveWalletSheet';
@@ -87,7 +84,6 @@ export const RootStack = createNativeStackNavigator({
                 RestrictedFlow: RestrictedStack,
                 BtcTransactionScreen: BtcTransactionScreen,
                 FlameTransactionScreen: FlameTransactionScreen,
-                OrderScreen: OrderScreen,
                 DeviceDetailsScreen: DeviceDetailsScreen,
                 ChangePasscodeScreen: {
                     screen: ChangePasscodeScreen,
@@ -103,7 +99,6 @@ export const RootStack = createNativeStackNavigator({
             screens: {
                 SettingsModal: SettingsStack,
                 CurrencyModal: CurrencyStack,
-                ExchangeModal: ExchangeModal,
                 RecoveryPhraseModal: RecoveryPhraseSheet,
                 SignInModal: SignInStack,
                 CustomizeAccountModal: CustomizeAccountModal,
@@ -142,8 +137,7 @@ export const RootStack = createNativeStackNavigator({
                 MoreOptionsSheet: MoreOptionsSheet,
                 ConfirmDeleteContactSheet: ConfirmDeleteContactSheet,
                 ConnectToSignSheet: ConnectToSignSheet,
-                ConfirmXpubImportSheet: ConfirmXpubImportSheet,
-                ProviderSheet: ProviderSheet
+                ConfirmXpubImportSheet: ConfirmXpubImportSheet
             },
             screenOptions: {
                 animationDuration: 0,

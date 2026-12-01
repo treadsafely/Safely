@@ -6,15 +6,13 @@ import type {
     NumberFormatter,
     Portfolio
 } from '@safely/core';
-import { GROUP_LABEL, assertUnreachable } from '@safely/core';
+import { GROUP_LABEL } from '@safely/core';
 
 import type { ActivityRowView, HistoryGroupView } from './types';
 import type {
-    BtcHistoryItem,
     BtcHistoryItemsDatedGroup,
     BtcActivityItem,
-    FlameHistoryItemsDatedGroup,
-    OrderActivityItem
+    FlameHistoryItemsDatedGroup
 } from '../../entities';
 import { isActivityItemPending } from '../../entities';
 import type { DateFormatter, TranslateFn } from '../../shared';
@@ -103,82 +101,6 @@ const buildBtcTransactionRow = (
     };
 };
 
-const buildOrderRow = (
-    activity: OrderActivityItem,
-    groupKey: string,
-    timeFormatDetails: TimeFormatDetails,
-    context: BtcActivityRowContext
-): ActivityRowView => {
-    const { order } = activity;
-    const isPending = isActivityItemPending(activity);
-    const isSale = order.type === 'offramp';
-    const isUnsuccessful = !isPending && order.status !== 'completed';
-
-    const formattedFiat = context.rate
-        ? activity.cryptoAmount?.convert(context.rate).format(context.numberFormatter)
-        : null;
-
-    const title = (() => {
-        switch (order.status) {
-            case 'failed':
-                return isSale
-                    ? context.t('history.orderInfo.sale.failed')
-                    : context.t('history.orderInfo.purchase.failed');
-            case 'expired':
-                return isSale
-                    ? context.t('history.orderInfo.sale.cancelled')
-                    : context.t('history.orderInfo.purchase.cancelled');
-            default:
-                return isSale
-                    ? context.t('history.orderInfo.sale.default')
-                    : context.t('history.orderInfo.purchase.default');
-        }
-    })();
-
-    const amountSign: ActivityRowView['amountSign'] = (() => {
-        if (isUnsuccessful) return null;
-
-        return isSale ? '−' : '+';
-    })();
-
-    const valueTone: ActivityRowView['valueTone'] = (() => {
-        if (isUnsuccessful) return 'tertiary';
-
-        return isSale ? 'primary' : 'accentGreen';
-    })();
-
-    return {
-        key: `${groupKey}-${activity.key}`,
-        activity,
-        title,
-        amountSign,
-        formattedValue: activity.cryptoAmount?.format(context.numberFormatter) ?? '-',
-        valueTone,
-        formattedFiat: formattedFiat ?? null,
-        timestampLabel: isPending
-            ? null
-            : formatTimestampLabel(activity.timestamp, timeFormatDetails, context),
-        isPending,
-        counterparty: { kind: 'provider', label: order.provider }
-    };
-};
-
-function buildBtcActivityRowView(
-    activity: BtcHistoryItem,
-    groupKey: string,
-    timeFormatDetails: TimeFormatDetails,
-    context: BtcActivityRowContext
-): ActivityRowView {
-    switch (activity.type) {
-        case 'transaction':
-            return buildBtcTransactionRow(activity, groupKey, timeFormatDetails, context);
-        case 'order':
-            return buildOrderRow(activity, groupKey, timeFormatDetails, context);
-        default:
-            return assertUnreachable(activity as never);
-    }
-}
-
 function buildGroupViews<TActivity>(
     groups: DatedGroup<TActivity, BtcHistoryItemsDatedGroup['meta']>[],
     context: Pick<ActivityRowContext, 't' | 'groupFormatter'>,
@@ -205,7 +127,7 @@ export function buildBtcHistoryGroupViews(
     context: BtcActivityRowContext
 ): HistoryGroupView[] {
     return buildGroupViews(groups, context, (activity, groupKey, timeFormatDetails) =>
-        buildBtcActivityRowView(activity, groupKey, timeFormatDetails, context)
+        buildBtcTransactionRow(activity, groupKey, timeFormatDetails, context)
     );
 }
 

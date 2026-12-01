@@ -1,6 +1,5 @@
 export * from './activity';
 export * from './asset';
-export * from './exchange';
 export * from './fiat';
 export * from './portfolio';
 export * from './toast';

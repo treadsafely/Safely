@@ -10,7 +10,3 @@ export const counterpartyStyles = css({
 export const contactIconStyles = css({
     color: 'var(--contact-color)'
 });
-
-export const providerStyles = css({
-    textTransform: 'capitalize'
-});

@@ -1,14 +1,13 @@
-import type { InfiniteData } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import type { BtcHistoryPage, IBtcHistoryPageParam } from './types';
+import type { BtcHistoryData } from './types';
 import { useBtcHistory } from './useBtcHistory';
 
 export function useHasBtcHistory() {
     return useBtcHistory(
         {},
         {
-            select: useCallback((data: InfiniteData<BtcHistoryPage, IBtcHistoryPageParam>) => {
+            select: useCallback((data: BtcHistoryData) => {
                 return !!data?.pages?.some(p => p.items.length);
             }, [])
         }

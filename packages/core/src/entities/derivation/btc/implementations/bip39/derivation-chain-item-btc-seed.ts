@@ -2,7 +2,6 @@ import type { SBtcAccountChainItem } from '@safely/sync-storage';
 
 import { BtcBip32NodeProducer } from './btc-bip32-node-producer';
 import { BtcXpub } from '../../../../../blockchain-api';
-import { ReadOnlyRequestSigner, type ReadOnlyCredential } from '../../../../auth-cert';
 import type { BtcNetwork } from '../../../../blockchain';
 import { btcNetworkByPortfolioNetworkType, BtcWalletType } from '../../../../blockchain';
 import type { PortfolioNetworkType } from '../../../../portfolio';
@@ -37,31 +36,6 @@ export class DerivationChainItemBtcSeed implements IDerivationChainItemBtc {
             return hdKey.publicExtendedKey;
         } finally {
             hdKey.wipePrivateData();
-        }
-    }
-
-    public static async createReadOnlyCredential({
-        seedProducer,
-        walletType,
-        network,
-        derivationIndex
-    }: {
-        seedProducer: ISeedProducer;
-        walletType: BtcWalletType;
-        network: PortfolioNetworkType;
-        derivationIndex: number;
-    }): Promise<ReadOnlyCredential> {
-        const accountNode = await new BtcBip32NodeProducer(
-            seedProducer,
-            walletType,
-            btcNetworkByPortfolioNetworkType(network),
-            derivationIndex
-        ).getPortfolioDerivation();
-
-        try {
-            return ReadOnlyRequestSigner.createCredential(accountNode);
-        } finally {
-            accountNode.wipePrivateData();
         }
     }
 

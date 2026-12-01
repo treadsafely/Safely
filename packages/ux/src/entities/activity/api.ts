@@ -4,27 +4,12 @@ import type {
     BtcApiTxWithBtcRate,
     BtcAsset,
     BtcWalletReadOnly,
-    ExchangeApi,
     FiatAsset,
-    RampOrder,
     TransactionFeeCrypto
 } from '@safely/core';
-import {
-    BTC_ASSET,
-    BtcAssetAmount,
-    CryptoAssetAmount,
-    Rate,
-    toBig,
-    toBigOrZero
-} from '@safely/core';
+import { BTC_ASSET, BtcAssetAmount, Rate, toBig, toBigOrZero } from '@safely/core';
 
-import type {
-    BtcActivityItem,
-    BtcActivityPage,
-    IBtcHistoryFilters,
-    OrderActivityItem,
-    OrdersActivityPage
-} from './types';
+import type { BtcActivityItem, BtcHistoryPage, IBtcHistoryFilters } from './types';
 
 const ON_PAGE_ELEMENTS_LIMIT = 25;
 
@@ -101,32 +86,6 @@ export function btcTxToActivityItem(
     };
 }
 
-export function orderToActivityItem(order: RampOrder): OrderActivityItem {
-    let cryptoAmount: CryptoAssetAmount | null = null;
-    try {
-        cryptoAmount = new CryptoAssetAmount({
-            asset: BTC_ASSET,
-            relativeAmount: order.cryptoAmount
-        });
-    } catch {
-        //
-    }
-
-    return {
-        type: 'order',
-        key: order.id,
-        timestamp: order.createdAt * 1000,
-        cryptoAmount,
-        order
-    };
-}
-
-const ACTIVE_ORDER_STATUSES: ReadonlySet<RampOrder['status']> = new Set(['pending', 'processing']);
-
-export function isRampOrderActive(order: Pick<RampOrder, 'status'>): boolean {
-    return ACTIVE_ORDER_STATUSES.has(order.status);
-}
-
 function historicalRate(
     tx: BtcApiTxWithBtcRate,
     fiat: FiatAsset
@@ -140,18 +99,16 @@ export async function fetchBtcActivity(
     fiat: FiatAsset,
     page: number,
     filters: IBtcHistoryFilters
-): Promise<BtcActivityPage> {
-    const pageNum = page >= 1 ? page : 1;
-
+): Promise<BtcHistoryPage> {
     const addressData = await btcApi.getAddressInfo(wallet, {
         details: 'txs',
-        page: pageNum,
+        page,
         pageSize: ON_PAGE_ELEMENTS_LIMIT,
         currency: fiat.id.symbol
     });
 
     if (!addressData?.transactions || addressData.transactions.length === 0) {
-        return { items: [], hasNextPage: false };
+        return { items: [], nextPage: null };
     }
 
     const items: BtcActivityItem[] = addressData.transactions
@@ -168,31 +125,5 @@ export async function fetchBtcActivity(
     const totalPages = addressData.totalPages ?? 0;
     const hasNextPage = totalPages > 0 && currentPage < totalPages;
 
-    return { items, hasNextPage };
-}
-
-export async function fetchOrdersActivity(
-    exchangeApi: ExchangeApi,
-    request: { lang: string; storeCountryCode?: string | null; deviceCountryCode?: string | null },
-    cursor: string | null,
-    filters: IBtcHistoryFilters
-): Promise<OrdersActivityPage> {
-    const result = await exchangeApi.getRampOrders({
-        ...request,
-        blockchain: 'bitcoin',
-        limit: ON_PAGE_ELEMENTS_LIMIT,
-        before: cursor ?? undefined
-    });
-
-    const items = result.orders
-        .filter(
-            order =>
-                filters.isInitiator === undefined ||
-                (order.type === 'offramp') === filters.isInitiator
-        )
-        .map(orderToActivityItem);
-
-    const nextCursor = result.orders.length > 0 ? (result.cursor ?? null) : null;
-
-    return { items, nextCursor };
+    return { items, nextPage: hasNextPage ? page + 1 : null };
 }

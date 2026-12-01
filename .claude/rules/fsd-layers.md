@@ -32,7 +32,7 @@ knows nothing about `features`; in mobile, `features` knows nothing about `scree
   presentational components for that entity (`account`, `asset`, `portfolio`, `contact`, …). Nothing
   above that level: a policy, a copy decision or a write that sequences several mutations is a
   scenario, so it belongs in `features` even when it only ever touches one entity.
-- `features` — a user scenario that composes entities (`blockchain-send`, `exchange`, `ledger`,
+- `features` — a user scenario that composes entities (`blockchain-send`, `ledger`,
   `receive`, `onboarding`, …). A scenario both platforms share, with no rendering and no navigation
   in it, is named `<entity>-flow` (`portfolio-flow`, `account-flow`): that is where the resolvers and
   the composed writes below live, and it keeps `entities` readable as pure data access.
@@ -102,7 +102,7 @@ for imports within a single module only.
   `queryFn`, never in an effect: an account the list query has published must already have its
   store entry, or a gated child reads an empty portfolio list and throws (SAF-770). The provider
   effect only subscribes to changes and re-reads the snapshot after subscribing.
-- Multi-step flows and forms (send, exchange, onboarding) are xstate machines; the machine lives next
+- Multi-step flows and forms (send, onboarding) are xstate machines; the machine lives next
   to its scenario (`packages/ux/src/features/forms/**`).
 - A price has three states, and they are not interchangeable: a rate query still loading or failed
   is `undefined`, an asset with no market price (every testnet asset, FLM) is `null`, and a
@@ -174,7 +174,7 @@ and what moves into it is the part with no platform and no flow in it:
   because a date heading needs a formatted date; the key-plus-count rule above still holds for copy
   a platform assembles itself. `features/transaction-details` is the second instance of the shape —
   `useBtcTransactionDetails` over the pure `buildBtcTransactionDetailsView`, plus
-  `buildBtcTransactionStatusView` for the confirmation copy that the order screen reuses; the Flame
+  `buildBtcTransactionStatusView` for the confirmation copy; the Flame
   pair (`useFlameTransactionDetails`, `buildFlameTransactionDetailsView`) fills the same
   `TransactionDetailsView`, so one component renders both. Every field a chain may lack is
   in that base type as a required nullable (`memo`, `explorerUrl`, `hasFiatRateNote`), never an

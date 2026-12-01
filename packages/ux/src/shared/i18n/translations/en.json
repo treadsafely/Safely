@@ -227,7 +227,6 @@
         "actions": {
             "send": "Send",
             "receive": "Receive",
-            "buy": "Buy",
             "scan": "Scan"
         },
         "status": {
@@ -592,7 +591,7 @@
     },
     "welcome": {
         "title": "Safely",
-        "subtitle": "Your personal wallet. Receive, buy and spend crypto with ease.",
+        "subtitle": "Your personal wallet. Receive and spend crypto with ease.",
         "newWallet": "New wallet",
         "importWallet": "Import wallet",
         "moreOptions": "More options",
@@ -907,8 +906,7 @@
         "total": "Total",
         "estimatedTime": "≈ {{minutes}} minutes",
         "ok": "OK",
-        "receiving": "Receiving {{amount}}…",
-        "purchase": "Purchase {{amount}}…"
+        "receiving": "Receiving {{amount}}…"
     },
     "assetCell": {
         "history": "History"
@@ -984,32 +982,6 @@
                     "block": "Block {{height}}"
                 }
             }
-        },
-        "orderInfo": {
-            "purchase": {
-                "default": "Purchase",
-                "failed": "Failed purchase",
-                "cancelled": "Cancelled purchase"
-            },
-            "sale": {
-                "default": "Sale",
-                "failed": "Failed sale",
-                "cancelled": "Cancelled sale"
-            },
-            "paid": "Paid",
-            "received": "Received",
-            "provider": "Provider",
-            "order": "Order",
-            "transaction": "Transaction",
-            "support": "Support",
-            "status": {
-                "title": "Status",
-                "pending": "Pending",
-                "failed": "Failed",
-                "cancelled": "Cancelled",
-                "completed": "Completed",
-                "contactSupport": "Contact support for more details"
-            }
         }
     },
     "chart": {
@@ -1078,14 +1050,6 @@
             "unsafeProtocol": "Unsafe protocol",
             "failedToOpen": "Couldn't open the link"
         }
-    },
-    "exchange": {
-        "title": "Choose a payment option to buy Bitcoin",
-        "availabilityVaries": "Availability may vary by region",
-        "disclaimer": "You’ll be redirected to {{providerName}}. {{providerName}}’s <terms>Terms</terms> and <privacy>Privacy Policy</privacy> apply.",
-        "continue": "Continue with {{providerName}}",
-        "dontShowAgain": "Don’t show this again",
-        "buyingGuide": "Buying guide"
     },
     "legal": {
         "title": "Legal",

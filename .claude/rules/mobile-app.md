@@ -209,8 +209,8 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   seals it with the account data key (`MKDerivationDomain.ACCOUNT_DATA_KEY`, spec §1.4), a general
   key for synced data that must read without the passcode. `useCreateAccount` derives it with the
   store it already unlocked; for an account that lacks it — onboarded, or created before the key
-  existed — `AccountDataKey.get` derives it on first use through `UNSAFE_SKIP_SECURITY_CHECK_unlock`,
-  as the onramp credential does. It is cached in the `encrypted` scope under the account's node, so
+  existed — `AccountDataKey.get` derives it on first use through `UNSAFE_SKIP_SECURITY_CHECK_unlock`.
+  It is cached in the `encrypted` scope under the account's node, so
   deleting the account wipes it. Every device of the account derives the same key, so a
   portfolio created on one opens on another with no prompt. `readAmounts`
   decrypts the key only when there are confidential outputs and does not keep it. The preview,

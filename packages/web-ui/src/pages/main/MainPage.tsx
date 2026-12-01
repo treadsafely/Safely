@@ -3,10 +3,9 @@ import { useCallback, useState } from 'react';
 
 import type { FlameHistoryItem } from '@safely/core';
 import { BLOCKCHAIN_NAME } from '@safely/core';
-import type { BtcHistoryItem } from '@safely/ux';
+import type { BtcActivityItem } from '@safely/ux';
 import {
     AccountLinkState,
-    isBtcActivityItem,
     useAccountLinkState,
     useBetaFeedWatched,
     useHasPortfolio,
@@ -123,12 +122,8 @@ export const MainPage: FC<MainPageProps> = props => {
     const selectTool = (next: DevTool | null): void =>
         changeView({ kind: 'settings', section: 'devTools', tool: next });
 
-    /* orders have no detail view on the web targets yet */
-    const selectBtcActivity = (activity: BtcHistoryItem): void => {
-        if (isBtcActivityItem(activity)) {
-            setSelectedActivity({ blockchain: BLOCKCHAIN_NAME.BTC, activity });
-        }
-    };
+    const selectBtcActivity = (activity: BtcActivityItem): void =>
+        setSelectedActivity({ blockchain: BLOCKCHAIN_NAME.BTC, activity });
 
     const selectFlameActivity = (activity: FlameHistoryItem): void =>
         setSelectedActivity({ blockchain: BLOCKCHAIN_NAME.FLAME, activity });

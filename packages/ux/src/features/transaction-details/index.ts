@@ -10,9 +10,7 @@ export {
 } from './flame-transaction-details-view';
 export {
     buildBtcTransactionStatusView,
-    useBtcTransactionStatusView,
-    type BtcTransactionStatusContext,
-    type BtcTransactionStatusSource
+    type BtcTransactionStatusContext
 } from './btc-transaction-status';
 export {
     buildFlameTransactionStatusView,
