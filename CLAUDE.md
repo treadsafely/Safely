@@ -14,7 +14,7 @@ Dependencies flow strictly bottom-up in this table; imports in the other directi
 | `packages/slottree`         | CRDT slot tree + deterministic cbor: the primitive under all synced state. Has a formal spec.                                                  |
 | `packages/sync`             | E2EE sync protocol: key hierarchy, device onboarding, device list, snapshots, SSE stream, xstate machine, generated OpenAPI client.            |
 | `packages/sync-storage`     | Versioned schemas of user state (`v1`, `v2`, …) on top of slottree, plus migrations.                                                           |
-| `packages/core`             | Wallet domain: BTC (xpub, PSBT, fee estimation), Flame, Ledger, external APIs (config/price/rate/exchange/flame RPC), entities, DI interfaces. No React. |
+| `packages/core`             | Wallet domain: BTC (xpub, PSBT, fee estimation), Flame, Ledger, external APIs (config/price/rate/flame RPC), entities, DI interfaces. No React. |
 | `packages/ux`               | React layer shared by every app: FSD (`shared` → `entities` → `features`), react-query, zustand, xstate forms, plus the design tokens (`./theme`) and the strings (`./translations`). No RN/DOM specifics. |
 | `packages/web-ui`           | React layer shared by the web targets: design system (Base UI + Panda), the screens built from it and the flows that drive them over `@safely/ux`. FSD + `pages`. No router, no Electron/extension code, no platform contract, no globals, no build config. |
 | `apps/mobile`               | Expo dev-client (iOS/Android): FSD + `screens`, native modules `modules/safely-*`, unistyles, i18n.                                            |
@@ -116,7 +116,8 @@ the error message.
 Topic rules in `.claude/rules/` load automatically when you open files in the matching area:
 `typescript-style.md`, `code-comments.md`, `fsd-layers.md`, `sync-and-crypto.md`, `mobile-app.md`,
 `web-ui.md`, `desktop-app.md`, `desktop-qr.md`, `desktop-ledger.md`, `desktop-secret-store.md`,
-`desktop-secret-store-windows.md`, `desktop-signing.md`, `testing.md`, `android-minification.md`.
+`desktop-secret-store-windows.md`, `desktop-signing.md`, `testing.md`, `android-minification.md`,
+`mobile-e2e.md`.
 
 `desktop-secret-store.md` is the desktop secret store in full — threat model, the keychain item
 schema and the signing chain it depends on on macOS; `desktop-secret-store-windows.md` is the

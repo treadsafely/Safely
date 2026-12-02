@@ -15,7 +15,6 @@ export interface ConfigParams {
 // GET /config
 
 export const flagsSchema = z.looseObject({
-    enable_onramps: z.boolean().default(false),
     enable_app_restrictions: z.boolean().default(false)
 });
 
@@ -104,10 +103,6 @@ export const bootConfigSchema = z.looseObject({
     }),
 
     sync: z.looseObject({
-        api_url: sHttpsUrl
-    }),
-
-    exchange: z.looseObject({
         api_url: sHttpsUrl
     }),
 

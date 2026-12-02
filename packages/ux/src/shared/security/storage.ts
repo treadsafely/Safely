@@ -25,42 +25,32 @@ export class UnlockableSecuredEncryptedStorage
         public path: string[] = []
     ) {
         const storage: IEnumerableStorage = {
-            getItem: async (key: string) => {
-                await this.securityCheck();
-                return encryptedStorage.getItem(key);
-            },
-            setItem: async (key: string, value: string) => {
-                await this.securityCheck();
-                return encryptedStorage.setItem(key, value);
-            },
-            removeItem: async (key: string) => {
-                await this.securityCheck();
-                return encryptedStorage.removeItem(key);
-            },
-            clear: async () => {
-                await this.securityCheck();
-                return encryptedStorage.clear();
-            },
-            getAllKeys: async () => {
-                await this.securityCheck();
-                return encryptedStorage.getAllKeys();
-            },
-            getKeysWithPrefix: async (prefix: string) => {
-                await this.securityCheck();
-                return encryptedStorage.getKeysWithPrefix(prefix);
-            },
-            removeItemsWithPrefix: async (prefix: string) => {
-                await this.securityCheck();
-                return encryptedStorage.removeItemsWithPrefix(prefix);
-            }
+            getItem: (key: string) => this.run(() => encryptedStorage.getItem(key)),
+            setItem: (key: string, value: string) =>
+                this.run(() => encryptedStorage.setItem(key, value)),
+            removeItem: (key: string) => this.run(() => encryptedStorage.removeItem(key)),
+            clear: () => this.run(() => encryptedStorage.clear()),
+            getAllKeys: () => this.run(() => encryptedStorage.getAllKeys()),
+            getKeysWithPrefix: (prefix: string) =>
+                this.run(() => encryptedStorage.getKeysWithPrefix(prefix)),
+            removeItemsWithPrefix: (prefix: string) =>
+                this.run(() => encryptedStorage.removeItemsWithPrefix(prefix))
         };
 
         super(path, storage);
     }
 
-    private async securityCheck() {
-        if (this.isLocked) {
+    private async run<T>(operation: () => Promise<T>): Promise<T> {
+        if (!this.#isLocked) {
+            return operation();
+        }
+
+        try {
             await this.security.check();
+
+            return await operation();
+        } finally {
+            this.security.close?.();
         }
     }
 
@@ -75,6 +65,7 @@ export class UnlockableSecuredEncryptedStorage
 
     public [Symbol.dispose]() {
         this.#isLocked = true;
+        this.security.close?.();
     }
 }
 

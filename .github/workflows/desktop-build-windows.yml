@@ -128,7 +128,7 @@ jobs:
           if [ "$BUILD_RESULT" = "success" ]; then
             status="✅ Windows package built for $version — download it from the run's artifacts"
           else
-            status="❌ Windows package build failed — retry with Re-run all jobs"
+            status="❌ Windows package build failed — retry with Re-run failed jobs (Re-run all jobs only if the macOS build failed too)"
           fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
           echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"

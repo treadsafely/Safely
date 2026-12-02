@@ -15,6 +15,7 @@ import {
     sContentProtectionRequest,
     sLogAppendRequest,
     sOpenExternalRequest,
+    sSecureEncryptedOpenRequest,
     sStoreKeyRequest,
     sStorePrefixRequest,
     sStoreSetRequest
@@ -149,10 +150,28 @@ export function registerIpcHandlers(
         getSecretBackend().verifyPresence(windowHandleOf(getWindow()), payload.reason)
     );
 
-    ipcMain.handle(IPC_CHANNEL.secretStore.unlock, async event => {
+    ipcMain.handle(IPC_CHANNEL.secretStore.openEncrypted, async event => {
         assertTrustedSender(event);
 
-        return getSecretBackend().unlock(await windowHandleWhenShown(getWindow()));
+        return getSecretBackend().openEncrypted(await windowHandleWhenShown(getWindow()));
+    });
+
+    ipcMain.handle(
+        IPC_CHANNEL.secretStore.areSecretStoresInitialised,
+        (event): Promise<boolean> => {
+            assertTrustedSender(event);
+
+            return getSecretBackend().areSecretStoresInitialised();
+        }
+    );
+
+    handle(IPC_CHANNEL.secretStore.openSecureEncrypted, sSecureEncryptedOpenRequest, payload =>
+        getSecretBackend().openSecureEncrypted(windowHandleOf(getWindow()), payload.isWrite)
+    );
+
+    ipcMain.handle(IPC_CHANNEL.secretStore.closeSecureEncrypted, event => {
+        assertTrustedSender(event);
+        getSecretBackend().closeSecureEncrypted();
     });
 
     ipcMain.handle(IPC_CHANNEL.camera.accessStatus, (event): CameraAccessStatus => {

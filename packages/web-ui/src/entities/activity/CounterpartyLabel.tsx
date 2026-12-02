@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { ActivityCounterparty } from '@safely/ux';
 import Human16 from '@safely/ux/assets/icons/16/human-16.svg?react';
 
-import { contactIconStyles, counterpartyStyles, providerStyles } from './CounterpartyLabel.styles';
+import { contactIconStyles, counterpartyStyles } from './CounterpartyLabel.styles';
 import { Icon, Text } from '../../shared';
 import { toContactColorStyle } from '../contact';
 import { WalletIcon } from '../portfolio';
@@ -41,12 +41,6 @@ export const CounterpartyLabel: FC<CounterpartyLabelProps> = ({ counterparty }) 
         case 'address':
             return (
                 <Text variant="bodyM" tone="secondary" isTruncated>
-                    {counterparty.label}
-                </Text>
-            );
-        case 'provider':
-            return (
-                <Text variant="bodyM" tone="secondary" isTruncated className={providerStyles}>
                     {counterparty.label}
                 </Text>
             );

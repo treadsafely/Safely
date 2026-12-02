@@ -14,4 +14,5 @@ export interface WindowsHello {
     ): Promise<HelloSignResult>;
     verifyPresence(windowHandle: Buffer | null, message: string): Promise<boolean>;
     deleteCredential(credentialName: string): Promise<void>;
+    protectProcess(processId: number | null): void;
 }

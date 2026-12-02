@@ -8,7 +8,6 @@ import { CONFIRMED_AT_FORMAT } from './transaction-details-view';
 import type { BtcTransactionDetailsView } from './types';
 import type { BtcActivityItem } from '../../entities';
 import {
-    isBtcActivityItem,
     useContacts,
     useExplorer,
     useGroupedBtcHistory,
@@ -26,7 +25,7 @@ function useLatestBtcActivity(activity: BtcActivityItem): BtcActivityItem {
             ?.flatMap(group => group.items)
             .find(item => item.key === activity.key);
 
-        return latest !== undefined && isBtcActivityItem(latest) ? latest : activity;
+        return latest ?? activity;
     }, [groups, activity]);
 }
 

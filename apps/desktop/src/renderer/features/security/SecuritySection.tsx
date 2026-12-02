@@ -12,6 +12,7 @@ import { SecuritySettings } from '@safely/web-ui';
 import { useLockScreen } from '../app-lock';
 import { biometryCopy, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
 import { ChangePasscodeFlow } from '../passcode';
+import { secretStoreNotice } from '../secret-store';
 
 export const SecuritySection: FC = () => {
     const t = useTranslate();
@@ -51,6 +52,14 @@ export const SecuritySection: FC = () => {
                                   )
                           }
                         : undefined
+                }
+                notice={
+                    secretStoreNotice === null
+                        ? undefined
+                        : {
+                              title: t(secretStoreNotice.title),
+                              description: t(secretStoreNotice.description)
+                          }
                 }
                 onToggleLockScreen={isEnabled =>
                     void guarded(t('passcode.verify.title'), () => lockScreen.setEnabled(isEnabled))

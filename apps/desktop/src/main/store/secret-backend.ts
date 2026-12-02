@@ -1,7 +1,7 @@
-import { KeychainBackend } from './keychain-backend';
-import { SealedBackend } from './sealed-backend';
+import { KeychainBackend } from './macos/keychain-backend';
 import type { SecretBackend, SecretScope } from './types';
 import { mainLogger } from '../logger';
+import { SealedBackend } from './windows/sealed-backend';
 import { loadHello } from '../plugins/hello';
 import { loadKeychain } from '../plugins/keychain';
 

@@ -2,26 +2,39 @@ import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useState } from 'react';
 
 import { useAppContext, useToast, useTranslate } from '@safely/ux';
-import { SecretStoreGatePage } from '@safely/web-ui';
+import { SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
-import type { UnlockFailure } from '../../../shared/ipc';
+import type { SecureEncryptedStoreAccess } from './SecureEncryptedStoreAccess';
+import { SecureEncryptedStoreAccessContext } from './SecureEncryptedStoreAccess.context';
+import type { EncryptedOpenFailure } from '../../../shared/ipc';
 import { logger } from '../../logger';
 import { platform } from '../../platform';
 
 type GateState =
-    { kind: 'pending' } | { kind: 'unlocked' } | { kind: 'failed'; failure: UnlockFailure };
+    | { kind: 'pending' }
+    | { kind: 'consent' }
+    | { kind: 'opened' }
+    | { kind: 'failed'; failure: EncryptedOpenFailure };
 
-const ERASABLE_FAILURES: ReadonlySet<UnlockFailure> = new Set(['lost', 'mismatch']);
+export interface SecretStoreGateProps {
+    access: SecureEncryptedStoreAccess;
+}
 
-export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
+const ERASABLE_FAILURES: ReadonlySet<EncryptedOpenFailure> = new Set(['lost', 'mismatch']);
+
+export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
+    access,
+    children
+}) => {
     const t = useTranslate();
     const { clearAllData, reloadApp } = useAppContext();
     const toast = useToast();
     const [session] = useState(() => new SecretStoreSession());
     const [state, setState] = useState<GateState>({ kind: 'pending' });
     const [attempt, setAttempt] = useState(0);
+    const [hasConsented, setHasConsented] = useState(false);
 
     const retry = (): void => {
         setState({ kind: 'pending' });
@@ -44,21 +57,30 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
     useEffect(() => {
         let isCancelled = false;
 
-        platform.secretStore.unlock().then(
-            outcome => {
-                if (isCancelled) {
-                    return;
-                }
+        const open = async (): Promise<GateState> => {
+            if (!hasConsented && !(await platform.secretStore.areSecretStoresInitialised())) {
+                return { kind: 'consent' };
+            }
 
-                if (outcome.state === 'unlocked') {
-                    session.recordUnlock(outcome.isPresenceVerified);
-                    setState({ kind: 'unlocked' });
-                } else {
-                    setState({ kind: 'failed', failure: outcome.state });
+            const outcome = await platform.secretStore.openEncrypted();
+
+            if (outcome.state !== 'opened') {
+                return { kind: 'failed', failure: outcome.state };
+            }
+
+            session.recordColdStartPresence(outcome.isPresenceVerified);
+
+            return { kind: 'opened' };
+        };
+
+        open().then(
+            next => {
+                if (!isCancelled) {
+                    setState(next);
                 }
             },
             (error: unknown) => {
-                logger.error('the secret store did not answer the unlock', error);
+                logger.error('the secret store did not answer the open', error);
 
                 if (!isCancelled) {
                     setState({ kind: 'failed', failure: 'failed' });
@@ -69,14 +91,31 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
         return () => {
             isCancelled = true;
         };
-    }, [attempt, session]);
+    }, [attempt, hasConsented, session]);
 
-    if (state.kind === 'unlocked') {
-        return <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>;
+    useEffect(() => access.onLoss(failure => setState({ kind: 'failed', failure })), [access]);
+
+    if (state.kind === 'opened') {
+        return (
+            <SecureEncryptedStoreAccessContext value={access}>
+                <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>
+            </SecureEncryptedStoreAccessContext>
+        );
     }
 
     if (state.kind === 'pending') {
         return null;
+    }
+
+    if (state.kind === 'consent') {
+        return (
+            <SecretStoreConsentPage
+                onContinue={() => {
+                    setState({ kind: 'pending' });
+                    setHasConsented(true);
+                }}
+            />
+        );
     }
 
     return (

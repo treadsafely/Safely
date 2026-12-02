@@ -1,6 +1,11 @@
 import type { AppInfo } from './app-info';
 import type { DesktopOs } from './desktop-os';
-import type { AppState, CameraAccessStatus, UnlockOutcome } from './ipc';
+import type {
+    AppState,
+    CameraAccessStatus,
+    SecureEncryptedOpenOutcome,
+    EncryptedOpenOutcome
+} from './ipc';
 
 /**
  * The only path from the web UI to Electron, and the only module both processes may import.
@@ -25,7 +30,10 @@ export interface DesktopBiometryBridge {
 }
 
 export interface DesktopSecretStoreBridge {
-    unlock(): Promise<UnlockOutcome>;
+    openEncrypted(): Promise<EncryptedOpenOutcome>;
+    areSecretStoresInitialised(): Promise<boolean>;
+    openSecureEncrypted(isWrite: boolean): Promise<SecureEncryptedOpenOutcome>;
+    closeSecureEncrypted(): Promise<void>;
 }
 
 export interface DesktopCameraBridge {

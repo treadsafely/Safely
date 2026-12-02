@@ -6,7 +6,6 @@ paths:
   - 'apps/desktop/src/renderer/platform/**'
   - 'apps/desktop/src/renderer/features/**'
   - 'apps/desktop/src/renderer/shared/**'
-  - 'apps/desktop/src/main/biometry.ts'
   - 'apps/desktop/native/keychain/**'
   - 'apps/desktop/test/main/store/**'
   - 'apps/desktop/test/main/plugins/**'
@@ -78,6 +77,14 @@ under a `desktop` node (`DESKTOP_LAYER_NODE` in `src/renderer/shared/storage/str
 mobile uses `child('mobile')`, so it cannot collide with the `sync` tree. The lockout counter and the
 biometry flag live in this node under the `encrypted` scope too — not in the plaintext `regular`
 file — so editing a file cannot reset the counter or enable biometry.
+
+**The passcode is stored as it is, not as a hash — decided 2026-11-30.** A hash would matter only to
+someone who already reads `encrypted`, which on Windows is anyone with a dump of main, and all it
+would hide from them is a code the user may reuse elsewhere. It hides it badly: four digits are ten
+thousand guesses and six a million, so even a memory-hard hash such as Argon2 falls in an hour or
+two for four digits and about a day for six on a laptop, and the lockout counter sits in the same
+scope, so it does not slow an offline search. Whoever got that far also holds `sync_key`. A hash
+would add code and a migration for a protection that small.
 
 **The accessibility is one constant, not a setting.** Both scopes are
 `WhenUnlockedThisDeviceOnly`: nothing in this app is worth reading while the Mac is locked, and a
@@ -233,7 +240,7 @@ which is what narrows the return to a non-null `Keychain`.
 `test/main/plugins/keychain/keychain-addon.test.ts` pins both halves — that it exits, and that it
 does not throw — by mocking the logger and spying on `process.exit`.
 
-`KeychainError` (in `keychain-store.ts`, carrying the `sKeychainErrorCode` the renderer sees) is for
+`SecretStoreError` (in `secret-store-error.ts`, carrying the `sSecretStoreErrorCode` the renderer sees) is for
 per-operation failures only — by the time IPC can be answered, the keychain is known to work.
 
 Prefix filtering and prefix deletion are **not** in the addon — they live in `KeychainStore`, where
@@ -325,9 +332,9 @@ the sandbox and an application group matching `ElectronTeamID`, that every helpe
 upload (`.github/workflows/desktop-build.yml`).
 
 It cannot check that securityd honours any of it — a profile can be present, unexpired and still name
-the wrong App ID or omit this machine. That half is exercised by **launching the app** and writing
-through the encrypted-store panel in `ScaffoldView.tsx` — with one item per key that is the same path
-the app takes on its first store call, so there is deliberately no headless self-test beside it.
+the wrong App ID or omit this machine. That half is exercised by **launching the app** and going
+through onboarding — with one item per key that is the app's first store call, so there is
+deliberately no headless self-test beside it.
 
 What neither covers:
 
@@ -360,12 +367,12 @@ before the store is relied upon.
 ## Tests
 
 The store takes the keychain through its constructor, so the tests hand it a fake
-(`apps/desktop/test/main/store/fake-keychain.ts` — a test double, not the development stub, which
+(`apps/desktop/test/main/store/macos/fake-keychain.ts` — a test double, not the development stub, which
 is not importable). Covered: round trip, absent key, replace rather than duplicate, prefix listing
 and prefix deletion, empty prefix behaving as `clear`, one service never touching another, values
 staying byte-exact across the UTF-8 round trip, a non-UTF-8 item reported as `CORRUPT`, and a
 platform failure arriving as `UNAVAILABLE` with the cause preserved.
-`test/main/store/keychain-backend.test.ts` covers the Touch ID half of `KeychainBackend` against a
+`test/main/store/macos/keychain-backend.test.ts` covers the Touch ID half of `KeychainBackend` against a
 mocked `systemPreferences`.
 
 `test/main/plugins/keychain/keychain-addon.test.ts` covers the loader: with no addon to load,
@@ -407,7 +414,7 @@ Electron; the Store MSIX replaces an installer; an elevated helper service is no
 
 ## Implementation status
 
-Done: `native/keychain`, `src/main/plugins/keychain/`, `src/main/store/keychain-store.ts`, the third
+Done: `native/keychain`, `src/main/plugins/keychain/`, `src/main/store/macos/keychain-store.ts`, the third
 IPC channel group, and `createSecureEncrypted()` returning a real storage. The addon behaves
 correctly on an unsigned host (see the `isAvailable()` note above) and works against securityd in a
 development-signed, sandboxed MAS build on macOS 26 — writes through the dev tools, onboarding and

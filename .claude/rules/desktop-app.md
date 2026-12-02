@@ -158,10 +158,11 @@ That applies to `regular` only. On macOS the secret scopes hold no file and run 
 value is a keychain item, and what it is worth is decided by the access group in our code signature.
 There is **no unlocked state** in main on macOS, so nothing has to be locked on hide or suspend —
 `desktop-secret-store.md` lists what was tried before this design and why it is not coming back.
-**Windows is the one exception**: its scopes are sealed files, main holds their data key from the
-`safely:secret-store:unlock` call the renderer makes at boot until the process ends, and nothing
+**Windows is the one exception**: its scopes are sealed files under two keys — main holds the data
+key of `encrypted` from the `safely:secret-store:open-encrypted` call the renderer makes at boot until the
+process ends, opens the one of `secureEncrypted` only for the length of a sensitive action, and nothing
 locks it on hide or suspend on purpose, because sync keeps reading keys under the lock screen
-(`desktop-secret-store-windows.md`). On macOS that channel answers `unlocked` at once.
+(`desktop-secret-store-windows.md`). On macOS that channel answers `opened` at once.
 
 The price of the file's write-through is a full rewrite per mutation, which is fine at wallet scale;
 if the data outgrows it, the way out is an embedded store with a write-ahead log (SQLite) — not a
@@ -176,20 +177,19 @@ group, so the addon reports itself unavailable and `pnpm start` runs on the deve
 in `vite.main.config.ts`: plain files in the development `userData`, protecting nothing, warning on
 every start. A packaged build refuses to start rather than degrade to it. Anything you want to
 believe about the store has to be checked on a signed build — `signing/verify-signature.sh` for the
-signature, the running app for securityd. What exercises it by hand is the `SECRET STORE` section of
-the dev tools (`packages/web-ui/src/pages/main/settings/KeychainSection.tsx`, the `devTools`
-settings section reached by a long press on the version line in settings): it lists, adds, edits and
-deletes entries of either secret scope through the same `IAppContext` storage the rest of the UI
-uses — `storage.sync.encrypted` and `storage.sync.getSecureEncrypted()`, so it sees the `sync` node
-of the scope and not the whole keychain service. Reaching the secure scope there needs
-`UNSAFE_SKIP_SECURITY_CHECK_unlock()`, exactly as onboarding does before a passcode exists; that
-call belongs to those two places and must not spread into anything shipping a flow.
+signature, the running app for securityd. Nothing in the dev tools exercises it by hand — they hold
+`config` and `logs` only — so the check is the app's own first store call, onboarding. In the
+renderer only onboarding calls `UNSAFE_SKIP_SECURITY_CHECK_unlock()`, where no passcode exists yet;
+it must not spread into anything shipping a flow.
 
 **The gate is real, but the renderer is the one enforcing it.** `securityGate` is a module-level
 const in `src/renderer/app/AppProviders.tsx` — the composition of the two factors is the app's, not
-a feature's — and the same object goes into `IAppContext.security` and into
-`UnlockableSecuredEncryptedStorage`: it tries Touch ID first and falls back to the passcode screen,
-resolving only on one of the two. Both factors are genuine — `promptTouchID` is the OS attesting
+a feature's: it tries Touch ID first and falls back to the passcode screen, resolving only on one
+of the two. It goes into `IAppContext.security`, which is what a settings change, a wallet
+removal or a device archive asks. `UnlockableSecuredEncryptedStorage` gets `secureEncryptedStorageGate`: the
+same check on macOS, and on Windows the Hello signature that opens the `secureEncrypted` key —
+there the store itself cannot be read without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips
+the keypad, not the prompt (`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
 presence, not us — but the **keychain item is not bound to either**, so a compromised renderer can
 simply not call the gate and read the scope anyway. Closing that is `SecAccessControl` with
 `kSecAccessControlUserPresence` on the `secureEncrypted` items, enforced by the SEP;
@@ -218,7 +218,7 @@ would be served as a file — see below); the paths and the zod shapes of params
 - `/onboarding` — `WelcomeScreen`; its steps are `useOnboardingFlow` state, not routes
 - a pathless layout route `main` (`MainScreen`) with `?modal=send|receive|addWallet|addAccount` as
   its search, and the children `/`, `/updates`, `/safety`, `/settings/{-$section}/{-$tool}` — the
-  second optional segment is a dev-tools detail (`keychain`, `logs`) and is dropped under any other
+  second optional segment is a dev-tools detail (`config`, `logs`) and is dropped under any other
   section. The children have no component: they exist for the URL, the params and the history, and
   `MainScreen` turns the matched child plus the search into the `MainLocation` that `MainPage` takes
   (`screens/main-location.ts`, round-trip tested in `test/renderer/`). A layout route rather than a
@@ -427,10 +427,12 @@ else: `pnpm start` exits 0 the moment the window closes — measured, not assume
 windowless is the macOS convention and would take that handler; until it exists, the next launch is
 a cold start that boots the engine from scratch and re-reads everything from the store, and
 `revealMainWindow` (`src/main/index.ts`) only ever reveals a window that is still there — `activate`
-or a second launch on a hidden or minimised one — and returns when there is none, which is only
-ever the moment `whenReady` is still creating it (a recreate branch there opened a second window
-once window creation became asynchronous). So nothing may depend on renderer memory outliving the
-window: whatever has to survive is written through a store before it matters. Hiding (Cmd+H) keeps the renderer and lets Chromium throttle its timers —
+or a second launch on a hidden or minimised one. The one window it can find missing is the one
+startup is still creating: before `createStores` it does nothing (startup shows the window anyway),
+after it joins the creation in flight (`ensureMainWindow`, so a Dock click never builds a second
+window) and shows and focuses the result. So nothing
+may depend on renderer memory outliving the window: whatever has to survive is written through a
+store before it matters. Hiding (Cmd+H) keeps the renderer and lets Chromium throttle its timers —
 `backgroundThrottling` stays at its default — and main reports the hide and the show to the renderer
 as app-state events. A single instance lock guarantees one sync engine per machine. Neither path
 needs store handling, there being no unlocked state to lock, but a renderer-side passcode session
@@ -440,7 +442,9 @@ The window comes back where it was closed: `WindowStateStore` (`src/main/window-
 the normal bounds and the full-screen flag under `main..windowState` in the `regular` store,
 written 500 ms after the last resize or move and once more on `close`, and `createMainWindow`
 spreads them over the defaults; a position that no longer overlaps a display by 100px keeps only
-the size. Being in the store, it goes with `clearAllData` — a wiped app opens like a fresh one.
+the size. A store that cannot be read (a corrupt `regular.json`) yields the defaults with a warning
+instead of an error: the window must still open, because the renderer is what reaches the store
+again and shows `FatalError`. Being in the store, it goes with `clearAllData` — a wiped app opens like a fresh one.
 
 The renderer's logger writes to its devtools console, which is invisible when the app is driven from
 a terminal, so `src/main/window.ts` forwards renderer console messages, `did-fail-load` and
@@ -504,7 +508,7 @@ the renderer only has a console transport there.
   the platform's backend, so neither addon is loaded — by a plugin registered only for `serve`.
   Nothing branches at runtime, no module in `src/` can import the stub, and a packaged build has
   nothing to resolve it with. The test doubles are separate files that `src/` never exports
-  (`test/main/store/fake-keychain.ts`, `fake-hello.ts`); `desktop-secret-store.md` has the reasoning
+  (`test/main/store/macos/fake-keychain.ts`, `windows/fake-hello.ts`); `desktop-secret-store.md` has the reasoning
   and the trade-off.
 - **The camera needs three build-time entries**, in `forge.config.ts` and `signing/`:
   `usageDescription.Camera` (Electron's own plist carries a generic string, which is what the macOS

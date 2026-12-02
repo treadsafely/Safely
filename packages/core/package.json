@@ -16,7 +16,6 @@
     "@noble/hashes": "catalog:",
     "@safely/sync": "workspace:*",
     "@safely/sync-storage": "workspace:*",
-    "@noble/curves": "catalog:",
     "@scure/bip32": "2.2.0",
     "@scure/bip39": "2.2.0",
     "@scure/btc-signer": "2.2.0",
@@ -35,7 +34,6 @@
     "./api/config": "./src/api/config/index.ts",
     "./api/btc": "./src/api/btc/index.ts",
     "./api/flame": "./src/api/flame/index.ts",
-    "./api/price": "./src/api/price/index.ts",
-    "./api/exchange": "./src/api/exchange/index.ts"
+    "./api/price": "./src/api/price/index.ts"
   }
 }

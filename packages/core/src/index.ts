@@ -3,7 +3,6 @@ export * from './api/btc';
 export * from './api/flame';
 export * from './api/price';
 export * from './api/rate';
-export * from './api/exchange';
 export * from './api/notifications';
 export * from './blockchain-api';
 export * from './di';

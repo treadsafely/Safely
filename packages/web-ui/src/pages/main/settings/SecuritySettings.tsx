@@ -14,15 +14,21 @@ export type SecuritySettingsBiometry = {
     onToggle: (isEnabled: boolean) => void;
 };
 
+export type SecuritySettingsNotice = {
+    title: string;
+    description: string;
+};
+
 export type SecuritySettingsProps = {
     isLockScreenEnabled: boolean;
     biometry?: SecuritySettingsBiometry;
+    notice?: SecuritySettingsNotice;
     onToggleLockScreen: (isEnabled: boolean) => void;
     onChangePasscode: () => void;
 };
 
 export const SecuritySettings: FC<SecuritySettingsProps> = props => {
-    const { isLockScreenEnabled, biometry, onToggleLockScreen, onChangePasscode } = props;
+    const { isLockScreenEnabled, biometry, notice, onToggleLockScreen, onChangePasscode } = props;
 
     const t = useTranslate();
     const { withLoader } = useLoader();
@@ -77,6 +83,17 @@ export const SecuritySettings: FC<SecuritySettingsProps> = props => {
                         <Cell.Chevron />
                     </Cell>
                 </List.Group>
+
+                {notice && (
+                    <List.Group variant="separated" className={adjacentGroupStyles}>
+                        <Cell>
+                            <Cell.Content>
+                                <Cell.Title>{notice.title}</Cell.Title>
+                                <Cell.Subtitle>{notice.description}</Cell.Subtitle>
+                            </Cell.Content>
+                        </Cell>
+                    </List.Group>
+                )}
 
                 <List.Group variant="separated" className={adjacentGroupStyles}>
                     <Cell onClick={() => setIsErasing(true)}>

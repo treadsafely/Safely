@@ -1,11 +1,15 @@
 // The Windows half of the desktop secret store: a thin bridge from Node to Windows Hello.
 // Four calls, no state and no crypto of ours — the key never leaves the platform, what comes back
 // is a signature, a yes/no, or a status. Every call blocks a libuv worker thread on the WinRT
-// operation; the renderer waits on a promise. See .claude/rules/desktop-secret-store-windows.md.
+// operation; the renderer waits on a promise. A fifth call, protectProcess, is not Hello at all:
+// it narrows who may open one of our processes. See .claude/rules/desktop-secret-store-windows.md.
 
 #include <napi.h>
 
 #include <windows.h>
+
+#include <aclapi.h>
+#include <sddl.h>
 
 #include <UserConsentVerifierInterop.h>
 #include <winrt/Windows.Foundation.h>
@@ -313,6 +317,114 @@ Napi::Value DeleteCredential(const Napi::CallbackInfo& info) {
       ResolveUndefined);
 }
 
+// SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE: enough to wait for the
+// process, to list it and to end it, and nothing that reads its memory or runs code in it.
+constexpr wchar_t kUserAccess[] = L"0x101001";
+
+DWORD CurrentUserSid(std::wstring& sid) {
+  HANDLE token = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+    return GetLastError();
+  }
+
+  DWORD size = 0;
+  GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+  std::vector<uint8_t> user(size);
+  BOOL isRead = GetTokenInformation(token, TokenUser, user.data(), size, &size);
+  DWORD error = isRead ? ERROR_SUCCESS : GetLastError();
+  CloseHandle(token);
+
+  if (error != ERROR_SUCCESS) {
+    return error;
+  }
+
+  LPWSTR text = nullptr;
+  if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid, &text)) {
+    return GetLastError();
+  }
+
+  sid = text;
+  LocalFree(text);
+  return ERROR_SUCCESS;
+}
+
+// A protected DACL that lists who may do what, instead of the default "the user may do anything".
+// The OWNER RIGHTS entry matters as much as the user's: without it the owner keeps an implicit
+// WRITE_DAC and puts the old access back. SYSTEM and administrators keep full access — they can
+// take it anyway. Handles that are already open are not affected, which is what keeps Chromium's
+// own handles to its children working.
+DWORD RestrictProcess(HANDLE process) {
+  std::wstring sid;
+  DWORD error = CurrentUserSid(sid);
+  if (error != ERROR_SUCCESS) {
+    return error;
+  }
+
+  std::wstring sddl = L"D:P(A;;";
+  sddl += kUserAccess;
+  sddl += L";;;";
+  sddl += sid;
+  sddl += L")(A;;";
+  sddl += kUserAccess;
+  sddl += L";;;OW)(A;;GA;;;SY)(A;;GA;;;BA)";
+
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
+                                                            &descriptor, nullptr)) {
+    return GetLastError();
+  }
+
+  BOOL isPresent = FALSE;
+  BOOL isDefaulted = FALSE;
+  PACL dacl = nullptr;
+  if (!GetSecurityDescriptorDacl(descriptor, &isPresent, &dacl, &isDefaulted) || !isPresent) {
+    error = GetLastError();
+    LocalFree(descriptor);
+    return error == ERROR_SUCCESS ? ERROR_INVALID_SECURITY_DESCR : error;
+  }
+
+  error = SetSecurityInfo(process, SE_KERNEL_OBJECT,
+                          DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr,
+                          nullptr, dacl, nullptr);
+  LocalFree(descriptor);
+  return error;
+}
+
+// protectProcess(processId: number | null): null is this process. Synchronous: it is two system
+// calls, and the caller wants it done before anything secret is in memory.
+Napi::Value ProtectProcess(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+
+  if (info.Length() < 1 || !(info[0].IsNumber() || info[0].IsNull())) {
+    Napi::TypeError::New(env, "protectProcess(processId: number | null)")
+        .ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+
+  DWORD error = ERROR_SUCCESS;
+
+  if (info[0].IsNull()) {
+    error = RestrictProcess(GetCurrentProcess());
+  } else {
+    HANDLE process = OpenProcess(WRITE_DAC, FALSE, info[0].As<Napi::Number>().Uint32Value());
+    if (process == nullptr) {
+      error = GetLastError();
+    } else {
+      error = RestrictProcess(process);
+      CloseHandle(process);
+    }
+  }
+
+  if (error != ERROR_SUCCESS) {
+    char message[64];
+    snprintf(message, sizeof(message), "protectProcess failed with error %lu",
+             static_cast<unsigned long>(error));
+    Napi::Error::New(env, message).ThrowAsJavaScriptException();
+  }
+
+  return env.Undefined();
+}
+
 // WinRT needs COM on the calling thread, and a libuv worker has no apartment of its own: keeping
 // the process-wide MTA alive once makes every worker an implicit member of it. The cookie is
 // never decremented — the module lives as long as the process.
@@ -324,6 +436,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("sign", Napi::Function::New(env, Sign));
   exports.Set("verifyPresence", Napi::Function::New(env, VerifyPresence));
   exports.Set("deleteCredential", Napi::Function::New(env, DeleteCredential));
+  exports.Set("protectProcess", Napi::Function::New(env, ProtectProcess));
   return exports;
 }
 

@@ -26,7 +26,10 @@ export const IPC_CHANNEL = {
     },
 
     secretStore: {
-        unlock: 'safely:secret-store:unlock'
+        openEncrypted: 'safely:secret-store:open-encrypted',
+        areSecretStoresInitialised: 'safely:secret-store:are-secret-stores-initialised',
+        openSecureEncrypted: 'safely:secret-store:open-secure-encrypted',
+        closeSecureEncrypted: 'safely:secret-store:close-secure-encrypted'
     },
 
     camera: {
@@ -116,13 +119,32 @@ export const sCameraAccessGranted = z.boolean();
  * message could name a key or an OSStatus, and it crosses the process boundary verbatim.
  * `CORRUPT` is an item that exists and does not hold the UTF-8 we wrote — never treated as absence.
  */
-export const sKeychainErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
-export type KeychainErrorCode = z.infer<typeof sKeychainErrorCode>;
+export const sSecretStoreErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
+export type SecretStoreErrorCode = z.infer<typeof sSecretStoreErrorCode>;
 
 /* `isPresenceVerified` is true only when a prompt was answered in this call, never on a repeat */
-export const sUnlockOutcome = z.discriminatedUnion('state', [
-    z.object({ state: z.literal('unlocked'), isPresenceVerified: z.boolean() }),
+export const sEncryptedOpenOutcome = z.discriminatedUnion('state', [
+    z.object({ state: z.literal('opened'), isPresenceVerified: z.boolean() }),
     z.object({ state: z.enum(['unsupported', 'cancelled', 'lost', 'mismatch', 'failed']) })
 ]);
-export type UnlockOutcome = z.infer<typeof sUnlockOutcome>;
-export type UnlockFailure = Exclude<UnlockOutcome['state'], 'unlocked'>;
+export type EncryptedOpenOutcome = z.infer<typeof sEncryptedOpenOutcome>;
+export type EncryptedOpenFailure = Exclude<EncryptedOpenOutcome['state'], 'opened'>;
+
+export const sAreSecretStoresInitialised = z.boolean();
+
+export const sSecureEncryptedOpenRequest = z.object({ isWrite: z.boolean() });
+
+// `absent` is a scope nothing was ever written to: a read of it answers empty and raises no prompt
+export const sSecureEncryptedOpenOutcome = z.object({
+    state: z.enum([
+        'notRequired',
+        'opened',
+        'absent',
+        'unsupported',
+        'cancelled',
+        'lost',
+        'mismatch',
+        'failed'
+    ])
+});
+export type SecureEncryptedOpenOutcome = z.infer<typeof sSecureEncryptedOpenOutcome>;

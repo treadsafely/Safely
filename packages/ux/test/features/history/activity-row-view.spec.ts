@@ -4,8 +4,7 @@ import type {
     BtcAsset,
     BtcApiTx,
     CryptoAssetAmount as CryptoAssetAmountType,
-    FlameHistoryItem,
-    RampOrder
+    FlameHistoryItem
 } from '@safely/core';
 import {
     BLOCKCHAIN_NAME,
@@ -21,12 +20,7 @@ import {
 } from '@safely/core';
 import { Logger } from '@safely/sync';
 
-import type {
-    BtcHistoryItem,
-    BtcHistoryItemsDatedGroup,
-    BtcActivityItem,
-    OrderActivityItem
-} from '../../../src/entities';
+import type { BtcHistoryItemsDatedGroup, BtcActivityItem } from '../../../src/entities';
 import type { BtcActivityRowContext } from '../../../src/features/history/activity-row-view';
 import {
     buildFlameHistoryGroupViews,
@@ -93,36 +87,12 @@ const btcActivity = (params: {
     }
 });
 
-const orderActivity = (params: {
-    type: RampOrder['type'];
-    status: RampOrder['status'];
-}): OrderActivityItem => ({
-    type: 'order',
-    timestamp: TIMESTAMP,
-    key: 'order-1',
-    order: {
-        id: 'order-1',
-        type: params.type,
-        status: params.status,
-        provider: 'guardarian',
-        createdAt: TIMESTAMP,
-        updatedAt: TIMESTAMP,
-        fiatAmount: '100',
-        fiatCurrency: 'USD',
-        cryptoAmount: '0.001',
-        blockchain: 'btc',
-        token: 'btc',
-        supportDetails: ''
-    } as RampOrder,
-    cryptoAmount: btcAmount(0.001)
-});
-
 const singleGroup = (
-    activity: BtcHistoryItem,
+    activity: BtcActivityItem,
     meta: BtcHistoryItemsDatedGroup['meta'] = { label: GROUP_LABEL.TODAY }
 ): BtcHistoryItemsDatedGroup[] => [{ key: 'group-1', meta, items: [activity] }];
 
-const buildRow = (activity: BtcHistoryItem, context: Partial<BtcActivityRowContext> = {}) =>
+const buildRow = (activity: BtcActivityItem, context: Partial<BtcActivityRowContext> = {}) =>
     buildBtcHistoryGroupViews(singleGroup(activity), { ...baseContext, ...context })[0].rows[0];
 
 describe('buildBtcHistoryGroupViews', () => {
@@ -202,32 +172,6 @@ describe('buildBtcHistoryGroupViews', () => {
             kind: 'address',
             label: ellipsisMiddle(COUNTERPARTY_ADDRESS, 6)
         });
-    });
-
-    it('renders an active purchase order as pending', () => {
-        const row = buildRow(orderActivity({ type: 'onramp', status: 'pending' }));
-
-        expect(row.title).toBe('history.orderInfo.purchase.default');
-        expect(row.amountSign).toBe('+');
-        expect(row.valueTone).toBe('accentGreen');
-        expect(row.isPending).toBe(true);
-        expect(row.timestampLabel).toBeNull();
-        expect(row.counterparty).toEqual({ kind: 'provider', label: 'guardarian' });
-    });
-
-    it('drops the sign and dims the amount of a failed sale order', () => {
-        const row = buildRow(orderActivity({ type: 'offramp', status: 'failed' }));
-
-        expect(row.title).toBe('history.orderInfo.sale.failed');
-        expect(row.amountSign).toBeNull();
-        expect(row.valueTone).toBe('tertiary');
-        expect(row.isPending).toBe(false);
-    });
-
-    it('names an expired order cancelled', () => {
-        expect(buildRow(orderActivity({ type: 'onramp', status: 'expired' })).title).toBe(
-            'history.orderInfo.purchase.cancelled'
-        );
     });
 });
 

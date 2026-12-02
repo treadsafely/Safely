@@ -16,12 +16,13 @@ export type NoticeScreenProps = {
     icon: IconAsset;
     title: string;
     description: string;
+    notice?: ReactNode;
     actions: ReactNode;
     children?: ReactNode;
 };
 
 export const NoticeScreen: FC<NoticeScreenProps> = props => {
-    const { icon, title, description, actions, children } = props;
+    const { icon, title, description, notice, actions, children } = props;
 
     return (
         <div className={rootStyles}>
@@ -39,6 +40,8 @@ export const NoticeScreen: FC<NoticeScreenProps> = props => {
                             {description}
                         </Text>
                     </div>
+
+                    {notice}
                 </div>
 
                 <div className={actionsStyles}>{actions}</div>

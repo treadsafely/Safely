@@ -22,14 +22,19 @@ mainLogger.warn('The secret store is running on the development stub — nothing
 const canPromptTouchID = () => process.platform === 'darwin' && systemPreferences.canPromptTouchID();
 
 export function createSecretBackend(directory) {
-    const encrypted = new JsonStore(path.join(directory, 'dev-keychain-encrypted.json'));
-    const secureEncrypted = new JsonStore(path.join(directory, 'dev-keychain-secureEncrypted.json'));
+    const encryptedStore = new JsonStore(path.join(directory, 'dev-keychain-encrypted.json'));
+    const secureEncryptedStore = new JsonStore(path.join(directory, 'dev-keychain-secureEncrypted.json'));
 
     return {
-        encrypted,
-        secureEncrypted,
-        unlock: () => Promise.resolve({ state: 'unlocked', isPresenceVerified: false }),
-        erase: () => Promise.all([encrypted.clear(), secureEncrypted.clear()]).then(() => undefined),
+        encryptedStore,
+        secureEncryptedStore,
+        openEncrypted: () => Promise.resolve({ state: 'opened', isPresenceVerified: false }),
+        areSecretStoresInitialised: () => Promise.resolve(true),
+        openSecureEncrypted: () => Promise.resolve({ state: 'notRequired' }),
+        closeSecureEncrypted: () => undefined,
+        protectProcess: () => undefined,
+        eraseSecretStores: () =>
+            Promise.all([encryptedStore.clear(), secureEncryptedStore.clear()]).then(() => undefined),
         isPresenceCheckAvailable: () => Promise.resolve(canPromptTouchID()),
         verifyPresence: async (_windowHandle, reason) => {
             if (!canPromptTouchID()) {

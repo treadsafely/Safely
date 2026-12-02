@@ -16,6 +16,7 @@ export type ActivityItemProps = Omit<ActivityRowView, 'key' | 'activity'> & {
     background?: CellContainerProps['background'];
     note?: string | null;
     onPress?: () => void;
+    testID?: string;
 };
 
 const Counterparty = ({ counterparty }: { counterparty: ActivityCounterparty }) => {
@@ -42,12 +43,6 @@ const Counterparty = ({ counterparty }: { counterparty: ActivityCounterparty }) 
             );
         case 'address':
             return <Cell.Subtitle color="secondary">{counterparty.label}</Cell.Subtitle>;
-        case 'provider':
-            return (
-                <Cell.Subtitle textTransform="capitalize" color="secondary">
-                    {counterparty.label}
-                </Cell.Subtitle>
-            );
     }
 };
 
@@ -63,7 +58,8 @@ export const ActivityItem = memo((props: ActivityItemProps) => {
         background = isPending ? 'tertiary' : 'secondary',
         counterparty,
         note,
-        onPress
+        onPress,
+        testID
     } = props;
     const amountOrder = useTransactionHistoryAmountOrder();
 
@@ -75,6 +71,7 @@ export const ActivityItem = memo((props: ActivityItemProps) => {
 
     return (
         <Cell
+            testID={testID}
             containerStyle={styles.border}
             background={background}
             showDivider={false}
