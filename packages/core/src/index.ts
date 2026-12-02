@@ -4,7 +4,6 @@ export * from './api/flame';
 export * from './api/price';
 export * from './api/rate';
 export * from './api/notifications';
-export * from './analytics';
 export * from './blockchain-api';
 export * from './di';
 export * from './entities';
