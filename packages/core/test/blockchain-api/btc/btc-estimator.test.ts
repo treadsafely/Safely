@@ -258,7 +258,7 @@ describe('BtcEstimator', () => {
                     },
                     []
                 )
-            ).rejects.toThrow(/No UTXOs available/);
+            ).rejects.toBeInstanceOf(OutputsAreSpendingMoreThanInputsError);
         });
 
         it('throws OutputsAreSpendingMoreThanInputsError when balance cannot cover the amount itself', async () => {
@@ -398,11 +398,11 @@ describe('BtcEstimator', () => {
                     },
                     []
                 )
-            ).rejects.toThrow(/No UTXOs available/);
+            ).rejects.toBeInstanceOf(OutputsAreSpendingMoreThanInputsError);
         });
 
         it('throws when total balance does not cover the fee', async () => {
-            // 50 sat with 10 sat/vB cannot cover any P2WPKH spend (~1100 sat fee)
+            // 1000 sat clears the dust cutoff (682.5 sat at 10 sat/vB) but not the ~1100 sat fee
             await expect(
                 estimator.estimate(
                     {
@@ -411,44 +411,124 @@ describe('BtcEstimator', () => {
                         estimatedAmount: BtcAssetAmount.fromWeiAmount(1n),
                         feeType: BtcFeeType.FAST
                     },
-                    [makeUtxo({ value: '50' })]
+                    [makeUtxo({ value: '1000' })]
                 )
             ).rejects.toBeInstanceOf(BtcInsufficientFundsForFeeError);
         });
     });
 
-    describe('getSendFee', () => {
-        it('returns the single-output spend fee for the FAST bucket', async () => {
+    describe('dust inputs', () => {
+        // at 10 sat/vB a P2WPKH input costs 682.5 sat to spend
+        const dust = (vout: number) => makeUtxo({ vout, value: '682' });
+
+        it('leaves out coins not worth the fee to spend them (not-max)', async () => {
+            const big = makeUtxo({ vout: 0, value: '100000' });
+
+            const tpl = await estimator.estimate(
+                {
+                    type: 'not-max',
+                    recipientAddress: RECIPIENT_ADDR,
+                    amount: BtcAssetAmount.fromWeiAmount(50_000n),
+                    feeType: BtcFeeType.FAST
+                },
+                [dust(1), big, dust(2)]
+            );
+
+            expect(tpl.inputs).toEqual([big]);
+        });
+
+        it('leaves out coins not worth the fee to spend them (max)', async () => {
+            const big = makeUtxo({ vout: 0, value: '100000' });
+            const coinThatPays = makeUtxo({ vout: 3, value: '683' });
+            const expectedFee = feeNoChangeSat([big, coinThatPays], FAST_FEE_SAT_VB);
+            const expectedAmount = 100_683n - expectedFee;
+
+            const tpl = await estimator.estimate(
+                {
+                    type: 'max',
+                    recipientAddress: RECIPIENT_ADDR,
+                    estimatedAmount: BtcAssetAmount.fromWeiAmount(expectedAmount),
+                    feeType: BtcFeeType.FAST
+                },
+                [dust(1), big, dust(2), coinThatPays]
+            );
+
+            expect(tpl.inputs).toEqual([big, coinThatPays]);
+            expect(tpl.request.amount.weiAmount).toBe(expectedAmount);
+        });
+
+        it('reports missing funds when the wallet holds only dust', async () => {
+            await expect(
+                estimator.estimate(
+                    {
+                        type: 'not-max',
+                        recipientAddress: RECIPIENT_ADDR,
+                        amount: BtcAssetAmount.fromWeiAmount(1_000n),
+                        feeType: BtcFeeType.FAST
+                    },
+                    [dust(0), dust(1)]
+                )
+            ).rejects.toBeInstanceOf(OutputsAreSpendingMoreThanInputsError);
+        });
+    });
+
+    describe('getMaxSendAmount', () => {
+        it('returns the balance minus the single-output spend fee for the FAST bucket', async () => {
             const utxos = [makeUtxo({ value: '100000' })];
             const expectedFee = feeNoChangeSat(utxos, FAST_FEE_SAT_VB);
 
-            const fee = await estimator.getSendFee(
+            const amount = await estimator.getMaxSendAmount(
                 { recipientAddress: RECIPIENT_ADDR, feeType: BtcFeeType.FAST },
                 utxos
             );
 
-            expect(fee.weiAmount).toBe(expectedFee);
+            expect(amount.weiAmount).toBe(100_000n - expectedFee);
         });
 
-        it('returns the single-output spend fee for the SLOW bucket', async () => {
+        it('returns the balance minus the single-output spend fee for the SLOW bucket', async () => {
             const utxos = [makeUtxo({ value: '100000' })];
             const expectedFee = feeNoChangeSat(utxos, SLOW_FEE_SAT_VB);
 
-            const fee = await estimator.getSendFee(
+            const amount = await estimator.getMaxSendAmount(
                 { recipientAddress: RECIPIENT_ADDR, feeType: BtcFeeType.SLOW },
                 utxos
             );
 
-            expect(fee.weiAmount).toBe(expectedFee);
+            expect(amount.weiAmount).toBe(100_000n - expectedFee);
+        });
+
+        it('matches the max estimate however much dust the wallet holds', async () => {
+            const big = makeUtxo({ vout: 0, value: '100000' });
+            const dust = Array.from({ length: 50 }, (_, i) =>
+                makeUtxo({ vout: i + 1, value: '682' })
+            );
+            const utxos = [big, ...dust];
+
+            const amount = await estimator.getMaxSendAmount(
+                { recipientAddress: RECIPIENT_ADDR, feeType: BtcFeeType.FAST },
+                utxos
+            );
+            const tpl = await estimator.estimate(
+                {
+                    type: 'max',
+                    recipientAddress: RECIPIENT_ADDR,
+                    estimatedAmount: amount,
+                    feeType: BtcFeeType.FAST
+                },
+                utxos
+            );
+
+            expect(amount.weiAmount).toBe(100_000n - feeNoChangeSat([big], FAST_FEE_SAT_VB));
+            expect(tpl.request.amount.weiAmount).toBe(amount.weiAmount);
         });
 
         it('throws when no UTXOs are available', async () => {
             await expect(
-                estimator.getSendFee(
+                estimator.getMaxSendAmount(
                     { recipientAddress: RECIPIENT_ADDR, feeType: BtcFeeType.FAST },
                     []
                 )
-            ).rejects.toThrow(/No UTXOs available/);
+            ).rejects.toBeInstanceOf(OutputsAreSpendingMoreThanInputsError);
         });
     });
 
@@ -489,9 +569,9 @@ describe('BtcEstimator', () => {
             ).rejects.toThrow(/unsupported utxo type/);
         });
 
-        it('rejects non-P2WPKH input UTXO in getSendFee', async () => {
+        it('rejects non-P2WPKH input UTXO in getMaxSendAmount', async () => {
             await expect(
-                estimator.getSendFee(
+                estimator.getMaxSendAmount(
                     { recipientAddress: RECIPIENT_ADDR, feeType: BtcFeeType.FAST },
                     [makeUtxo({ address: legacyMainnet })]
                 )
