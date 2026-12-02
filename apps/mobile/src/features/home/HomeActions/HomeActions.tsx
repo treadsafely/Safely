@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/core';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useAnalytics, useIsActivePortfolioWatchOnly, useScanQrScheme } from '@safely/ux';
+import { useIsActivePortfolioWatchOnly, useScanQrScheme } from '@safely/ux';
 
 import { TEST_ID } from '@mobile/shared/constants';
 import { Actions } from '@mobile/shared/ui';
@@ -14,7 +14,6 @@ const WATCH_ONLY_OPACITY = 0.56;
 
 export const HomeActions = () => {
     const { t } = useTranslation();
-    const analytics = useAnalytics();
     const navigation = useNavigation();
     const isWatchOnly = useIsActivePortfolioWatchOnly();
 
@@ -43,9 +42,8 @@ export const HomeActions = () => {
     }, [navigation]);
 
     const handleNavigateToSendAsset = useCallback(() => {
-        void analytics.trackSendStart();
         navigation.navigate('SendAssetModal');
-    }, [navigation, analytics]);
+    }, [navigation]);
 
     const handleWatchOnlyAction = useCallback(() => {
         navigation.navigate('WatchOnlySheet');

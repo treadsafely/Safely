@@ -288,6 +288,13 @@ packages pin each other exactly, so a bare `metro@0.84` override would mix two f
 `@react-native/*>metro*` overrides are scoped per parent and exact, landing on the family
 `@expo/metro` pins. Drop them once react-native's tooling declares `^0.84.5` or later on its own.
 
+Seventeen `tar` 7.5.22 advisories (2026-12-02, expiring 2027-01-04) are `build` exceptions rather than
+overrides: every fix but one is only in tar 8.x, a major @electron/rebuild and @electron/node-gyp
+were not written against, and their only tar calls unpack archives during a rebuild that
+`onlyModules: []` never starts. Replace them with a `tar@6`/`tar@7` override to 8.x once `make:mas`
+is verified on it. The `cross-spawn` fix went in as an override the day it was still too young, through
+an exact-version `minimumReleaseAgeExclude` entry — drop that entry once 2026-12-03 has passed.
+
 ## Dependabot
 
 Covers JavaScript and Actions only; it finds and proposes, the gates block. Alerts know nothing about
