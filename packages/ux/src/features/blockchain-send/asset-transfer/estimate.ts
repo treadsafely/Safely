@@ -2,21 +2,15 @@ import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack
 import { useCallback } from 'react';
 
 import type {
+    BtcAssetAmount,
     BtcEstimator,
     BtcTransactionTemplate,
     CryptoAssetAmount,
     FlameTransactionTemplate,
-    RatedCryptoAssetAmount,
     Recipient,
     BtcApiUtxo
 } from '@safely/core';
-import {
-    BLOCKCHAIN_NAME,
-    BTC_ASSET,
-    BtcAssetAmount,
-    BtcFeeType,
-    OutputsAreSpendingMoreThanInputsError
-} from '@safely/core';
+import { BLOCKCHAIN_NAME, BtcFeeType, OutputsAreSpendingMoreThanInputsError } from '@safely/core';
 
 import {
     defineQueryKeys,
@@ -55,12 +49,8 @@ export const btcMaxSendKey = defineQueryKeys('btcMaxSend', {
     form(__: Pick<SendFormResult, 'blockchain' | 'recipient'> | undefined) {
         return {
             params: mappedParams(
-                (_: {
-                    btcEstimator: BtcEstimator;
-                    assets: RatedCryptoAssetAmount[] | undefined;
-                    utxos: BtcApiUtxo[] | undefined;
-                }) => finalKey,
-                p => [p.btcEstimator.id, JSON.stringify(p.assets), JSON.stringify(p.utxos)]
+                (_: { btcEstimator: BtcEstimator; utxos: BtcApiUtxo[] | undefined }) => finalKey,
+                p => [p.btcEstimator.id, JSON.stringify(p.utxos)]
             )
         };
     }
@@ -170,25 +160,17 @@ function useEstimateFlameTransfer(
     });
 }
 
-async function computeBtcMaxSendValue(params: {
+function computeBtcMaxSendValue(params: {
     form: Pick<SendFormResult, 'blockchain' | 'recipient'>;
     btcEstimator: BtcEstimator;
-    assets: RatedCryptoAssetAmount[];
     utxos: BtcApiUtxo[];
 }): Promise<BtcAssetAmount> {
-    const { form, btcEstimator, assets, utxos } = params;
+    const { form, btcEstimator, utxos } = params;
 
-    const fee = await btcEstimator.getSendFee(
+    return btcEstimator.getMaxSendAmount(
         { recipientAddress: form.recipient.address, feeType: BtcFeeType.FAST },
         utxos
     );
-
-    const btcBalance = assets.find(a => a.amount.asset.id.isEq(BTC_ASSET.id));
-    if (!btcBalance) throw new Error('BTC asset not found');
-
-    if (btcBalance.amount.lte(fee)) return BtcAssetAmount.fromWeiAmount('0');
-
-    return BtcAssetAmount.fromWeiAmount(btcBalance.amount.amountSub(fee).weiAmount);
 }
 
 export function useFetchMaxValue(): (
@@ -201,19 +183,14 @@ export function useFetchMaxValue(): (
         async (recipient: Recipient): Promise<CryptoAssetAmount | undefined> => {
             switch (recipient.blockchain) {
                 case BLOCKCHAIN_NAME.BTC: {
-                    if (!btc?.utxos || !btc.ratedAsset) return undefined;
+                    if (!btc?.utxos) return undefined;
 
                     const form = { blockchain: recipient.blockchain, recipient };
-                    const assets = [btc.ratedAsset];
                     const { estimator: btcEstimator, utxos } = btc;
 
                     return queryClient.fetchQuery({
-                        queryKey: btcMaxSendKey
-                            .form(form)
-                            .params({ btcEstimator, assets, utxos })
-                            .toKey(),
-                        queryFn: () =>
-                            computeBtcMaxSendValue({ form, btcEstimator, assets, utxos }),
+                        queryKey: btcMaxSendKey.form(form).params({ btcEstimator, utxos }).toKey(),
+                        queryFn: () => computeBtcMaxSendValue({ form, btcEstimator, utxos }),
                         staleTime: QUERIES_STALE_TIME.MAX_SEND
                     });
                 }
