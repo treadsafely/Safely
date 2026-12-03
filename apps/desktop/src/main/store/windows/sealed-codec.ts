@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-import type { FileCodec } from '../json-store';
+import type { ScopedCodec } from '../json-store';
 import { plainJsonCodec } from '../json-store';
 import { SecretStoreError } from '../secret-store-error';
 import type { SecretScope } from '../types';
@@ -14,10 +14,10 @@ export interface DataKeyHolder {
     getDataKey(): Buffer;
 }
 
-export class SealedCodec implements FileCodec {
+export class SealedCodec<Scope extends SecretScope> implements ScopedCodec<Scope> {
     constructor(
         private readonly session: DataKeyHolder,
-        private readonly scope: SecretScope
+        public readonly scope: Scope
     ) {}
 
     public encode(data: Map<string, string>): string {

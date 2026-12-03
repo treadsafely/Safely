@@ -5,6 +5,8 @@ export type StoreScope = 'regular' | 'encrypted' | 'secureEncrypted';
 
 export type SecretScope = Exclude<StoreScope, 'regular'>;
 
+export type CacheableScope = Exclude<StoreScope, 'secureEncrypted'>;
+
 /** What a backing store owes the IPC handlers, whichever of the two it is. */
 export interface Store {
     get(key: string): Promise<string | null>;
