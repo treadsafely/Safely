@@ -365,6 +365,15 @@ local build with a development certificate it creates.
   kit as `windowsKitVersion` (`newestWindowsKit()`). A locally signed build also needs PowerShell 7
   on the machine: the development certificate is created by a script the tool runs with `pwsh.exe`,
   which Windows does not ship.
+- `windows/assets` holds the tile images, and the manifest names only the unqualified file of each:
+  the `scale-200`/`scale-400` and `targetsize-*` files next to it are picked through
+  `resources.pri`, which `electron-windows-msix` builds by default. The Start menu and the taskbar
+  draw `Square44x44Logo.targetsize-*_altform-unplated` (`lightunplated` on a light theme); with
+  only the 44px file they shrink it onto a plate, and the icon looks smaller than its neighbours.
+  The 44px set and `StoreLogo` are cut from `assets/icon.icns` **without its macOS margin** — the
+  artwork fills 80% of that canvas, a Windows icon fills all of it — while the 71 and 150 tiles keep
+  the margin. The unqualified file is the 100% scale: no `scale-100` twin next to it. Not yet
+  built on Windows with this set.
 - `binding.gyp` reads the node-addon-api include path with `<!(…)`, not `<!@(…)`: the list form
   splits the output like a shell and eats the backslashes of a Windows path — `napi.h` not found.
 - The manifest declares `runFullTrust`, `internetClient`, the `webcam` capability for the QR
