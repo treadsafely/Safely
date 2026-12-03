@@ -26,7 +26,7 @@ import {
 
 import { FatalError } from './FatalError';
 import {
-    biometryCopy,
+    biometryTexts,
     BiometryPrompt,
     BiometryPromptContext,
     createLedgerTransport,
@@ -54,7 +54,7 @@ async function clearLockoutAfterFactor(): Promise<void> {
     }
 }
 
-const biometryPrompt = new BiometryPrompt(platform.biometry, () => i18n.t(biometryCopy.reason));
+const biometryPrompt = new BiometryPrompt(platform.biometry, () => i18n.t(biometryTexts.reason));
 
 const secureEncryptedStoreAccess = new SecureEncryptedStoreAccess(platform.secretStore, logger);
 const secureEncryptedStorage = secureEncryptedStoreAccess.guard(

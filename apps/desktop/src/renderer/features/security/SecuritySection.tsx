@@ -10,7 +10,7 @@ import {
 import { SecuritySettings } from '@safely/web-ui';
 
 import { useLockScreen } from '../app-lock';
-import { biometryCopy, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
+import { biometryTexts, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
 import { ChangePasscodeFlow } from '../passcode';
 import { secretStoreNotice } from '../secret-store';
 
@@ -43,8 +43,8 @@ export const SecuritySection: FC = () => {
                 biometry={
                     biometry?.isAvailable
                         ? {
-                              title: t(biometryCopy.title),
-                              description: t(biometryCopy.description),
+                              title: t(biometryTexts.title),
+                              description: t(biometryTexts.description),
                               isEnabled: biometry.isEnabled,
                               onToggle: isEnabled =>
                                   void guarded(t('passcode.verify.title'), () =>

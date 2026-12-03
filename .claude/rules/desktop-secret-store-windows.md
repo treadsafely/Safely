@@ -169,7 +169,7 @@ answers false when the platform call itself fails, as `KeychainBackend` does: a 
 skip the passcode the caller falls back to. The biometry toggle
 decides those two: whether Hello opens the lock screen, and whether a settings change asks Hello
 or the keypad. Reading `secureEncrypted` asks for the key's own signature instead, toggle or no
-toggle. Its copy is chosen once, in `features/biometry/biometry-copy.ts`; `biometry.presence`
+toggle. Its copy is chosen once, in `features/biometry/biometry-texts.ts`; `biometry.presence`
 is a full sentence because, unlike macOS, Windows prints the message as given.
 
 ## Hello without a TPM is refused — decided 2026-11-10
@@ -195,7 +195,7 @@ checkbox — that resetting or turning off Hello loses the data on this PC for g
 is stored: "first run" is `SecretBackend.areSecretStoresInitialised()` answering false, the same rule `openEncrypted` applies (no header
 and no scope data), so the page comes back after an erase and never shows over existing data, where
 a missing header is `lost`. The same warning is a row in the Security settings
-(`secret-store-copy.ts`). The copy says "reset or turn off", not "change": changing the PIN should
+(`secret-store-notice.ts`). The copy says "reset or turn off", not "change": changing the PIN should
 keep the key, and that is still to be measured.
 
 ## Unlock outcomes

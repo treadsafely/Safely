@@ -281,7 +281,7 @@ The presence check is the secret backend's (`SecretBackend.verifyPresence`, reac
 about it: a cancelled prompt and a broken sensor both answer `false`, because the caller's next move
 is the passcode either way; and the reason string crosses IPC already translated, since macOS
 renders it as "Safely is trying to <reason>" while Windows prints it as given — the key is chosen
-per platform in `features/biometry/biometry-copy.ts`, as are the names of the factor — and main has
+per platform in `features/biometry/biometry-texts.ts`, as are the names of the factor — and main has
 no i18n. That is why the i18next instance is a module value in `src/renderer/i18n.ts` — the gate
 translates outside React.
 

@@ -1,6 +1,6 @@
 export { AppLock, type AppLockProps } from './app-lock';
 export {
-    biometryCopy,
+    biometryTexts,
     BiometryPrompt,
     BiometryPromptContext,
     EnableBiometryFlow,
