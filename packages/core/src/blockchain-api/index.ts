@@ -9,3 +9,4 @@ export type SendResult = BtcSendResult | FlameSendResult;
 export * from './shared';
 export * from './btc';
 export * from './flame';
+export * from './btc-mint';

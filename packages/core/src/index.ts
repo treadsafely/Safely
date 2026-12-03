@@ -5,6 +5,7 @@ export * from './api/price';
 export * from './api/rate';
 export * from './api/exchange';
 export * from './api/notifications';
+export * from './api/flame-mint';
 export * from './analytics';
 export * from './blockchain-api';
 export * from './di';

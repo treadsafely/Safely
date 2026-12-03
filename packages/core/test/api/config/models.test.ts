@@ -16,4 +16,13 @@ describe('bootConfigSchema flame', () => {
             flameSchema.parse({ mainnet: { rpc_url: 'http://flame.test' }, testnet: TESTNET })
         ).toEqual({ mainnet: undefined, testnet: TESTNET });
     });
+
+    it('drops a malformed mint entry and keeps the network', () => {
+        expect(
+            flameSchema.parse({ testnet: { ...TESTNET, mint: { api_url: 'http://mint.test' } } })
+        ).toEqual({
+            mainnet: undefined,
+            testnet: { ...TESTNET, mint: undefined }
+        });
+    });
 });

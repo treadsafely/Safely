@@ -36,6 +36,7 @@
     "./api/btc": "./src/api/btc/index.ts",
     "./api/flame": "./src/api/flame/index.ts",
     "./api/price": "./src/api/price/index.ts",
-    "./api/exchange": "./src/api/exchange/index.ts"
+    "./api/exchange": "./src/api/exchange/index.ts",
+    "./api/flame-mint": "./src/api/flame-mint/index.ts"
   }
 }

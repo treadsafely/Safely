@@ -22,10 +22,16 @@ export const flagsSchema = z.looseObject({
 export type Flags = z.infer<typeof flagsSchema>;
 export type FlagKey = keyof typeof flagsSchema.shape;
 
+const flameMintConfigSchema = z.looseObject({
+    api_url: sHttpsUrl
+});
+
 const flameChainConfigSchema = z.looseObject({
     rpc_url: sHttpsUrl,
     explorer_account_url: sHttpsUrl,
-    explorer_tx_url: sHttpsUrl
+    explorer_tx_url: sHttpsUrl,
+    // the mint service is optional: a malformed entry hides minting, not the whole network
+    mint: flameMintConfigSchema.optional().catch(undefined)
 });
 
 export type FlameChainConfig = z.infer<typeof flameChainConfigSchema>;

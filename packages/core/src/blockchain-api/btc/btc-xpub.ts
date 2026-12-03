@@ -54,8 +54,17 @@ export class BtcXpub {
         network: BtcNetwork,
         walletType: BtcWalletType
     ): string {
+        return BtcXpub.deriveAddressAt(xpub, network, walletType, { change: 0, addressIndex: 0 });
+    }
+
+    public static deriveAddressAt(
+        xpub: string,
+        network: BtcNetwork,
+        walletType: BtcWalletType,
+        path: { change: number; addressIndex: number }
+    ): string {
         const hdKey = parseExtendedKey(xpub);
-        const pubkey = hdKey.deriveChild(0).deriveChild(0).publicKey;
+        const pubkey = hdKey.deriveChild(path.change).deriveChild(path.addressIndex).publicKey;
 
         if (!pubkey) {
             throw new Error('Failed to derive public key from xpub');

@@ -20,6 +20,8 @@ export class ApiError extends Error {
     }
 }
 
+type RequestOptions = { headers?: Record<string, string>; sign?: boolean };
+
 /** API error response. */
 const APIErrorSchema = z.looseObject({
     error: z.string()
@@ -119,30 +121,31 @@ export class ApiClient {
         return await this.parseAndValidate(response, schema);
     }
 
-    protected async putJson(
-        path: string,
-        body: unknown,
-        opts?: { headers?: Record<string, string> }
-    ): Promise<void>;
+    protected async putJson(path: string, body: unknown, opts?: RequestOptions): Promise<void>;
     protected async putJson<T extends z.ZodTypeAny>(
         path: string,
         body: unknown,
         schema: T,
-        opts?: { headers?: Record<string, string> }
+        opts?: RequestOptions
     ): Promise<z.infer<T>>;
     protected async putJson<T extends z.ZodTypeAny>(
         path: string,
         body: unknown,
-        schemaOrOpts?: T | { headers?: Record<string, string> },
-        maybeOpts?: { headers?: Record<string, string> }
+        schemaOrOpts?: T | RequestOptions,
+        maybeOpts?: RequestOptions
     ): Promise<z.infer<T> | void> {
         const schema = schemaOrOpts instanceof z.ZodType ? schemaOrOpts : undefined;
-        const opts = schema ? maybeOpts : (schemaOrOpts as { headers?: Record<string, string> });
+        const opts = schema ? maybeOpts : (schemaOrOpts as RequestOptions | undefined);
         const url = this.buildUrl(path);
+        const bodyString = JSON.stringify(body);
         const response = await this.performFetch(url, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', ...opts?.headers },
-            body: JSON.stringify(body)
+            headers: {
+                'Content-Type': 'application/json',
+                ...opts?.headers,
+                ...(await this.authHeaders('PUT', url, bodyString, opts))
+            },
+            body: bodyString
         });
 
         if (!schema) {
@@ -159,6 +162,19 @@ export class ApiClient {
         const response = await this.performFetch(url, { method: 'DELETE' });
 
         if (!response.ok) await this.parseAndThrow(response);
+    }
+
+    protected async deleteJson<T extends z.ZodTypeAny>(
+        path: string,
+        schema: T,
+        opts?: RequestOptions
+    ): Promise<z.infer<T>> {
+        const url = this.buildUrl(path);
+        const response = await this.performFetch(url, {
+            method: 'DELETE',
+            headers: { ...opts?.headers, ...(await this.authHeaders('DELETE', url, '', opts)) }
+        });
+        return await this.parseAndValidate(response, schema);
     }
 
     private async authHeaders(
