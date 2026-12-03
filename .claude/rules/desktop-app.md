@@ -187,10 +187,11 @@ it must not spread into anything shipping a flow.
 const in `src/renderer/app/AppProviders.tsx` — the composition of the two factors is the app's, not
 a feature's: it tries Touch ID first and falls back to the passcode screen, resolving only on one
 of the two. It goes into `IAppContext.security`, which is what a settings change, a wallet
-removal or a device archive asks. `UnlockableSecuredEncryptedStorage` gets `secureEncryptedStorageGate`: the
-same check on macOS, and on Windows the Hello signature that opens the `secureEncrypted` key —
-there the store itself cannot be read without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips
-the keypad, not the prompt (`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
+removal or a device archive asks. On macOS `UnlockableSecuredEncryptedStorage` gets the same gate.
+Windows has its own storage class, `MainProcessUnlockableSecuredEncryptedStorage`, whose check is
+the Hello signature that opens the `secureEncrypted` key — there the store itself cannot be read
+without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips nothing
+(`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
 presence, not us — but the **keychain item is not bound to either**, so a compromised renderer can
 simply not call the gate and read the scope anyway. Closing that is `SecAccessControl` with
 `kSecAccessControlUserPresence` on the `secureEncrypted` items, enforced by the SEP;
