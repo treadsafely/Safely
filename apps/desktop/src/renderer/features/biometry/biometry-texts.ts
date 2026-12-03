@@ -11,11 +11,6 @@ const BIOMETRY_TEXTS = {
         title: 'biometry.hello.title',
         description: 'biometry.hello.description',
         reason: 'biometry.presence'
-    },
-    other: {
-        title: 'biometry.fingerprint.other.title',
-        description: 'biometry.fingerprint.other.description',
-        reason: 'biometry.reason'
     }
 } as const satisfies Record<DesktopOs, { title: string; description: string; reason: string }>;
 

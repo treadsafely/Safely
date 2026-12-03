@@ -23,10 +23,9 @@ import {
 } from '@safely/ux';
 import { useLedgerFlow } from '@safely/web-ui';
 
-import { ROUTE, unlock } from '../../shared';
+import { rootFactor, ROUTE } from '../../shared';
 import { isBiometryAvailable } from '../biometry';
 import { usePasscode } from '../passcode';
-import { useSecureEncryptedStoreAccess } from '../secret-store';
 
 export type OnboardingStep =
     'import' | 'watch' | 'ledger' | 'signIn' | 'signInSuccess' | 'passcode' | 'biometry';
@@ -59,11 +58,10 @@ export function useOnboardingFlow() {
 
     const hasAccount = useHasAccount();
     const signIn = useCreateExistingAccountConnector();
-    const secureEncryptedStoreAccess = useSecureEncryptedStoreAccess();
     const toLedgerFirstPortfolio = useLedgerFirstPortfolio();
     const signInStorage = useRef<IUnlockableSecuredEncryptedStorage | null>(null);
 
-    const isSignedInWithoutPasscode = hasAccount && unlock === 'appPasscode';
+    const isSignedInWithoutPasscode = hasAccount && rootFactor === 'appPasscode';
     const [step, setStep] = useState<OnboardingStep | null>(
         isSignedInWithoutPasscode ? 'passcode' : null
     );
@@ -175,7 +173,7 @@ export function useOnboardingFlow() {
         (pending: OnboardingSource) => {
             source.current = pending;
 
-            if (unlock === 'deviceCredential') {
+            if (rootFactor === 'deviceCredential') {
                 void createAndOpenMain();
                 return;
             }
@@ -232,8 +230,6 @@ export function useOnboardingFlow() {
         signInStorage.current = secureEncryptedStorage;
 
         try {
-            // opened for writing now, on the click: left to the first write, the platform prompt would come up when the other device scans
-            await secureEncryptedStoreAccess.open(true);
             await signIn.mutateAsync({ secureEncryptedStorage });
         } catch (error) {
             // closed from outside meanwhile: that already disposed the storage, and the flow is no longer this call's
@@ -257,7 +253,7 @@ export function useOnboardingFlow() {
         }
 
         setStep('signIn');
-    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreAccess]);
+    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast]);
 
     const onAccountConnected = useCallback(
         (onboarded: OnboardedAccount) => {

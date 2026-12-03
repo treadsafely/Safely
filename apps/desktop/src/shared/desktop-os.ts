@@ -1,4 +1,9 @@
-export type DesktopOs = 'darwin' | 'win32' | 'other';
+export type DesktopOs = 'darwin' | 'win32';
 
-export const desktopOsOf = (platform: string): DesktopOs =>
-    platform === 'darwin' || platform === 'win32' ? platform : 'other';
+export function desktopOsOf(platform: string): DesktopOs {
+    if (platform === 'darwin' || platform === 'win32') {
+        return platform;
+    }
+
+    throw new Error(`No desktop build is defined for ${platform}`);
+}

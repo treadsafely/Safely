@@ -1,3 +1,3 @@
 export * from './routes';
 export * from './storage';
-export * from './unlock';
+export * from './root-factor';

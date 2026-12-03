@@ -102,21 +102,24 @@ left out until a memory dump on real hardware says how long those strings surviv
 not a mnemonic.
 
 **When the secure key is closed.** Whoever opened it closes it — there is no timer and no count of
-holders. `Security` in `@safely/ux` has an optional `close` next to `check`, absent on macOS and
-mobile, and `UnlockableSecuredEncryptedStorage` calls it: a locked instance after each operation,
-an unlocked one (`unlock()` or `UNSAFE_SKIP_SECURITY_CHECK_unlock()`) on `[Symbol.dispose]`. That
-is what makes one action one prompt: `master_key` and `vault_key` read in the same `using` block
-share one opening. The dispose closes even an instance that was never unlocked, because it may
-arrive while the prompt of `unlock()` is still up; main then fails that opening (below) instead of
-leaving a key nobody will close. On the desktop `close` is `SecureEncryptedStoreAccess.close()`
-(`features/secret-store/`), and `SecureEncryptedStoreAccess.guard` wraps the store itself so every
-access opens before it reads — it never closes. Main also closes when the renderer navigates or dies
-(`main/index.ts`), and a close that arrives while the prompt is up wins over the opening.
+holders. Windows has its own implementation of `IUnlockableSecuredEncryptedStorage`,
+`MainProcessUnlockableSecuredEncryptedStorage` (`features/secret-store/`), picked by `rootFactor` in
+`SECURE_ENCRYPTED_STORAGES` of `app/AppProviders.tsx`; macOS keeps the shared
+`UnlockableSecuredEncryptedStorage` of `@safely/ux`, which knows nothing of opening or closing.
+The Windows class has the same single `#isLocked` flag and asks main to open before **every**
+operation: a locked instance closes after each one, an unlocked one (`unlock()` or
+`UNSAFE_SKIP_SECURITY_CHECK_unlock()`) only on `[Symbol.dispose]`, and main answers an open of a
+key it already holds with no prompt. That is what makes one action one prompt: `master_key` and
+`vault_key` read in the same `using` block share one opening. The dispose closes even an instance
+that was never unlocked, because it may arrive while the prompt of `unlock()` is still up; main
+then fails that opening (below) instead of leaving a key nobody will close. Main also closes when
+the renderer navigates or dies (`main/index.ts`), and a close that arrives while the prompt is up
+wins over the opening.
 
 The words are fixed: the secure key is *opened* and *closed* (`openSecureEncrypted` /
 `closeSecureEncrypted`), and "lock" is left to the app lock and to the security check of
 `UnlockableSecuredEncryptedStorage`. A *store* is main's backing store and whatever addresses it over
-the bridge (`secretStore`, `SecureEncryptedStoreAccess`); a *storage* is an `IStorage` /
+the bridge (`secretStore`); a *storage* is an `IStorage` /
 `ITreeStorage` in the renderer and `@safely/ux` (`secureEncryptedStorage`, `getSecureEncrypted`).
 
 A count of holders was tried and removed: no flow keeps two storages unlocked at once, so the count
@@ -130,28 +133,29 @@ The two sign-in flows keep their storage in a ref for the whole pairing (`useOnb
 while one is running is ignored, and a call that finds another storage in the ref leaves it alone.
 
 **What `UNSAFE_SKIP_SECURITY_CHECK_unlock()` means here.** On macOS and mobile it means "no user
-interaction". On Windows it skips nothing: the store cannot be read without the
-signature, so every read of an existing `secureEncrypted` raises Hello, whatever the flag says.
+interaction". On Windows it skips nothing: the call itself is synchronous and raises no prompt,
+but the store cannot be read without the signature, so the first operation after it on an existing
+`secureEncrypted` raises Hello, whatever the flag says.
 That is why sign-in now derives the account data key while its storage is still open
 (`useCreateExistingAccountConnector`, `packages/sync/doc/spec.md` §1.4): the lazy derivation in
 `AccountDataKey` would otherwise raise a prompt in the background after the pairing, and a user
 taught to approve prompts they did not cause is the attack in "a prompt the user answers for
 someone else" below. The lazy path stays for accounts that predate the key on the other platforms;
 on Windows it is reachable only when the app dies between the pairing and the write. The desktop
-onboarding sign-in also opens the store for writing on the click (`useOnboardingFlow`): left to the
-first write, the prompt would come up minutes later, when the other device scans the code. The
+onboarding sign-in does not open the store ahead of time: its prompt comes with the first write,
+when the other device has scanned the code — an asynchronous unsafe unlock or an early open on the
+click were both turned down (2026-12-03). The
 read-only credential of the onramps (`useReadOnlyRequestSigner`) still reads lazily — one prompt
 per portfolio the first time the exchange is opened; the feature is on its way out.
 
 **Reading `secureEncrypted` asks for the key's own signature**, and everything else that needs a
-check asks for the presence check bound to no key. `app/AppProviders.tsx` therefore has two gates,
-and every consumer still calls the same `check()`. `secureEncryptedStorageGate` is the one the
-secure storage gets: `check` opens the secure key under a hold and lets it go, and only an answer
-other than `opened` — `notRequired` on macOS, `absent` for a scope never written — falls through
-to the other gate. `securityGate` is `IAppContext.security`, what `useSecurityCheck` reaches — the
-settings screen, a wallet removal, a device archive. On Windows it is
-`deviceCredentialSecurityGate`: the presence check, and a `SecurityCheckCancelledError` when it is
-not satisfied ("Hello is the only factor" below).
+check asks for the presence check bound to no key. The first is the storage's own business: the
+Windows class takes no `Security` at all — the prompt of `openSecureEncrypted` is its check, and
+a scope never written (`absent`) is answered as empty with no prompt. The second is
+`securityGate`, `IAppContext.security`, what `useSecurityCheck` reaches — the settings screen, a
+wallet removal, a device archive. On Windows it is `deviceCredentialSecurityGate`: the presence
+check, and a `SecurityCheckCancelledError` when it is not satisfied ("Hello is the only factor"
+below).
 
 `openEncrypted` is single-flight and idempotent: a reload or a second retry while the prompt is up joins
 the pending one, and once the key is held the answer is `opened` with `isPresenceVerified: false`
@@ -193,11 +197,12 @@ Windows only; macOS keeps the passcode, the lockout and the Touch ID toggle as t
   wallet removal, a device archive, the same as a read of `secureEncrypted`. A closed prompt is a
   cancelled check; there is nothing to fall back to.
 
-**Where it lives.** `unlock` (`src/renderer/shared/unlock.ts`) answers `appPasscode` or
+**Where it lives.** `rootFactor` (`src/renderer/shared/root-factor.ts`) answers `appPasscode` or
 `deviceCredential` per OS, once, and each place that differs is a pair of implementations keyed by
-it — never an `if` on `platform.os` inside a shared one: `SECURITY_GATES` in `app/AppProviders.tsx`,
+it — never an `if` on `platform.os` inside a shared one: `SECURITY_GATES` and
+`SECURE_ENCRYPTED_STORAGES` in `app/AppProviders.tsx`,
 `APP_LOCKS` in `features/app-lock` (`DeviceCredentialLock` next to the passcode one),
-`SECURITY_SECTIONS` in `features/security`, and the `unlock` discriminant of `SecuritySettings`'
+`SECURITY_SECTIONS` in `features/security`, and the `rootFactor` discriminant of `SecuritySettings`'
 props in `web-ui`. `useOnboardingFlow` creates the account straight from the chosen source instead
 of opening the passcode step, and `OnboardingGuard` asks for the account alone.
 
@@ -254,8 +259,9 @@ config.
 | `lost` | the credential answers `NotFound` while a header exists; the header is missing or unreadable while scope files exist | erase and sign in again |
 | `mismatch` | the signature does not open the header: a different credential, or an unstable signature | erase and sign in again |
 
-`openSecureEncrypted` answers the same failures and three states of its own: `notRequired` (macOS — the
-renderer stops asking), `opened`, and `absent` — a secure scope nothing was ever written to, which
+`openSecureEncrypted` answers the same failures and three states of its own: `notRequired` (the
+development stub — taken as `opened`; macOS has the shared storage class and never asks),
+`opened`, and `absent` — a secure scope nothing was ever written to, which
 a read answers as empty **with no prompt and no header**; only a write creates it. Its header and
 its file come together or not at all: one without the other is `lost`, never an empty scope, or a
 deleted file would read as "no keys". So the first write never leaves half of the pair: a close
@@ -263,8 +269,9 @@ that arrived during the prompt is noticed before the header is written, and a sc
 could not be created takes the header back with it (`createScope`) — otherwise a user who walked
 away from the first prompt would meet the erase screen with nothing stored. `cancelled` reaches the caller as
 `SecurityCheckCancelledError`, so the shared flows treat a closed Hello prompt like a closed
-keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — put
-`SecretStoreGate` back on the erase screen through `SecureEncryptedStoreAccess.onLoss`.
+keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — are
+not handled, by decision (2026-12-02): the action fails with an error, and the erase screen comes
+at the next launch, from `openEncrypted`.
 
 A first run is **only** an absent header with absent or empty scope files: the Secure Enclave design
 that macOS removed lost every value when its one small file went missing, and this store must never
@@ -328,7 +335,7 @@ can be tried on real hardware.
 | header deleted, scope files present | `lost` |
 | the credential of another install of ours | its own `installId`: separate header, separate credential, separate `eraseSecretStores` |
 | the wrap does not open | `mismatch`, never a new header |
-| Hello reset while the app runs | the launch key is still held, so `encrypted` and sync keep working; the next sensitive action answers `lost` and the gate shows the erase screen |
+| Hello reset while the app runs | the launch key is still held, so `encrypted` and sync keep working; a sensitive action fails with an error, and the erase screen comes at the next launch |
 | secure header without its file, or the file without its header | `lost` |
 | the app dies between writing the secure header and its empty scope file | `lost` on the next action — nothing was stored yet |
 | a Hello prompt closed during an action | the action stops as a cancelled security check; the secure key stays closed |

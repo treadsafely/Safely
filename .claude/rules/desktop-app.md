@@ -187,10 +187,11 @@ it must not spread into anything shipping a flow.
 const in `src/renderer/app/AppProviders.tsx` — the composition of the two factors is the app's, not
 a feature's: it tries Touch ID first and falls back to the passcode screen, resolving only on one
 of the two. It goes into `IAppContext.security`, which is what a settings change, a wallet
-removal or a device archive asks. `UnlockableSecuredEncryptedStorage` gets `secureEncryptedStorageGate`: the
-same check on macOS, and on Windows the Hello signature that opens the `secureEncrypted` key —
-there the store itself cannot be read without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips
-the keypad, not the prompt (`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
+removal or a device archive asks. On macOS `UnlockableSecuredEncryptedStorage` gets the same gate.
+Windows has its own storage class, `MainProcessUnlockableSecuredEncryptedStorage`, whose check is
+the Hello signature that opens the `secureEncrypted` key — there the store itself cannot be read
+without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips nothing
+(`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
 presence, not us — but the **keychain item is not bound to either**, so a compromised renderer can
 simply not call the gate and read the scope anyway. Closing that is `SecAccessControl` with
 `kSecAccessControlUserPresence` on the `secureEncrypted` items, enforced by the SEP;
@@ -201,7 +202,7 @@ still uses `UNSAFE_SKIP_SECURITY_CHECK_unlock()`; do not "temporarily" route `ma
 **On Windows Hello is the only factor** — no app passcode, no biometry setting, a lock that cannot
 be turned off (`desktop-secret-store-windows.md`, "Hello is the only factor"). Everything in this
 file about the passcode, the lockout, the keypad and the Touch ID toggle is the `appPasscode` half;
-`unlock` (`src/renderer/shared/unlock.ts`) picks the half per OS, and a new difference between them
+`rootFactor` (`src/renderer/shared/root-factor.ts`) picks the half per OS, and a new difference between them
 is a second implementation keyed by it, not a `platform.os` check inside the first. Read that
 section before touching
 `features/passcode`, `features/biometry`, `features/app-lock` or the onboarding steps.
@@ -212,7 +213,7 @@ or no passcode → welcome. It never sends an onboarded user _to_ main: the QR p
 account into the store mid-flow, so a guard that reacts to `hasAccount && hasPasscode` turning true
 would leave the welcome screen the moment the passcode is saved and skip the biometry step. Leaving
 the onboarding is `useOnboardingFlow`'s navigation, the way mobile's flow resets to the tabs itself.
-With `unlock` answering `deviceCredential` there is no passcode to wait for: the guard asks for the
+With `rootFactor` answering `deviceCredential` there is no passcode to wait for: the guard asks for the
 account alone and the flow navigates as soon as the account exists.
 An account with no passcode at start is a sign-in the app quit in the middle of, so
 `useOnboardingFlow` starts at the passcode step with `source: signedIn` (mobile's

@@ -9,8 +9,8 @@ import {
 } from '@safely/ux';
 import { SecuritySettings } from '@safely/web-ui';
 
-import type { Unlock } from '../../shared';
-import { unlock } from '../../shared';
+import type { RootFactor } from '../../shared';
+import { rootFactor } from '../../shared';
 import { useLockScreen } from '../app-lock';
 import { biometryTexts, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
 import { ChangePasscodeFlow } from '../passcode';
@@ -40,7 +40,7 @@ const AppPasscodeSecuritySection: FC = () => {
     return (
         <>
             <SecuritySettings
-                unlock="appPasscode"
+                rootFactor="appPasscode"
                 isLockScreenEnabled={lockScreen.isEnabled}
                 biometry={
                     biometry?.isAvailable
@@ -72,11 +72,13 @@ const AppPasscodeSecuritySection: FC = () => {
     );
 };
 
-const DeviceCredentialSecuritySection: FC = () => <SecuritySettings unlock="deviceCredential" />;
+const DeviceCredentialSecuritySection: FC = () => (
+    <SecuritySettings rootFactor="deviceCredential" />
+);
 
 const SECURITY_SECTIONS = {
     appPasscode: AppPasscodeSecuritySection,
     deviceCredential: DeviceCredentialSecuritySection
-} satisfies Record<Unlock, FC>;
+} satisfies Record<RootFactor, FC>;
 
-export const SecuritySection = SECURITY_SECTIONS[unlock];
+export const SecuritySection = SECURITY_SECTIONS[rootFactor];
