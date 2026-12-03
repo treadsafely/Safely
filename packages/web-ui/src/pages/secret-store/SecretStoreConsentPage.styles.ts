@@ -11,3 +11,12 @@ export const acknowledgementStyles = css({
     backgroundColor: 'background.secondary',
     cursor: 'pointer'
 });
+
+export const learnMoreStyles = css({
+    color: 'text.link',
+    backgroundColor: 'transparent',
+    borderWidth: '0',
+    padding: '0',
+    font: 'inherit',
+    cursor: 'pointer'
+});
