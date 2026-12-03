@@ -2,7 +2,6 @@ import { sActiveAccountId } from './active-account-id.schema';
 import { sChartCollapsed } from './chart-collapsed.schema';
 import { sChartPeriod } from './chart-period.schema';
 import { sDismissedBannerIds } from './dismissed-banner-ids.schema';
-import { sDismissedProviders } from './dismissed-providers.schema';
 import { sHiddenDeviceWarnings } from './hidden-device-warnings.schema';
 import { sNewsNotificationsEnabled } from './news-notifications-enabled.schema';
 import { sNotificationsEnabled } from './notifications-enabled.schema';
@@ -17,7 +16,6 @@ export const sharedStorageStructure = {
     notificationsEnabled: sNotificationsEnabled,
     newsNotificationsEnabled: sNewsNotificationsEnabled,
     dismissedBannerIds: sDismissedBannerIds,
-    dismissedProviders: sDismissedProviders,
     watchedBetaTimestamp: sWatchedBetaTimestamp,
     sendAmountInputType: sSendAmountInputType,
     syncOnboardingCompleted: sSyncOnboardingCompleted,

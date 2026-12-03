@@ -8,7 +8,7 @@ import { BtcTransactionTemplate } from './btc-transaction-template';
 import { BtcInsufficientFundsForFeeError } from './errors';
 import type { BtcTransferRequest, BtcTransferRequestMax, BtcTransferRequestNotMax } from './types';
 import { BtcFeeType } from './types';
-import { getUtxoTotal } from './utils';
+import { excludeDustUtxos, getUtxoTotal } from './utils';
 import type { BtcApi, BtcApiEstimatedFee, BtcApiUtxo } from '../../api/btc';
 import type { BtcAsset, CryptoAssetAmount, SignableBtcWallet } from '../../entities';
 import type { BtcAssetAmount } from '../../entities/asset';
@@ -60,12 +60,15 @@ export class BtcEstimator implements IIdentifiable {
         }
     }
 
-    public async getSendFee(
+    public async getMaxSendAmount(
         request: Omit<BtcTransferRequestMax, 'type' | 'estimatedAmount'>,
-        utxo: BtcApiUtxo[]
+        utxos: BtcApiUtxo[]
     ): Promise<BtcAssetAmount> {
-        const { fee } = await this.estimateSendFee(request, utxo);
-        return fee;
+        const { feeSatVb } = await this.getFeeValue(request.feeType);
+        const inputs = this.selectSpendableUtxos(utxos, feeSatVb);
+        const fee = this.estimateSendFee(request.recipientAddress, inputs, feeSatVb);
+
+        return getUtxoTotal(inputs).sub(fee);
     }
 
     public async estimate(
@@ -108,21 +111,17 @@ export class BtcEstimator implements IIdentifiable {
             throw new Error('Amount must be greater than zero');
         }
 
-        if (!utxos.length) {
-            throw new Error('No UTXOs available');
-        }
-
-        const totalBalance = getUtxoTotal(utxos);
+        const { feeSatVb, targetBlock } = await this.getFeeValue(request.feeType);
+        const inputs = this.selectSpendableUtxos(utxos, feeSatVb);
+        const totalBalance = getUtxoTotal(inputs);
 
         if (totalBalance.lt(request.amount)) {
             throw new OutputsAreSpendingMoreThanInputsError('Not enough funds');
         }
 
-        const { feeSatVb, targetBlock } = await this.getFeeValue(request.feeType);
-
         const feeNoChange = this.psbtBuilder.calculateFee(
             {
-                inputs: utxos,
+                inputs,
                 outputs: [{ address: request.recipientAddress, value: request.amount.weiAmount }]
             },
             feeSatVb
@@ -134,7 +133,7 @@ export class BtcEstimator implements IIdentifiable {
 
         const feeWithChange = this.psbtBuilder.calculateFee(
             {
-                inputs: utxos,
+                inputs,
                 outputs: [
                     { address: request.recipientAddress, value: request.amount.weiAmount },
                     { address: this.wallet.address, value: 1n }
@@ -163,7 +162,7 @@ export class BtcEstimator implements IIdentifiable {
                 amount: request.amount,
                 hasChange
             },
-            utxos,
+            inputs,
             {
                 fee: { amount: fee, type: 'crypto' },
                 feeType: request.feeType,
@@ -173,30 +172,31 @@ export class BtcEstimator implements IIdentifiable {
         );
     }
 
-    private async estimateSendFee(
-        request: Omit<BtcTransferRequestMax, 'type' | 'estimatedAmount'>,
-        utxos: BtcApiUtxo[]
-    ) {
-        const { feeSatVb, targetBlock } = await this.getFeeValue(request.feeType);
-
-        if (!utxos.length) {
-            throw new Error('No UTXOs available');
+    private selectSpendableUtxos(utxos: BtcApiUtxo[], feeSatVb: Big): BtcApiUtxo[] {
+        const spendable = excludeDustUtxos(utxos, feeSatVb);
+        if (!spendable.length) {
+            throw new OutputsAreSpendingMoreThanInputsError('No spendable UTXOs available');
         }
+        return spendable;
+    }
 
-        const totalBalance = getUtxoTotal(utxos);
-
+    private estimateSendFee(
+        recipientAddress: string,
+        utxos: BtcApiUtxo[],
+        feeSatVb: Big
+    ): BtcAssetAmount {
         const fee = this.psbtBuilder.calculateFee(
-            { inputs: utxos, outputs: [{ address: request.recipientAddress, value: 1n }] },
+            { inputs: utxos, outputs: [{ address: recipientAddress, value: 1n }] },
             feeSatVb
         );
 
-        if (totalBalance.lt(fee)) {
+        if (getUtxoTotal(utxos).lt(fee)) {
             throw new BtcInsufficientFundsForFeeError(
                 'Total balance is not enough to cover transaction fee'
             );
         }
 
-        return { fee, targetBlock, utxos };
+        return fee;
     }
 
     private async estimateMax(
@@ -207,8 +207,10 @@ export class BtcEstimator implements IIdentifiable {
             throw new Error('Amount must be greater than zero');
         }
 
-        const { fee, targetBlock } = await this.estimateSendFee(request, utxos);
-        const totalBalance = getUtxoTotal(utxos);
+        const { feeSatVb, targetBlock } = await this.getFeeValue(request.feeType);
+        const inputs = this.selectSpendableUtxos(utxos, feeSatVb);
+        const fee = this.estimateSendFee(request.recipientAddress, inputs, feeSatVb);
+        const totalBalance = getUtxoTotal(inputs);
 
         const amount = totalBalance.sub(fee);
         if (amount.weiAmount <= 0n) {
@@ -230,7 +232,7 @@ export class BtcEstimator implements IIdentifiable {
                 amount: totalBalance.sub(fee),
                 hasChange: false
             },
-            utxos,
+            inputs,
             {
                 fee: { amount: fee, type: 'crypto' },
                 feeType: request.feeType,

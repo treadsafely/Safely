@@ -69,8 +69,8 @@ function setup(proofs?: (ids: string[]) => FlameApiProof[]) {
     );
     const replaceProofs = vi
         .spyOn(globalThis.flameSdk, 'replaceProofs')
-        .mockImplementation((blockTx, proofs) =>
-            Promise.resolve(Uint8Array.of(...blockTx, ...proofs.flatMap(proof => [...proof])))
+        .mockImplementation((blockTx, txProofs) =>
+            Promise.resolve(Uint8Array.of(...blockTx, ...txProofs.flatMap(proof => [...proof])))
         );
     return { outputs, api, wallet, estimator, replaceProofs };
 }

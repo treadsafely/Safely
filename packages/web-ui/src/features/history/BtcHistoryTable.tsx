@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 
-import { assertUnreachable, BTC_ASSET } from '@safely/core';
-import type { BtcHistoryItem } from '@safely/ux';
+import { BTC_ASSET } from '@safely/core';
+import type { BtcActivityItem } from '@safely/ux';
 import { useBtcHistoryGroups, useBtcHistoryPolling } from '@safely/ux';
 
 import { HistoryTable } from './HistoryTable';
@@ -10,25 +10,17 @@ import { useIsDocumentVisible } from '../../shared';
 
 export type BtcHistoryTableProps = {
     selectedActivityKey?: string;
-    onSelectActivity: (activity: BtcHistoryItem) => void;
+    onSelectActivity: (activity: BtcActivityItem) => void;
     onReceive: () => void;
     onNewActivity: () => void;
 };
 
-const activityKey = (activity: BtcHistoryItem): string => activity.key;
+const activityKey = (activity: BtcActivityItem): string => activity.key;
 
-const activityTimestamp = (activity: BtcHistoryItem): number => activity.timestamp;
+const activityTimestamp = (activity: BtcActivityItem): number => activity.timestamp;
 
-function activityDirection(activity: BtcHistoryItem): ActivityDirection {
-    switch (activity.type) {
-        case 'transaction':
-            return activity.transaction.isInitiator ? 'out' : 'in';
-        case 'order':
-            return activity.order.type === 'offramp' ? 'out' : 'in';
-        default:
-            return assertUnreachable(activity as never);
-    }
-}
+const activityDirection = (activity: BtcActivityItem): ActivityDirection =>
+    activity.transaction.isInitiator ? 'out' : 'in';
 
 export const BtcHistoryTable: FC<BtcHistoryTableProps> = props => {
     const { selectedActivityKey, onSelectActivity, onReceive, onNewActivity } = props;

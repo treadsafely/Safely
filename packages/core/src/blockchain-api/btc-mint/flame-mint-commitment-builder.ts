@@ -3,11 +3,12 @@ import type Big from 'big.js';
 import {
     FlameMintInvalidPlanError,
     FlameMintNothingToRefundError,
+    FlameMintUnexpectedReserveError,
     FlameMintUnsupportedWalletError
 } from './errors';
 import type { IFlameMintBurnScriptEncoder } from './flame-mint-burn-script';
 import type { BtcApiUtxo } from '../../api/btc';
-import type { BtcAsset, CryptoAssetAmount, SignableBtcWallet } from '../../entities';
+import type { SignableBtcWallet } from '../../entities';
 import { BtcAssetAmount } from '../../entities/asset';
 import { btcNetworkConfig } from '../../entities/blockchain';
 import type { MintCommitmentTx, MintNode, MintPlan, MintSignedTx } from '../../entities/flame-mint';
@@ -18,7 +19,7 @@ import { BtcTxChainBuilder } from '../btc/btc-tx-chain-builder';
 import { BtcXpub } from '../btc/btc-xpub';
 import { BtcTxChainInsufficientFundsError } from '../btc/errors';
 import type { BtcTxChainOutpoint, BtcTxChainOutput, BtcTxChainStep } from '../btc/types';
-import { utxoPathToStruct } from '../btc/utils';
+import { excludeDustUtxos, getUtxoTotal, utxoPathToStruct } from '../btc/utils';
 
 // the xpub descriptor the BTC API scans covers only the receive (0) and change (1) chains
 export const FLAME_MINT_RESERVE_CHAIN = 2;
@@ -70,12 +71,17 @@ export class FlameMintCommitmentBuilder {
     public async signFromWallet(
         spec: FlameMintCommitmentSpec,
         walletUtxos: BtcApiUtxo[],
-        reserveUtxos: BtcTxChainOutpoint[]
+        reserveUtxos: BtcApiUtxo[]
     ): Promise<MintCommitmentTx[]> {
-        const inputs = [...walletUtxos, ...reserveUtxos.map(utxo => this.reserveInput(utxo))];
+        const spendableWallet = excludeDustUtxos(walletUtxos, spec.feeRateSatVb);
+        const spendableReserve = excludeDustUtxos(reserveUtxos, spec.feeRateSatVb);
+        const inputs = [
+            ...spendableWallet,
+            ...spendableReserve.map(utxo => this.reserveInput(utxo))
+        ];
         const paths = [
-            ...walletUtxos.map(utxoPathToStruct),
-            ...reserveUtxos.map(() => this.reservePath)
+            ...spendableWallet.map(utxoPathToStruct),
+            ...spendableReserve.map(() => this.reservePath)
         ];
 
         const [first, ...rest] = this.steps(spec);
@@ -110,23 +116,30 @@ export class FlameMintCommitmentBuilder {
 
     public async signFromReserve(
         spec: FlameMintCommitmentSpec,
-        reserveOutpoint: BtcTxChainOutpoint
+        reserveUtxos: BtcApiUtxo[]
     ): Promise<MintCommitmentTx[]> {
-        return this.signChain(this.steps(spec), reserveOutpoint, spec.feeRateSatVb);
+        const spendable = excludeDustUtxos(reserveUtxos, spec.feeRateSatVb);
+        if (spendable.length !== 1) {
+            throw new FlameMintUnexpectedReserveError(
+                `the reserve holds ${spendable.length} spendable outputs, expected one`
+            );
+        }
+        const [utxo] = spendable;
+        const input = {
+            txid: utxo.txid,
+            vout: utxo.vout,
+            amount: BtcAssetAmount.fromWeiAmount(utxo.value)
+        };
+        return this.signChain(this.steps(spec), input, spec.feeRateSatVb);
     }
 
-    public async signRefund(
-        reserveUtxos: BtcTxChainOutpoint[],
-        feeRateSatVb: Big
-    ): Promise<MintSignedTx> {
-        if (reserveUtxos.length === 0) {
-            throw new FlameMintNothingToRefundError('reserve has no unspent outputs');
+    public async signRefund(reserveUtxos: BtcApiUtxo[], feeRateSatVb: Big): Promise<MintSignedTx> {
+        const spendable = excludeDustUtxos(reserveUtxos, feeRateSatVb);
+        if (spendable.length === 0) {
+            throw new FlameMintNothingToRefundError('reserve has no spendable outputs');
         }
-        const total = reserveUtxos.reduce<CryptoAssetAmount<BtcAsset>>(
-            (sum, utxo) => sum.add(utxo.amount),
-            ZERO
-        );
-        const inputs = reserveUtxos.map(utxo => this.reserveInput(utxo));
+        const total = getUtxoTotal(spendable);
+        const inputs = spendable.map(utxo => this.reserveInput(utxo));
         const fee = this.psbtBuilder.calculateFee(
             { inputs, outputs: [{ address: this.wallet.address, value: total.weiAmount }] },
             feeRateSatVb
@@ -142,16 +155,16 @@ export class FlameMintCommitmentBuilder {
         });
         const raw = await this.wallet.sign({
             psbt,
-            utxos: reserveUtxos.map(() => ({ derivationPath: this.reservePath }))
+            utxos: spendable.map(() => ({ derivationPath: this.reservePath }))
         });
         return { txid: psbt.id, rawTx: raw.toString('hex') };
     }
 
-    private reserveInput(utxo: BtcTxChainOutpoint): PsbtInput {
+    private reserveInput(utxo: BtcApiUtxo): PsbtInput {
         return {
             txid: utxo.txid,
             vout: utxo.vout,
-            value: utxo.amount.weiAmount,
+            value: utxo.value,
             address: this.reserveAddress
         };
     }

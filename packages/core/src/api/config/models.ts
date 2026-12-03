@@ -15,7 +15,6 @@ export interface ConfigParams {
 // GET /config
 
 export const flagsSchema = z.looseObject({
-    enable_onramps: z.boolean().default(false),
     enable_app_restrictions: z.boolean().default(false)
 });
 
@@ -113,10 +112,6 @@ export const bootConfigSchema = z.looseObject({
         api_url: sHttpsUrl
     }),
 
-    exchange: z.looseObject({
-        api_url: sHttpsUrl
-    }),
-
     notifications: z
         .looseObject({
             bitcoin: z.looseObject({
@@ -125,14 +120,7 @@ export const bootConfigSchema = z.looseObject({
                 })
             })
         })
-        .optional(),
-
-    telemetry: z.looseObject({
-        analytics: z.looseObject({
-            url: sHttpsUrl,
-            token: z.string()
-        })
-    })
+        .optional()
 });
 
 export type BootConfig = z.infer<typeof bootConfigSchema>;

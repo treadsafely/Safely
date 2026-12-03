@@ -18,6 +18,7 @@ import {
     FlameMintCommitmentBuilder,
     FlameMintInvalidPlanError,
     FlameMintNothingToRefundError,
+    FlameMintUnexpectedReserveError,
     FlameMintUnsupportedWalletError,
     UnspecifiedFlameMintBurnScriptEncoder
 } from '../../../src/blockchain-api/btc-mint';
@@ -80,6 +81,13 @@ const changeUtxo = (value: bigint): BtcApiUtxo => ({
         addressIndex: 0
     }),
     path: "m/84'/0'/0'/1/0"
+});
+
+const reserveUtxo = (value: bigint, txid = 'ab'.repeat(32), vout = 1): BtcApiUtxo => ({
+    txid,
+    vout,
+    value: value.toString(),
+    confirmations: 1
 });
 
 const parse = (tx: { rawTx: string }) =>
@@ -219,9 +227,9 @@ describe('FlameMintCommitmentBuilder', () => {
     it('continues the chain from the reserve output', async () => {
         const encoder = new RecordingEncoder();
         const builder = new FlameMintCommitmentBuilder(wallet(), encoder);
-        const input = { txid: 'ab'.repeat(32), vout: 1, amount: sats(1_000_000n) };
+        const input = reserveUtxo(1_000_000n);
 
-        const txs = await builder.signFromReserve(spec(), input);
+        const txs = await builder.signFromReserve(spec(), [input]);
 
         expect(txs.map(tx => tx.lockHeight)).toEqual([900_000, 900_144, 900_288]);
         expect(encoder.inputs[0]).toMatchObject({ flameAddress: 'flame-1' });
@@ -238,9 +246,8 @@ describe('FlameMintCommitmentBuilder', () => {
 
     it('rejects a plan for another node, no periods, a dust node fee or nothing to burn', async () => {
         const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
-        const input = { txid: 'ab'.repeat(32), vout: 0, amount: sats(1_000_000n) };
         const sign = (overrides: Partial<FlameMintCommitmentSpec>) =>
-            builder.signFromReserve(spec(overrides), input);
+            builder.signFromReserve(spec(overrides), [reserveUtxo(1_000_000n)]);
 
         await expect(sign({ node: { ...node, id: 'node-2' } })).rejects.toThrow(
             FlameMintInvalidPlanError
@@ -317,21 +324,15 @@ describe('FlameMintCommitmentBuilder', () => {
 
     it('sweeps what is left in the reserve into the new chain', async () => {
         const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
-        const leftovers = [
-            { txid: 'aa'.repeat(32), vout: 2, amount: sats(294n) },
-            { txid: 'bb'.repeat(32), vout: 2, amount: sats(50_000n) }
-        ];
-        const funding = [
-            walletUtxo(400_000n),
-            ...leftovers.map(utxo => ({ ...utxo, value: utxo.amount.weiAmount }))
-        ];
+        const leftover = reserveUtxo(50_000n, 'bb'.repeat(32), 2);
+        const funding = [walletUtxo(400_000n), leftover];
 
-        const txs = (await builder.signFromWallet(spec(), [walletUtxo(400_000n)], leftovers)).map(
+        const txs = (await builder.signFromWallet(spec(), [walletUtxo(400_000n)], [leftover])).map(
             parse
         );
 
         const opening = txs[0];
-        expect(opening.inputsLength).toBe(3);
+        expect(opening.inputsLength).toBe(2);
         expect(inputOf(opening)).toEqual({ txid: 'cd'.repeat(32), index: 0 });
         for (let index = 0; index < opening.inputsLength; index++) {
             expect(opening.getInput(index).finalScriptWitness).toHaveLength(2);
@@ -341,9 +342,33 @@ describe('FlameMintCommitmentBuilder', () => {
         feeRates(txs, funding).forEach(rate => expect(rate).toBeGreaterThanOrEqual(5));
     });
 
+    it('leaves out wallet and reserve outputs that cost more to spend than they hold', async () => {
+        const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
+        const walletDust = { ...changeUtxo(341n), txid: 'e1'.repeat(32) };
+        const reserveDust = reserveUtxo(294n, 'e2'.repeat(32), 2);
+
+        const [opening] = await builder.signFromWallet(
+            spec(),
+            [walletUtxo(1_000_000n), walletDust],
+            [reserveDust]
+        );
+
+        const tx = parse(opening);
+        expect(tx.inputsLength).toBe(1);
+        expect(inputOf(tx)).toEqual({ txid: 'cd'.repeat(32), index: 0 });
+    });
+
+    it('refuses to start from a wallet that holds only dust', async () => {
+        const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
+
+        await expect(
+            builder.signFromWallet(spec(), [walletUtxo(300n)], [reserveUtxo(300n)])
+        ).rejects.toThrow(BtcTxChainInsufficientFundsError);
+    });
+
     it('resumes from the reserve alone when it covers the chain', async () => {
         const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
-        const leftover = { txid: 'aa'.repeat(32), vout: 2, amount: sats(1_000_000n) };
+        const leftover = reserveUtxo(1_000_000n, 'aa'.repeat(32), 2);
 
         const txs = (await builder.signFromWallet(spec(), [], [leftover])).map(parse);
 
@@ -368,27 +393,49 @@ describe('FlameMintCommitmentBuilder', () => {
         chain.forEach(tx => expect(tx.outputsLength).toBe(2));
     });
 
+    it('continues from the reserve output and ignores dust sent to the reserve', async () => {
+        const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
+
+        const txs = await builder.signFromReserve(spec(), [
+            reserveUtxo(330n, 'e3'.repeat(32), 0),
+            reserveUtxo(1_000_000n)
+        ]);
+
+        expect(inputOf(parse(txs[0]))).toEqual({ txid: 'ab'.repeat(32), index: 1 });
+    });
+
+    it('refuses to continue from a reserve with no or several spendable outputs', async () => {
+        const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
+
+        await expect(builder.signFromReserve(spec(), [])).rejects.toThrow(
+            FlameMintUnexpectedReserveError
+        );
+        await expect(
+            builder.signFromReserve(spec(), [
+                reserveUtxo(500_000n),
+                reserveUtxo(500_000n, 'e4'.repeat(32), 0)
+            ])
+        ).rejects.toThrow(FlameMintUnexpectedReserveError);
+    });
+
     it('refuses to continue from a reserve that does not cover the chain', async () => {
         const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
 
-        await expect(
-            builder.signFromReserve(spec(), {
-                txid: 'ab'.repeat(32),
-                vout: 0,
-                amount: sats(250_000n)
-            })
-        ).rejects.toThrow(BtcTxChainInsufficientFundsError);
+        await expect(builder.signFromReserve(spec(), [reserveUtxo(250_000n)])).rejects.toThrow(
+            BtcTxChainInsufficientFundsError
+        );
     });
 
     it('sweeps the reserve back to the wallet address', async () => {
         const builder = new FlameMintCommitmentBuilder(wallet(), new RecordingEncoder());
 
         const refund = await builder.signRefund(
-            [{ txid: 'cd'.repeat(32), vout: 1, amount: sats(50_000n) }],
-            new Big(2)
+            [reserveUtxo(50_000n, 'cd'.repeat(32)), reserveUtxo(300n, 'e5'.repeat(32), 0)],
+            new Big(5)
         );
 
         const tx = Transaction.fromRaw(Buffer.from(refund.rawTx, 'hex'));
+        expect(tx.inputsLength).toBe(1);
         expect(tx.outputsLength).toBe(1);
         expect(tx.getOutput(0).amount! < 50_000n).toBe(true);
         expect(tx.getOutput(0).script).toEqual(outputScript(walletAddress));
@@ -401,7 +448,7 @@ describe('FlameMintCommitmentBuilder', () => {
             FlameMintNothingToRefundError
         );
         await expect(
-            builder.signRefund([{ txid: 'cd'.repeat(32), vout: 1, amount: sats(300n) }], new Big(2))
+            builder.signRefund([reserveUtxo(300n, 'cd'.repeat(32))], new Big(2))
         ).rejects.toThrow(FlameMintNothingToRefundError);
     });
 });

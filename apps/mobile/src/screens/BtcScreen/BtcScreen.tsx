@@ -2,8 +2,8 @@ import { useNavigation } from '@react-navigation/core';
 import { useCallback } from 'react';
 import { useUnistyles } from 'react-native-unistyles';
 
-import { assertUnreachable, BTC_ASSET } from '@safely/core';
-import type { BtcHistoryItem } from '@safely/ux';
+import { BTC_ASSET } from '@safely/core';
+import type { BtcActivityItem } from '@safely/ux';
 import {
     useActiveBtcRatedAmount,
     useActivePortfolio,
@@ -31,17 +31,8 @@ const BtcContent = () => {
     const { data: ratedAmount } = useActiveBtcRatedAmount();
 
     const onNavigateToActivityItem = useCallback(
-        (activity: BtcHistoryItem) => {
-            switch (activity.type) {
-                case 'order':
-                    navigation.navigate('OrderScreen', { order: activity });
-                    break;
-                case 'transaction':
-                    navigation.navigate('BtcTransactionScreen', { activity });
-                    break;
-                default:
-                    assertUnreachable(activity);
-            }
+        (activity: BtcActivityItem) => {
+            navigation.navigate('BtcTransactionScreen', { activity });
         },
         [navigation]
     );

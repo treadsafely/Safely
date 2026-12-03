@@ -1,6 +1,11 @@
+import type Big from 'big.js';
+
 import type { BtcApiUtxo } from '../../api/btc';
 import { BtcAssetAmount } from '../../entities/asset/exact-crypto-assets-amounts';
-import { isInteger } from '../../utils';
+import { isInteger, toBig } from '../../utils';
+
+// (36 outpoint + 1 script length + 4 sequence) * 4 + witness (1 + 1 + 73 + 1 + 33), in weight units
+const P2WPKH_INPUT_WEIGHT = 273;
 
 export function getUtxoTotal(utxos: { value: string }[]) {
     return BtcAssetAmount.fromWeiAmount(utxos.reduce((sum, u) => sum + BigInt(u.value), 0n));
@@ -28,4 +33,9 @@ export function utxoPathToStruct(utxo: BtcApiUtxo) {
         change,
         addressIndex
     };
+}
+
+export function excludeDustUtxos<T extends { value: string }>(utxos: T[], feeSatVb: Big): T[] {
+    const inputFeeSat = feeSatVb.mul(P2WPKH_INPUT_WEIGHT).div(4);
+    return utxos.filter(u => toBig(u.value).gt(inputFeeSat));
 }

@@ -45,6 +45,261 @@
             "owner": "liulekin@andreevco.com",
             "expires": "2027-01-24",
             "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5"
+        },
+        {
+            "id": "GHSA-25mm-r35j-6hgm",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-25mm-r35j-6hgm"
+        },
+        {
+            "id": "GHSA-3wwj-8j6r-q339",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339"
+        },
+        {
+            "id": "GHSA-4pf9-5fpx-xmr6",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6"
+        },
+        {
+            "id": "GHSA-6wwr-g865-f46r",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-6wwr-g865-f46r"
+        },
+        {
+            "id": "GHSA-72fp-85cc-g945",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-72fp-85cc-g945"
+        },
+        {
+            "id": "GHSA-7c32-79xj-j3jp",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp"
+        },
+        {
+            "id": "GHSA-98v3-7xjr-fg83",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-98v3-7xjr-fg83"
+        },
+        {
+            "id": "GHSA-ffhw-4r4q-5cwv",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv"
+        },
+        {
+            "id": "GHSA-gvrf-jx37-rjv5",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5"
+        },
+        {
+            "id": "GHSA-hqgx-p3r3-2cfg",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg"
+        },
+        {
+            "id": "GHSA-jmj2-9c5q-vw73",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73"
+        },
+        {
+            "id": "GHSA-mhqm-9wj8-w7r4",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4"
+        },
+        {
+            "id": "GHSA-mpg7-vg3p-wc3m",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m"
+        },
+        {
+            "id": "GHSA-ph3c-p786-j4rp",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. Patched in 7.5.24; held as an exception together with the 8.x-only advisories so the tar line moves once, to 8.x, after `make:mas` is verified.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-ph3c-p786-j4rp"
+        },
+        {
+            "id": "GHSA-qv2w-fc3h-pm27",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27"
+        },
+        {
+            "id": "GHSA-rgjp-p5j7-w36x",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x"
+        },
+        {
+            "id": "GHSA-wpwg-r92p-fjjh",
+            "package": "tar",
+            "severity": "high",
+            "context": "build",
+            "paths": [
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > tar",
+                "apps/desktop > @electron-forge/cli > @electron-forge/core > @electron/rebuild > @electron/node-gyp > make-fetch-happen > cacache > tar"
+            ],
+            "rationale": "tar 7.5.22 is reached only through @electron/rebuild in the electron-forge packaging chain of apps/desktop (dev graph, never in a shipped app). Its only callers extract archives during a native-module rebuild: @electron/rebuild clang-fetcher.js unpacks Electron clang, @electron/node-gyp install.js unpacks Node headers, and cacache serves their downloads. `rebuildConfig: { onlyModules: [] }` in apps/desktop/forge.config.ts matches no module, so no rebuild runs and tar never opens an archive during `package`/`make`; it only has to resolve. The fix exists only in tar 8.x, a major its parents were not written against, and 8.x shipped six releases between 2026-11-28 and 2026-12-02; replace this entry with a `tar@6`/`tar@7` override to 8.x once `make:mas` is verified on it.",
+            "owner": "sergey@andreevco.com",
+            "expires": "2027-01-04",
+            "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh"
         }
     ]
 }

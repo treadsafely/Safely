@@ -1,14 +1,14 @@
 import type { FC } from 'react';
 
 import type { FlameHistoryItem } from '@safely/core';
-import type { BtcHistoryItem, PortfolioWallets } from '@safely/ux';
+import type { BtcActivityItem, PortfolioWallets } from '@safely/ux';
 
 import { BtcHistoryTable, FlameHistoryTable } from '../../../features';
 
 export type HistoryProps = {
     wallets: PortfolioWallets;
     selectedActivityKey?: string;
-    onSelectBtcActivity: (activity: BtcHistoryItem) => void;
+    onSelectBtcActivity: (activity: BtcActivityItem) => void;
     onSelectFlameActivity: (activity: FlameHistoryItem) => void;
     onReceive: () => void;
     onNewActivity: () => void;

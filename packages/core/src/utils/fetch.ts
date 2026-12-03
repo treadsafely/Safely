@@ -90,26 +90,19 @@ export class ApiClient {
         path: string,
         body: unknown,
         schema: T,
-        query?: object,
-        opts?: { sign?: boolean }
+        query?: object
     ): Promise<z.infer<T>>;
     protected async postJson<T extends z.ZodTypeAny>(
         path: string,
         body: unknown,
         schema?: T,
-        query?: object,
-        opts?: { sign?: boolean }
+        query?: object
     ): Promise<z.infer<T> | void> {
         const url = this.buildUrl(path, query);
-        const bodyString = JSON.stringify(body);
-        const headers = {
-            'Content-Type': 'application/json',
-            ...(await this.authHeaders('POST', url, bodyString, opts))
-        };
         const response = await this.performFetch(url, {
             method: 'POST',
-            headers,
-            body: bodyString
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
         });
 
         if (!schema) {

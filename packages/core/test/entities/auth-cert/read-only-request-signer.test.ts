@@ -7,8 +7,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { hex, toUtf8, utf8 } from '@safely/sync/buffer';
 
-import { AUTH_CERT_CHILD_INDEX, CERT_DOMAIN } from './const';
-import { ReadOnlyRequestSigner } from './read-only-request-signer';
+import { AUTH_CERT_CHILD_INDEX, CERT_DOMAIN } from '../../../src/entities/auth-cert/const';
+import { ReadOnlyRequestSigner } from '../../../src/entities/auth-cert/read-only-request-signer';
 
 describe('AuthCert', () => {
     it('should create an instance of AuthCert, sign and verify it', async () => {

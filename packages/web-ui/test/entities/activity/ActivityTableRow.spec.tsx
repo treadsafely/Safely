@@ -61,8 +61,8 @@ describe('ActivityTableRow', () => {
         expect(secondary.textContent).toBe('');
     });
 
-    it('omits the sign entirely for an unsuccessful order', () => {
-        const { primary } = renderRow({ amountSign: null, valueTone: 'tertiary' });
+    it('omits the sign entirely when there is none', () => {
+        const { primary } = renderRow({ amountSign: null });
 
         expect(primary.textContent).toBe('$ 93,274');
     });
