@@ -197,12 +197,22 @@ simply not call the gate and read the scope anyway. Closing that is `SecAccessCo
 still uses `UNSAFE_SKIP_SECURITY_CHECK_unlock()`; do not "temporarily" route `master_key`,
 `vault_key` or `dmk_prv` into `regular` or `localStorage` to unblock a flow.
 
+**On Windows Hello is the only factor** — no app passcode, no biometry setting, a lock that cannot
+be turned off (`desktop-secret-store-windows.md`, "Hello is the only factor"). Everything in this
+file about the passcode, the lockout, the keypad and the Touch ID toggle is the `appPasscode` half;
+`unlock` (`src/renderer/shared/unlock.ts`) picks the half per OS, and a new difference between them
+is a second implementation keyed by it, not a `platform.os` check inside the first. Read that
+section before touching
+`features/passcode`, `features/biometry`, `features/app-lock` or the onboarding steps.
+
 **Signing in links the account before a passcode exists**, so `app/OnboardingGuard.tsx` gates on
 `hasAccount && hasPasscode` rather than on the account alone, and only in one direction — no account
 or no passcode → welcome. It never sends an onboarded user _to_ main: the QR pairing writes the
 account into the store mid-flow, so a guard that reacts to `hasAccount && hasPasscode` turning true
 would leave the welcome screen the moment the passcode is saved and skip the biometry step. Leaving
 the onboarding is `useOnboardingFlow`'s navigation, the way mobile's flow resets to the tabs itself.
+With `unlock` answering `deviceCredential` there is no passcode to wait for: the guard asks for the
+account alone and the flow navigates as soon as the account exists.
 An account with no passcode at start is a sign-in the app quit in the middle of, so
 `useOnboardingFlow` starts at the passcode step with `source: signedIn` (mobile's
 `OnboardingPasscodeScreen` with `source: null`) instead of offering a second onboarding. The flow

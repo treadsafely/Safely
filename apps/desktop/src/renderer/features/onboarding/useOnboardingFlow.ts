@@ -23,7 +23,7 @@ import {
 } from '@safely/ux';
 import { useLedgerFlow } from '@safely/web-ui';
 
-import { ROUTE } from '../../shared';
+import { ROUTE, unlock } from '../../shared';
 import { isBiometryAvailable } from '../biometry';
 import { usePasscode } from '../passcode';
 import { useSecureEncryptedStoreAccess } from '../secret-store';
@@ -63,9 +63,14 @@ export function useOnboardingFlow() {
     const toLedgerFirstPortfolio = useLedgerFirstPortfolio();
     const signInStorage = useRef<IUnlockableSecuredEncryptedStorage | null>(null);
 
-    const [step, setStep] = useState<OnboardingStep | null>(hasAccount ? 'passcode' : null);
+    const isSignedInWithoutPasscode = hasAccount && unlock === 'appPasscode';
+    const [step, setStep] = useState<OnboardingStep | null>(
+        isSignedInWithoutPasscode ? 'passcode' : null
+    );
     const [inviterIkPubHex, setInviterIkPubHex] = useState<string | null>(null);
-    const source = useRef<OnboardingSource | null>(hasAccount ? { kind: 'signedIn' } : null);
+    const source = useRef<OnboardingSource | null>(
+        isSignedInWithoutPasscode ? { kind: 'signedIn' } : null
+    );
 
     const closeSignInStorage = useCallback(() => {
         signInStorage.current?.[Symbol.dispose]();
@@ -82,126 +87,6 @@ export function useOnboardingFlow() {
     }, [signIn, closeSignInStorage]);
     const openImport = useCallback(() => setStep('import'), []);
     const openWatch = useCallback(() => setStep('watch'), []);
-
-    const startPasscode = useCallback((pending: OnboardingSource) => {
-        source.current = pending;
-        setStep('passcode');
-    }, []);
-
-    const ledger = useLedgerFlow({
-        portfolios: NO_PORTFOLIOS,
-        onExit: close,
-        onDone: close,
-        onAccountsSelected: useCallback(
-            (selection: LedgerAccountsSelection) => startPasscode({ kind: 'ledger', selection }),
-            [startPasscode]
-        )
-    });
-
-    const startLedger = ledger.start;
-    const openLedger = useCallback(() => {
-        startLedger();
-        setStep('ledger');
-    }, [startLedger]);
-
-    const startCreate = useCallback(() => startPasscode({ kind: 'generated' }), [startPasscode]);
-
-    const onMnemonicReady = useCallback(
-        (mnemonic: string[]) => startPasscode({ kind: 'imported', mnemonic }),
-        [startPasscode]
-    );
-
-    const startFlameDevnet = useCallback(
-        (mnemonic: string[], walletName: string) =>
-            startPasscode({ kind: 'flameDevnet', mnemonic, walletName }),
-        [startPasscode]
-    );
-
-    const onWatchInputReady = useCallback(
-        (input: string) => startPasscode({ kind: 'watchOnly', input }),
-        [startPasscode]
-    );
-
-    const startSignIn = useCallback(async () => {
-        if (signInStorage.current !== null) {
-            return;
-        }
-
-        signIn.reset();
-
-        /* the store stays open until the pairing ends: the connector reads it while the QR is up */
-        const secureEncryptedStorage = getSecureEncrypted();
-        secureEncryptedStorage.UNSAFE_SKIP_SECURITY_CHECK_unlock();
-        signInStorage.current = secureEncryptedStorage;
-
-        try {
-            // opened for writing now, on the click: left to the first write, the platform prompt would come up when the other device scans
-            await secureEncryptedStoreAccess.open(true);
-            await signIn.mutateAsync({ secureEncryptedStorage });
-        } catch (error) {
-            // closed from outside meanwhile: that already disposed the storage, and the flow is no longer this call's
-            if (signInStorage.current !== secureEncryptedStorage) {
-                return;
-            }
-
-            closeSignInStorage();
-
-            if (
-                !(error instanceof OnboardingAbortedError) &&
-                !(error instanceof SecurityCheckCancelledError)
-            ) {
-                errorToast(error);
-            }
-            return;
-        }
-
-        if (signInStorage.current !== secureEncryptedStorage) {
-            return;
-        }
-
-        setStep('signIn');
-    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreAccess]);
-
-    const onAccountConnected = useCallback(
-        (onboarded: OnboardedAccount) => {
-            closeSignInStorage();
-            setInviterIkPubHex(onboarded.inviterIkPubHex);
-            source.current = { kind: 'signedIn' };
-            setStep('signInSuccess');
-        },
-        [closeSignInStorage]
-    );
-
-    const onAccountConnectFailed = useCallback(() => {
-        closeSignInStorage();
-        setStep(null);
-        toast({ message: t('signIn.timeout'), duration: 5000 });
-    }, [closeSignInStorage, toast, t]);
-
-    useAccountConnectedCallback(signIn.data, onAccountConnected, {
-        setAsActive: true,
-        onError: onAccountConnectFailed
-    });
-
-    const onSignInSuccessContinue = useCallback(() => setStep('passcode'), []);
-
-    const goBackFromPasscode = useCallback(() => {
-        const pending = source.current;
-
-        source.current = null;
-
-        if (pending?.kind === 'imported') {
-            setStep('import');
-            return;
-        }
-
-        if (pending?.kind === 'ledger') {
-            setStep('ledger');
-            return;
-        }
-
-        setStep(pending?.kind === 'watchOnly' ? 'watch' : null);
-    }, []);
 
     const createAccountFrom = useCallback(
         async (pending: OnboardingSource) => {
@@ -276,13 +161,147 @@ export function useOnboardingFlow() {
                 await createAccountFrom(pending);
             }
         } catch (error) {
-            errorToast(error);
+            if (!(error instanceof SecurityCheckCancelledError)) {
+                errorToast(error);
+            }
             return;
         }
 
         source.current = null;
         await navigate({ to: ROUTE.main, replace: true });
     }, [createAccountFrom, errorToast, navigate]);
+
+    const completeWith = useCallback(
+        (pending: OnboardingSource) => {
+            source.current = pending;
+
+            if (unlock === 'deviceCredential') {
+                void createAndOpenMain();
+                return;
+            }
+
+            setStep('passcode');
+        },
+        [createAndOpenMain]
+    );
+
+    const ledger = useLedgerFlow({
+        portfolios: NO_PORTFOLIOS,
+        onExit: close,
+        onDone: close,
+        onAccountsSelected: useCallback(
+            (selection: LedgerAccountsSelection) => completeWith({ kind: 'ledger', selection }),
+            [completeWith]
+        )
+    });
+
+    const startLedger = ledger.start;
+    const openLedger = useCallback(() => {
+        startLedger();
+        setStep('ledger');
+    }, [startLedger]);
+
+    const startCreate = useCallback(() => completeWith({ kind: 'generated' }), [completeWith]);
+
+    const onMnemonicReady = useCallback(
+        (mnemonic: string[]) => completeWith({ kind: 'imported', mnemonic }),
+        [completeWith]
+    );
+
+    const startFlameDevnet = useCallback(
+        (mnemonic: string[], walletName: string) =>
+            completeWith({ kind: 'flameDevnet', mnemonic, walletName }),
+        [completeWith]
+    );
+
+    const onWatchInputReady = useCallback(
+        (input: string) => completeWith({ kind: 'watchOnly', input }),
+        [completeWith]
+    );
+
+    const startSignIn = useCallback(async () => {
+        if (signInStorage.current !== null) {
+            return;
+        }
+
+        signIn.reset();
+
+        /* the store stays open until the pairing ends: the connector reads it while the QR is up */
+        const secureEncryptedStorage = getSecureEncrypted();
+        secureEncryptedStorage.UNSAFE_SKIP_SECURITY_CHECK_unlock();
+        signInStorage.current = secureEncryptedStorage;
+
+        try {
+            // opened for writing now, on the click: left to the first write, the platform prompt would come up when the other device scans
+            await secureEncryptedStoreAccess.open(true);
+            await signIn.mutateAsync({ secureEncryptedStorage });
+        } catch (error) {
+            // closed from outside meanwhile: that already disposed the storage, and the flow is no longer this call's
+            if (signInStorage.current !== secureEncryptedStorage) {
+                return;
+            }
+
+            closeSignInStorage();
+
+            if (
+                !(error instanceof OnboardingAbortedError) &&
+                !(error instanceof SecurityCheckCancelledError)
+            ) {
+                errorToast(error);
+            }
+            return;
+        }
+
+        if (signInStorage.current !== secureEncryptedStorage) {
+            return;
+        }
+
+        setStep('signIn');
+    }, [signIn, getSecureEncrypted, closeSignInStorage, errorToast, secureEncryptedStoreAccess]);
+
+    const onAccountConnected = useCallback(
+        (onboarded: OnboardedAccount) => {
+            closeSignInStorage();
+            setInviterIkPubHex(onboarded.inviterIkPubHex);
+            source.current = { kind: 'signedIn' };
+            setStep('signInSuccess');
+        },
+        [closeSignInStorage]
+    );
+
+    const onAccountConnectFailed = useCallback(() => {
+        closeSignInStorage();
+        setStep(null);
+        toast({ message: t('signIn.timeout'), duration: 5000 });
+    }, [closeSignInStorage, toast, t]);
+
+    useAccountConnectedCallback(signIn.data, onAccountConnected, {
+        setAsActive: true,
+        onError: onAccountConnectFailed
+    });
+
+    const onSignInSuccessContinue = useCallback(
+        () => completeWith({ kind: 'signedIn' }),
+        [completeWith]
+    );
+
+    const goBackFromPasscode = useCallback(() => {
+        const pending = source.current;
+
+        source.current = null;
+
+        if (pending?.kind === 'imported') {
+            setStep('import');
+            return;
+        }
+
+        if (pending?.kind === 'ledger') {
+            setStep('ledger');
+            return;
+        }
+
+        setStep(pending?.kind === 'watchOnly' ? 'watch' : null);
+    }, []);
 
     const onPasscodeComplete = useCallback(
         async (passcode: string) => {

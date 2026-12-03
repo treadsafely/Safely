@@ -11,6 +11,7 @@ import {
     LedgerSessionProvider,
     NO_LOCKOUT,
     QueryProvider,
+    SecurityCheckCancelledError,
     SyncStorageProvider,
     UnlockableSecuredEncryptedStorage
 } from '@safely/ux';
@@ -40,7 +41,12 @@ import { i18n } from '../i18n';
 import { fileTransport, logger } from '../logger';
 import { platform } from '../platform';
 import { unsupportedPushNotifications } from '../platform/unsupported';
-import { desktopLayerEncryptedStorage, desktopLayerSynchronousGlobalStorage } from '../shared';
+import type { Unlock } from '../shared';
+import {
+    desktopLayerEncryptedStorage,
+    desktopLayerSynchronousGlobalStorage,
+    unlock
+} from '../shared';
 
 export interface AppProvidersProps {
     loader?: ReactNode;
@@ -61,7 +67,7 @@ const secureEncryptedStorage = secureEncryptedStoreAccess.guard(
     platform.storage.SECURE_ENCRYPTED_DESKTOP_STORAGE_ONLY_APP_LEVEL_USE
 );
 
-const securityGate: Security = {
+const appPasscodeSecurityGate: Security = {
     async check(options) {
         if ((await isBiometryUnlockEnabled()) && (await biometryPrompt.authenticate())) {
             await clearLockoutAfterFactor();
@@ -76,8 +82,23 @@ const securityGate: Security = {
     }
 };
 
+const deviceCredentialSecurityGate: Security = {
+    async check() {
+        if (!(await biometryPrompt.authenticate())) {
+            throw new SecurityCheckCancelledError();
+        }
+    }
+};
+
+const SECURITY_GATES = {
+    appPasscode: appPasscodeSecurityGate,
+    deviceCredential: deviceCredentialSecurityGate
+} satisfies Record<Unlock, Security>;
+
+const securityGate = SECURITY_GATES[unlock];
+
 const secureEncryptedStorageGate: Security = {
-    // a Hello prompt that opened the scope is the check; with nothing to open, ask biometry or the passcode
+    // a Hello prompt that opened the scope is the check; with nothing to open, ask the platform's own gate
     async check(options) {
         if ((await secureEncryptedStoreAccess.open(false)) !== 'opened') {
             await securityGate.check(options);
@@ -175,11 +196,11 @@ export const AppProviders: FC<PropsWithChildren<AppProvidersProps>> = ({ loader,
                     <ScreenProtectionProvider protect={platform.protectScreen}>
                         <ErrorBoundary logger={logger} fallback={<FatalError />}>
                             <LedgerSessionProvider>
-                                <SecretStoreGate access={secureEncryptedStoreAccess}>
-                                    <Suspense fallback={loader}>
+                                <Suspense fallback={loader}>
+                                    <SecretStoreGate access={secureEncryptedStoreAccess}>
                                         <SyncStorageProvider>{children}</SyncStorageProvider>
-                                    </Suspense>
-                                </SecretStoreGate>
+                                    </SecretStoreGate>
+                                </Suspense>
                             </LedgerSessionProvider>
                         </ErrorBoundary>
                     </ScreenProtectionProvider>

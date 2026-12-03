@@ -14,22 +14,22 @@ export type SecuritySettingsBiometry = {
     onToggle: (isEnabled: boolean) => void;
 };
 
-export type SecuritySettingsNotice = {
-    title: string;
-    description: string;
-};
-
-export type SecuritySettingsProps = {
+type AppPasscodeSecuritySettingsProps = {
+    unlock: 'appPasscode';
     isLockScreenEnabled: boolean;
     biometry?: SecuritySettingsBiometry;
-    notice?: SecuritySettingsNotice;
     onToggleLockScreen: (isEnabled: boolean) => void;
     onChangePasscode: () => void;
 };
 
-export const SecuritySettings: FC<SecuritySettingsProps> = props => {
-    const { isLockScreenEnabled, biometry, notice, onToggleLockScreen, onChangePasscode } = props;
+type DeviceCredentialSecuritySettingsProps = {
+    unlock: 'deviceCredential';
+};
 
+export type SecuritySettingsProps =
+    AppPasscodeSecuritySettingsProps | DeviceCredentialSecuritySettingsProps;
+
+export const SecuritySettings: FC<SecuritySettingsProps> = props => {
     const t = useTranslate();
     const { withLoader } = useLoader();
     const { mutateAsync: eraseAllData } = useEraseAllData();
@@ -41,61 +41,12 @@ export const SecuritySettings: FC<SecuritySettingsProps> = props => {
             <PageHeader title={t('security.title')} hasDivider />
 
             <List className={listStyles}>
-                <List.Group variant="divided">
-                    {biometry && (
-                        <Cell>
-                            <Cell.Content>
-                                <Cell.Title>{biometry.title}</Cell.Title>
-                                <Cell.Subtitle>{biometry.description}</Cell.Subtitle>
-                            </Cell.Content>
-                            <Cell.Trailing>
-                                <Switch
-                                    checked={biometry.isEnabled}
-                                    onCheckedChange={biometry.onToggle}
-                                />
-                            </Cell.Trailing>
-                        </Cell>
-                    )}
+                {props.unlock === 'appPasscode' && <AppPasscodeGroup {...props} />}
 
-                    <Cell>
-                        <Cell.Content>
-                            <Cell.Title>
-                                {t('security.groups.application.lockScreen.title')}
-                            </Cell.Title>
-                            <Cell.Subtitle>
-                                {t('security.groups.application.lockScreen.subtitle')}
-                            </Cell.Subtitle>
-                        </Cell.Content>
-                        <Cell.Trailing>
-                            <Switch
-                                checked={isLockScreenEnabled}
-                                onCheckedChange={onToggleLockScreen}
-                            />
-                        </Cell.Trailing>
-                    </Cell>
-
-                    <Cell onClick={onChangePasscode}>
-                        <Cell.Content>
-                            <Cell.Title>
-                                {t('security.groups.application.changePasscode')}
-                            </Cell.Title>
-                        </Cell.Content>
-                        <Cell.Chevron />
-                    </Cell>
-                </List.Group>
-
-                {notice && (
-                    <List.Group variant="separated" className={adjacentGroupStyles}>
-                        <Cell>
-                            <Cell.Content>
-                                <Cell.Title>{notice.title}</Cell.Title>
-                                <Cell.Subtitle>{notice.description}</Cell.Subtitle>
-                            </Cell.Content>
-                        </Cell>
-                    </List.Group>
-                )}
-
-                <List.Group variant="separated" className={adjacentGroupStyles}>
+                <List.Group
+                    variant="separated"
+                    className={props.unlock === 'appPasscode' ? adjacentGroupStyles : undefined}
+                >
                     <Cell onClick={() => setIsErasing(true)}>
                         <Cell.Content>
                             <Cell.Title>
@@ -114,5 +65,46 @@ export const SecuritySettings: FC<SecuritySettingsProps> = props => {
                 />
             )}
         </>
+    );
+};
+
+const AppPasscodeGroup: FC<AppPasscodeSecuritySettingsProps> = props => {
+    const { isLockScreenEnabled, biometry, onToggleLockScreen, onChangePasscode } = props;
+
+    const t = useTranslate();
+
+    return (
+        <List.Group variant="divided">
+            {biometry && (
+                <Cell>
+                    <Cell.Content>
+                        <Cell.Title>{biometry.title}</Cell.Title>
+                        <Cell.Subtitle>{biometry.description}</Cell.Subtitle>
+                    </Cell.Content>
+                    <Cell.Trailing>
+                        <Switch checked={biometry.isEnabled} onCheckedChange={biometry.onToggle} />
+                    </Cell.Trailing>
+                </Cell>
+            )}
+
+            <Cell>
+                <Cell.Content>
+                    <Cell.Title>{t('security.groups.application.lockScreen.title')}</Cell.Title>
+                    <Cell.Subtitle>
+                        {t('security.groups.application.lockScreen.subtitle')}
+                    </Cell.Subtitle>
+                </Cell.Content>
+                <Cell.Trailing>
+                    <Switch checked={isLockScreenEnabled} onCheckedChange={onToggleLockScreen} />
+                </Cell.Trailing>
+            </Cell>
+
+            <Cell onClick={onChangePasscode}>
+                <Cell.Content>
+                    <Cell.Title>{t('security.groups.application.changePasscode')}</Cell.Title>
+                </Cell.Content>
+                <Cell.Chevron />
+            </Cell>
+        </List.Group>
     );
 };

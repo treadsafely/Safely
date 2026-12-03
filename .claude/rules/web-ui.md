@@ -253,7 +253,11 @@ supplies the transport (`.claude/rules/desktop-ledger.md`).
 
 **The security module is the app's, and the screens are this package's.** `pages/passcode`,
 `pages/lock` and `pages/main/settings/SecuritySettings` take props and render: a value, a length, an
-`isInvalid`, an optional `biometry` key for the keypad, callbacks out. Everything behind them —
+`isInvalid`, an optional `biometry` key for the keypad, callbacks out. `SecuritySettings` takes a
+union discriminated by `unlock`: `appPasscode` carries the lock-screen toggle, the passcode change
+and the optional `biometry` row; `deviceCredential` carries nothing — a target whose only factor
+is the device's own has nothing to configure, and a row it lacks is absent from its type rather
+than a `null` every target must pass. Everything behind them —
 where the passcode is stored, the lockout schedule, the prompt store that turns
 `IAppContext.security.check()` into a screen, the biometry query — lives in the app
 (`.claude/rules/desktop-app.md`), because each web target answers those differently. A flow here may

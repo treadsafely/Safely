@@ -9,12 +9,13 @@ import {
 } from '@safely/ux';
 import { SecuritySettings } from '@safely/web-ui';
 
+import type { Unlock } from '../../shared';
+import { unlock } from '../../shared';
 import { useLockScreen } from '../app-lock';
 import { biometryTexts, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
 import { ChangePasscodeFlow } from '../passcode';
-import { secretStoreNotice } from '../secret-store';
 
-export const SecuritySection: FC = () => {
+const AppPasscodeSecuritySection: FC = () => {
     const t = useTranslate();
     const errorToast = useErrorToast({});
     const check = useSecurityCheck();
@@ -39,6 +40,7 @@ export const SecuritySection: FC = () => {
     return (
         <>
             <SecuritySettings
+                unlock="appPasscode"
                 isLockScreenEnabled={lockScreen.isEnabled}
                 biometry={
                     biometry?.isAvailable
@@ -52,14 +54,6 @@ export const SecuritySection: FC = () => {
                                   )
                           }
                         : undefined
-                }
-                notice={
-                    secretStoreNotice === null
-                        ? undefined
-                        : {
-                              title: t(secretStoreNotice.title),
-                              description: t(secretStoreNotice.description)
-                          }
                 }
                 onToggleLockScreen={isEnabled =>
                     void guarded(t('passcode.verify.title'), () => lockScreen.setEnabled(isEnabled))
@@ -77,3 +71,12 @@ export const SecuritySection: FC = () => {
         </>
     );
 };
+
+const DeviceCredentialSecuritySection: FC = () => <SecuritySettings unlock="deviceCredential" />;
+
+const SECURITY_SECTIONS = {
+    appPasscode: AppPasscodeSecuritySection,
+    deviceCredential: DeviceCredentialSecuritySection
+} satisfies Record<Unlock, FC>;
+
+export const SecuritySection = SECURITY_SECTIONS[unlock];
