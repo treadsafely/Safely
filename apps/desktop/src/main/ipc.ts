@@ -1,5 +1,5 @@
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent } from 'electron';
-import { ipcMain, shell } from 'electron';
+import { dialog, ipcMain, shell } from 'electron';
 import type { ZodType } from 'zod';
 
 import { getCameraAccessStatus, openCameraPrivacySettings, requestCameraAccess } from './camera';
@@ -120,10 +120,22 @@ export function registerIpcHandlers(
         return logStore.erase();
     });
 
-    ipcMain.handle(IPC_CHANNEL.logs.share, event => {
+    ipcMain.handle(IPC_CHANNEL.logs.share, async event => {
         assertTrustedSender(event);
 
-        return logStore.share();
+        const window = getWindow();
+
+        if (process.platform !== 'win32' || window === null) {
+            return logStore.share();
+        }
+
+        const { canceled, filePath } = await dialog.showSaveDialog(window, {
+            defaultPath: `safely-logs-${new Date().toISOString().slice(0, 10)}.ndjson`
+        });
+
+        if (!canceled) {
+            await logStore.exportTo(filePath);
+        }
     });
 
     handle(IPC_CHANNEL.windowContentProtection, sContentProtectionRequest, payload => {

@@ -486,6 +486,19 @@ deletes the files and resets main's context buffer, and the renderer resets its 
 error. In development the forwarded renderer console duplicates a renderer warning in main's file —
 the renderer only has a console transport there.
 
+**Sharing the logs reveals the folder on macOS and saves a copy on Windows** (the `logs.share`
+handler in `src/main/ipc.ts`). The MSIX redirects writes under `%APPDATA%` into
+`%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming`, the app sees the path it asked for, and
+Explorer, which runs outside the package, is handed a folder that does not exist ("Location is not
+available"). Deriving the real path from the install directory was considered and rejected: it
+rests on the package layout, and a registered loose layout does not parse. So a save dialog asks
+where, and `LogFileStore.exportTo` writes one file with the retained records **sorted by time** —
+on disk they are not, because an error brings its earlier context with it, and the two processes
+number `s` separately. That copy is outside the retention budget and outside an erase, by the
+nature of sharing; the path comes only from the dialog, and the file is never opened afterwards.
+Gaps in `s` are not lost records: TRACE and DEBUG take a number and are filtered out of a packaged
+build.
+
 ## Build
 
 `electron-forge` (7.x) + `vite` (6.x) — `pnpm --filter @safely/desktop start | package | make`.
