@@ -24,8 +24,7 @@ if (!container) {
 
 const WINDOW_CONTROLS: Record<DesktopOs, WindowControls> = {
     darwin: 'left',
-    win32: 'right',
-    other: null
+    win32: 'right'
 };
 
 function Root() {
