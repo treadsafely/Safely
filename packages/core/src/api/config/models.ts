@@ -92,6 +92,7 @@ export const bootConfigSchema = z.looseObject({
 
     references: z.looseObject({
         sync_learn_more_url: sHttpsUrl.optional(),
+        windows_hello_learn_more_url: sHttpsUrl.optional(),
         legal: z.looseObject({
             privacy_url: sHttpsUrl,
             terms_url: sHttpsUrl

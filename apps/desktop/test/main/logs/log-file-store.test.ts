@@ -88,6 +88,32 @@ describe('LogFileStore', () => {
         );
     });
 
+    it('exports the retained records as one file in time order', async () => {
+        const files = new LogFileStore(directory);
+        const target = path.join(path.dirname(directory), 'export.ndjson');
+        const record = (t: string): string =>
+            JSON.stringify({ t, s: 0, l: 3, p: [], m: 'm', v: '1.0.0', b: 'windows', d: 'pc' });
+
+        vi.setSystemTime(new Date(TODAY.getTime() - 8 * DAY_MS));
+        files.append([record('2026-09-27T10:00:00.000Z')]);
+        vi.setSystemTime(new Date(TODAY.getTime() - DAY_MS));
+        files.append([record('2026-10-04T10:00:00.000Z')]);
+        vi.setSystemTime(TODAY);
+        files.append([record('2026-10-05T11:00:00.000Z'), record('2026-10-05T09:00:00.000Z')]);
+
+        await files.exportTo(target);
+
+        await expect(fs.readFile(target, 'utf8')).resolves.toBe(
+            [
+                record('2026-10-04T10:00:00.000Z'),
+                record('2026-10-05T09:00:00.000Z'),
+                record('2026-10-05T11:00:00.000Z')
+            ]
+                .map(line => `${line}\n`)
+                .join('')
+        );
+    });
+
     it('reads an empty set when the directory does not exist yet', async () => {
         await expect(new LogFileStore(directory).read()).resolves.toEqual([]);
     });

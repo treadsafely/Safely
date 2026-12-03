@@ -53,7 +53,7 @@ export const LogsSection: FC<LogsSectionProps> = ({ store }) => {
                     Refresh
                 </Button>
                 <Button variant="secondary" size="small" onClick={() => void store.share()}>
-                    Show in folder
+                    Share logs
                 </Button>
                 <Button variant="destructive" size="small" onClick={() => void erase()}>
                     Erase

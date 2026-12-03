@@ -54,7 +54,8 @@ knows nothing about `features`; in mobile, `features` knows nothing about `scree
   moves up to the page only when more than one component triggers it (`pages/main/MainPage.tsx`) —
   then it travels as one prop, never as a page-level context; see `web-ui.md`.
 - `apps/desktop/src/renderer/shared` — the route paths with their zod param/search shapes
-  (`routes.ts`) and the structured storages (the `desktop` node of the regular and encrypted stores).
+  (`routes.ts`), the structured storages (the `desktop` node of the regular and encrypted stores)
+  and `root-factor.ts`, which says per OS whether the app has its own passcode.
 - `apps/desktop/src/renderer/features` — one scenario per directory (`passcode`, `biometry`,
   `app-lock`, `onboarding`, `qr-scan`, `ledger`, `deep-link`), each owning its `keys.ts`: the controller hooks that turn a
   screen's callbacks into flows, plus the modals those flows own. Only the scenarios bound to this

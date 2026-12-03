@@ -37,6 +37,11 @@ export function createSecretBackend(directory) {
             Promise.all([encryptedStore.clear(), secureEncryptedStore.clear()]).then(() => undefined),
         isPresenceCheckAvailable: () => Promise.resolve(canPromptTouchID()),
         verifyPresence: async (_windowHandle, reason) => {
+            // on Windows the presence check is the only factor, and the stub has no Hello to ask
+            if (process.platform === 'win32') {
+                return true;
+            }
+
             if (!canPromptTouchID()) {
                 return false;
             }

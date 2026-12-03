@@ -3,7 +3,7 @@ import { Suspense, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LoggableStorage, TreeStorage, WebNumberFormatLocale } from '@safely/core';
-import type { IAppContext, Security } from '@safely/ux';
+import type { IAppContext, IUnlockableSecuredEncryptedStorage, Security } from '@safely/ux';
 import {
     AppContext,
     createPersister,
@@ -11,6 +11,7 @@ import {
     LedgerSessionProvider,
     NO_LOCKOUT,
     QueryProvider,
+    SecurityCheckCancelledError,
     SyncStorageProvider,
     UnlockableSecuredEncryptedStorage
 } from '@safely/ux';
@@ -26,21 +27,26 @@ import {
 
 import { FatalError } from './FatalError';
 import {
-    biometryCopy,
+    biometryTexts,
     BiometryPrompt,
     BiometryPromptContext,
     createLedgerTransport,
     isBiometryUnlockEnabled,
+    MainProcessUnlockableSecuredEncryptedStorage,
     passcodePrompt,
     qrScanPrompt,
-    SecretStoreGate,
-    SecureEncryptedStoreAccess
+    SecretStoreGate
 } from '../features';
 import { i18n } from '../i18n';
 import { fileTransport, logger } from '../logger';
 import { platform } from '../platform';
 import { unsupportedPushNotifications } from '../platform/unsupported';
-import { desktopLayerEncryptedStorage, desktopLayerSynchronousGlobalStorage } from '../shared';
+import type { RootFactor } from '../shared';
+import {
+    desktopLayerEncryptedStorage,
+    desktopLayerSynchronousGlobalStorage,
+    rootFactor
+} from '../shared';
 
 export interface AppProvidersProps {
     loader?: ReactNode;
@@ -54,14 +60,15 @@ async function clearLockoutAfterFactor(): Promise<void> {
     }
 }
 
-const biometryPrompt = new BiometryPrompt(platform.biometry, () => i18n.t(biometryCopy.reason));
+const biometryPrompt = new BiometryPrompt(platform.biometry, () => i18n.t(biometryTexts.reason));
 
-const secureEncryptedStoreAccess = new SecureEncryptedStoreAccess(platform.secretStore, logger);
-const secureEncryptedStorage = secureEncryptedStoreAccess.guard(
-    platform.storage.SECURE_ENCRYPTED_DESKTOP_STORAGE_ONLY_APP_LEVEL_USE
+const secureEncryptedStorage = new LoggableStorage(
+    platform.storage.SECURE_ENCRYPTED_DESKTOP_STORAGE_ONLY_APP_LEVEL_USE,
+    logger,
+    'SecureEncryptedStorage'
 );
 
-const securityGate: Security = {
+const appPasscodeSecurityGate: Security = {
     async check(options) {
         if ((await isBiometryUnlockEnabled()) && (await biometryPrompt.authenticate())) {
             await clearLockoutAfterFactor();
@@ -76,15 +83,34 @@ const securityGate: Security = {
     }
 };
 
-const secureEncryptedStorageGate: Security = {
-    // a Hello prompt that opened the scope is the check; with nothing to open, ask biometry or the passcode
-    async check(options) {
-        if ((await secureEncryptedStoreAccess.open(false)) !== 'opened') {
-            await securityGate.check(options);
+const deviceCredentialSecurityGate: Security = {
+    async check() {
+        if (!(await biometryPrompt.authenticate())) {
+            throw new SecurityCheckCancelledError();
         }
-    },
-    close: () => secureEncryptedStoreAccess.close()
+    }
 };
+
+const SECURITY_GATES = {
+    appPasscode: appPasscodeSecurityGate,
+    deviceCredential: deviceCredentialSecurityGate
+} satisfies Record<RootFactor, Security>;
+
+const securityGate = SECURITY_GATES[rootFactor];
+
+const SECURE_ENCRYPTED_STORAGES = {
+    appPasscode: () =>
+        new UnlockableSecuredEncryptedStorage(secureEncryptedStorage, appPasscodeSecurityGate, [
+            'sync'
+        ]),
+    deviceCredential: () =>
+        new MainProcessUnlockableSecuredEncryptedStorage(
+            secureEncryptedStorage,
+            platform.secretStore,
+            logger,
+            ['sync']
+        )
+} satisfies Record<RootFactor, () => IUnlockableSecuredEncryptedStorage>;
 
 const queryClient = createQueryClient(logger);
 const ledgerTransport = createLedgerTransport(logger);
@@ -132,16 +158,7 @@ export const AppProviders: FC<PropsWithChildren<AppProvidersProps>> = ({ loader,
                 sync: {
                     regular: regular.child('sync'),
                     encrypted: encrypted.child('sync'),
-                    getSecureEncrypted: () =>
-                        new UnlockableSecuredEncryptedStorage(
-                            new LoggableStorage(
-                                secureEncryptedStorage,
-                                logger,
-                                'SecureEncryptedStorage'
-                            ),
-                            secureEncryptedStorageGate,
-                            ['sync']
-                        )
+                    getSecureEncrypted: SECURE_ENCRYPTED_STORAGES[rootFactor]
                 }
             },
             qrScanner: {
@@ -175,11 +192,11 @@ export const AppProviders: FC<PropsWithChildren<AppProvidersProps>> = ({ loader,
                     <ScreenProtectionProvider protect={platform.protectScreen}>
                         <ErrorBoundary logger={logger} fallback={<FatalError />}>
                             <LedgerSessionProvider>
-                                <SecretStoreGate access={secureEncryptedStoreAccess}>
-                                    <Suspense fallback={loader}>
+                                <Suspense fallback={loader}>
+                                    <SecretStoreGate>
                                         <SyncStorageProvider>{children}</SyncStorageProvider>
-                                    </Suspense>
-                                </SecretStoreGate>
+                                    </SecretStoreGate>
+                                </Suspense>
                             </LedgerSessionProvider>
                         </ErrorBoundary>
                     </ScreenProtectionProvider>

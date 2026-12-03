@@ -51,8 +51,7 @@ the length of a sensitive action and wiped after it ("Two keys" below).
   canonical header
   (`version ‖ installId ‖ challenge`) as associated data: an edited header field fails to unwrap;
 - **one AES-256-GCM blob per scope**, not an item per key: with clear key names and a ciphertext
-  per item, a file edit could drop `desktop/passcode` or roll `passcodeLockout` back without any key,
-  and the macOS file promises that editing a file resets no counter. Whole-file rollback is what
+  per item, a file edit could drop one entry or roll one back without any key. Whole-file rollback is what
   remains, and it is undetected. The blob is the whole scope map as JSON, a random nonce per write,
   the scope name and format version as associated data, written through `JsonStore` with the
   `SealedCodec` (`store/windows/sealed-codec.ts`) — the same write-through, atomic rename and serialised
@@ -75,7 +74,7 @@ decrypted maps of both scopes cached in main: a memory dump at any moment gave `
 
 - **`encrypted` — the launch key** (`EncryptedKeySession`). `openEncrypted` runs once per launch, from the
   renderer's `SecretStoreGate` before anything reads a scope, and the data key and the decrypted
-  map then stay in main until the process ends. Sync runs under the lock screen and under a hidden
+  map then stay in main until the process ends. Sync runs under the lock and under a hidden
   window (`desktop-app.md`), reading `SyncKey` from this scope for every snapshot; a key wiped on
   lock would raise Hello prompts from the background or stop the engine.
 - **`secureEncrypted` — the secure key** (`SecureEncryptedKeySession`). Never opened at launch. A Hello
@@ -103,21 +102,24 @@ left out until a memory dump on real hardware says how long those strings surviv
 not a mnemonic.
 
 **When the secure key is closed.** Whoever opened it closes it — there is no timer and no count of
-holders. `Security` in `@safely/ux` has an optional `close` next to `check`, absent on macOS and
-mobile, and `UnlockableSecuredEncryptedStorage` calls it: a locked instance after each operation,
-an unlocked one (`unlock()` or `UNSAFE_SKIP_SECURITY_CHECK_unlock()`) on `[Symbol.dispose]`. That
-is what makes one action one prompt: `master_key` and `vault_key` read in the same `using` block
-share one opening. The dispose closes even an instance that was never unlocked, because it may
-arrive while the prompt of `unlock()` is still up; main then fails that opening (below) instead of
-leaving a key nobody will close. On the desktop `close` is `SecureEncryptedStoreAccess.close()`
-(`features/secret-store/`), and `SecureEncryptedStoreAccess.guard` wraps the store itself so every
-access opens before it reads — it never closes. Main also closes when the renderer navigates or dies
-(`main/index.ts`), and a close that arrives while the prompt is up wins over the opening.
+holders. Windows has its own implementation of `IUnlockableSecuredEncryptedStorage`,
+`MainProcessUnlockableSecuredEncryptedStorage` (`features/secret-store/`), picked by `rootFactor` in
+`SECURE_ENCRYPTED_STORAGES` of `app/AppProviders.tsx`; macOS keeps the shared
+`UnlockableSecuredEncryptedStorage` of `@safely/ux`, which knows nothing of opening or closing.
+The Windows class has the same single `#isLocked` flag and asks main to open before **every**
+operation: a locked instance closes after each one, an unlocked one (`unlock()` or
+`UNSAFE_SKIP_SECURITY_CHECK_unlock()`) only on `[Symbol.dispose]`, and main answers an open of a
+key it already holds with no prompt. That is what makes one action one prompt: `master_key` and
+`vault_key` read in the same `using` block share one opening. The dispose closes even an instance
+that was never unlocked, because it may arrive while the prompt of `unlock()` is still up; main
+then fails that opening (below) instead of leaving a key nobody will close. Main also closes when
+the renderer navigates or dies (`main/index.ts`), and a close that arrives while the prompt is up
+wins over the opening.
 
 The words are fixed: the secure key is *opened* and *closed* (`openSecureEncrypted` /
-`closeSecureEncrypted`), and "lock" is left to the lock screen and to the passcode check of
+`closeSecureEncrypted`), and "lock" is left to the app lock and to the security check of
 `UnlockableSecuredEncryptedStorage`. A *store* is main's backing store and whatever addresses it over
-the bridge (`secretStore`, `SecureEncryptedStoreAccess`); a *storage* is an `IStorage` /
+the bridge (`secretStore`); a *storage* is an `IStorage` /
 `ITreeStorage` in the renderer and `@safely/ux` (`secureEncryptedStorage`, `getSecureEncrypted`).
 
 A count of holders was tried and removed: no flow keeps two storages unlocked at once, so the count
@@ -131,30 +133,29 @@ The two sign-in flows keep their storage in a ref for the whole pairing (`useOnb
 while one is running is ignored, and a call that finds another storage in the ref leaves it alone.
 
 **What `UNSAFE_SKIP_SECURITY_CHECK_unlock()` means here.** On macOS and mobile it means "no user
-interaction". On Windows it means only "no passcode keypad": the store cannot be read without the
-signature, so every read of an existing `secureEncrypted` raises Hello, whatever the flag says.
+interaction". On Windows it skips nothing: the call itself is synchronous and raises no prompt,
+but the store cannot be read without the signature, so the first operation after it on an existing
+`secureEncrypted` raises Hello, whatever the flag says.
 That is why sign-in now derives the account data key while its storage is still open
 (`useCreateExistingAccountConnector`, `packages/sync/doc/spec.md` §1.4): the lazy derivation in
 `AccountDataKey` would otherwise raise a prompt in the background after the pairing, and a user
 taught to approve prompts they did not cause is the attack in "a prompt the user answers for
 someone else" below. The lazy path stays for accounts that predate the key on the other platforms;
 on Windows it is reachable only when the app dies between the pairing and the write. The desktop
-onboarding sign-in also opens the store for writing on the click (`useOnboardingFlow`): left to the
-first write, the prompt would come up minutes later, when the other device scans the code. The
+onboarding sign-in does not open the store ahead of time: its prompt comes with the first write,
+when the other device has scanned the code — an asynchronous unsafe unlock or an early open on the
+click were both turned down (2026-12-03). The
 read-only credential of the onramps (`useReadOnlyRequestSigner`) still reads lazily — one prompt
 per portfolio the first time the exchange is opened; the feature is on its way out.
 
-**Reading `secureEncrypted` always asks Hello on Windows**, whatever the biometry toggle says: the
-passcode keypad cannot open the key, and asking for it first would be two codes in a row for a
-user whose Hello is a PIN. `app/AppProviders.tsx` therefore has two gates, and every consumer still
-calls the same `check()`. `secureEncryptedStorageGate` is the one the secure storage gets: `check` opens the
-secure key under a hold and lets it go, and only an answer other than `opened` — `notRequired` on
-macOS, `absent` for a scope never written — falls through to the other gate. `securityGate` is
-`IAppContext.security`, what `useSecurityCheck` reaches — the settings screen, a wallet removal, a
-device archive: biometry when the toggle is on, the app passcode otherwise, on both platforms. One
-gate for both was tried the same day and taken back: turning the Hello toggle on then raised Hello
-twice, once as the check and once as the proof that the factor works, where macOS asks the passcode
-and then Touch ID.
+**Reading `secureEncrypted` asks for the key's own signature**, and everything else that needs a
+check asks for the presence check bound to no key. The first is the storage's own business: the
+Windows class takes no `Security` at all — the prompt of `openSecureEncrypted` is its check, and
+a scope never written (`absent`) is answered as empty with no prompt. The second is
+`securityGate`, `IAppContext.security`, what `useSecurityCheck` reaches — the settings screen, a
+wallet removal, a device archive. On Windows it is `deviceCredentialSecurityGate`: the presence
+check, and a `SecurityCheckCancelledError` when it is not satisfied ("Hello is the only factor"
+below).
 
 `openEncrypted` is single-flight and idempotent: a reload or a second retry while the prompt is up joins
 the pending one, and once the key is held the answer is `opened` with `isPresenceVerified: false`
@@ -163,20 +164,52 @@ cross IPC. Main waits for the window to be shown before asking for a signature: 
 created hidden, and a prompt raised before `ready-to-show` has nothing to sit over. `openSecureEncrypted`
 takes one boolean, `isWrite`, and is serialised the same way.
 
-A cold start that answered the prompt counts as the lock-screen unlock **while the biometry
-toggle is on** (`SecretStoreSession`, held by the gate and read once by `AppLock`): with Hello as
-an unlock factor the user would otherwise meet the Hello prompt and the lock screen back to back;
-with the toggle off the passcode is the only factor, and the lock screen stays. The lock screen
-locks the first time only after a background transition, as before.
+A cold start that answered the prompt is the unlock (`SecretStoreSession`, held by the gate and
+read once by `DeviceCredentialLock`): the app comes up unlocked, with no second prompt. A renderer
+reload finds the key already held — `isPresenceVerified: false` — and so comes up locked.
 
 The **presence check that is bound to no key** — `UserConsentVerifier` through the same
-`safely:biometry:*` channels — is what the lock screen and `securityGate` use. `SealedBackend`
-answers false when the platform call itself fails, as `KeychainBackend` does: a rejection would
-skip the passcode the caller falls back to. The biometry toggle
-decides those two: whether Hello opens the lock screen, and whether a settings change asks Hello
-or the keypad. Reading `secureEncrypted` asks for the key's own signature instead, toggle or no
-toggle. Its copy is chosen once, in `features/biometry/biometry-copy.ts`; `biometry.presence`
-is a full sentence because, unlike macOS, Windows prints the message as given.
+`safely:biometry:*` channels — is what the lock after a background transition and `securityGate`
+use. `SealedBackend` answers false when the platform call itself fails, as `KeychainBackend` does.
+Its copy is chosen once, in `features/biometry/biometry-texts.ts`; `biometry.presence` is a full
+sentence because, unlike macOS, Windows prints the message as given.
+
+## Hello is the only factor: no app passcode, no biometry setting — decided 2026-12-02
+
+Windows only; macOS keeps the passcode, the lockout and the Touch ID toggle as they are.
+
+- **The lock is always on** and no setting turns it off. There is no lock screen of its own: the
+  Hello prompt is the lock, over an empty window.
+    - At a cold start it is the prompt of `openEncrypted`, and answering it is the unlock — one
+      prompt, never a second screen after it.
+    - After a background transition the launch key is still held ("Two keys" stands), so the lock
+      is the key-less presence check, raised by itself when the window is active again.
+    - A closed prompt shows the gate's page in its `cancelled` state — "Unlock to continue" and
+      retry — in both cases. Erasing stays where it is, on `lost` and `mismatch` only: Hello cannot
+      be forgotten the way a passcode is, and a reset PIN already lands there.
+- **There is no app passcode.** Onboarding skips the step that creates one; nothing on Windows
+  shows the keypad, and the lockout has nothing to count.
+- **There is no biometry setting** — neither the onboarding step nor the toggle in the settings.
+  The Security section loses the lock-screen toggle, the Hello toggle, the passcode change and the
+  warning row about resetting Hello — that warning belongs to the consent page of the first run
+  alone — and keeps only "Erase app data and log out".
+- **A security check before a sensitive action always raises Hello** — the settings screen, a
+  wallet removal, a device archive, the same as a read of `secureEncrypted`. A closed prompt is a
+  cancelled check; there is nothing to fall back to.
+
+**Where it lives.** `rootFactor` (`src/renderer/shared/root-factor.ts`) answers `appPasscode` or
+`deviceCredential` per OS, once, and each place that differs is a pair of implementations keyed by
+it — never an `if` on `platform.os` inside a shared one: `SECURITY_GATES` and
+`SECURE_ENCRYPTED_STORAGES` in `app/AppProviders.tsx`,
+`APP_LOCKS` in `features/app-lock` (`DeviceCredentialLock` next to the passcode one),
+`SECURITY_SECTIONS` in `features/security`, and the `rootFactor` discriminant of `SecuritySettings`'
+props in `web-ui`. `useOnboardingFlow` creates the account straight from the chosen source instead
+of opening the passcode step, and `OnboardingGuard` asks for the account alone.
+
+`DeviceCredentialLock` renders nothing while the prompt is up and the gate's page after a refusal.
+It asks once per return from the background: the Hello dialog takes the focus and gives it back,
+so asking on every `active` would ask again right after a refusal. It locks on every background
+transition main reports, with or without an account.
 
 ## Hello without a TPM is refused — decided 2026-11-10
 
@@ -190,7 +223,10 @@ the attestation refused, the header not written — deletes it best-effort, or e
 leave one more in the NGC container. Windows 11 requires a TPM 2.0, so what this excludes is
 mostly Windows 10 machines and virtual machines. **A Parallels vTPM does not attest** — measured
 2026-11-16 on Windows 11 ARM: `tpmtool getdeviceinformation` reports `Is Capable For Attestation:
-False` (no EK certificate), the PIN prompt succeeds and the gate then shows `unsupported`. The real
+False` (no EK certificate), the PIN prompt succeeds and the gate then shows `unsupported`. The
+attestation call itself can take close to a minute there before it answers (54 s measured
+2026-12-03), over an empty window, so a local VM build takes the whole call out, not only the
+refusal. The real
 store can therefore be exercised only on hardware; a VM covers the build, the package and the gate.
 
 ## The first run asks for consent
@@ -200,9 +236,17 @@ asked at every launch and before important actions, and — as its own block wit
 checkbox — that resetting or turning off Hello loses the data on this PC for good. No consent flag
 is stored: "first run" is `SecretBackend.areSecretStoresInitialised()` answering false, the same rule `openEncrypted` applies (no header
 and no scope data), so the page comes back after an erase and never shows over existing data, where
-a missing header is `lost`. The same warning is a row in the Security settings
-(`secret-store-copy.ts`). The copy says "reset or turn off", not "change": changing the PIN should
+a missing header is `lost`. The copy says "reset or turn off", not "change": changing the PIN should
 keep the key, and that is still to be measured.
+
+The description ends in a "Learn more" link to `references.windows_hello_learn_more_url` of the
+boot config — optional in the schema, and the link is absent while the config does not carry it.
+Reading it makes this page the first thing that waits for the boot config on a first run, which is
+why the `Suspense` of `app/AppProviders.tsx` sits above `SecretStoreGate` and not inside it: the
+page suspends, and a boundary below the gate would not catch it. The desktop passes no loader, so
+the window stays empty until the config arrives, as it does while the gate is pending; with no
+network the error screen comes here rather than one screen later, on welcome, which reads the same
+config.
 
 ## Unlock outcomes
 
@@ -215,8 +259,9 @@ keep the key, and that is still to be measured.
 | `lost` | the credential answers `NotFound` while a header exists; the header is missing or unreadable while scope files exist | erase and sign in again |
 | `mismatch` | the signature does not open the header: a different credential, or an unstable signature | erase and sign in again |
 
-`openSecureEncrypted` answers the same failures and three states of its own: `notRequired` (macOS — the
-renderer stops asking), `opened`, and `absent` — a secure scope nothing was ever written to, which
+`openSecureEncrypted` answers the same failures and three states of its own: `notRequired` (the
+development stub — taken as `opened`; macOS has the shared storage class and never asks),
+`opened`, and `absent` — a secure scope nothing was ever written to, which
 a read answers as empty **with no prompt and no header**; only a write creates it. Its header and
 its file come together or not at all: one without the other is `lost`, never an empty scope, or a
 deleted file would read as "no keys". So the first write never leaves half of the pair: a close
@@ -224,8 +269,9 @@ that arrived during the prompt is noticed before the header is written, and a sc
 could not be created takes the header back with it (`createScope`) — otherwise a user who walked
 away from the first prompt would meet the erase screen with nothing stored. `cancelled` reaches the caller as
 `SecurityCheckCancelledError`, so the shared flows treat a closed Hello prompt like a closed
-keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — put
-`SecretStoreGate` back on the erase screen through `SecureEncryptedStoreAccess.onLoss`.
+keypad. `lost` and `mismatch` in the middle of a session — Hello reset while the app runs — are
+not handled, by decision (2026-12-02): the action fails with an error, and the erase screen comes
+at the next launch, from `openEncrypted`.
 
 A first run is **only** an absent header with absent or empty scope files: the Secure Enclave design
 that macOS removed lost every value when its one small file went missing, and this store must never
@@ -242,7 +288,7 @@ harmless, an orphaned file is not. After the unlock, a scope blob that fails to 
 Everything in the macOS list, and these, which macOS closes and Windows cannot:
 
 - **a one-shot infostealer while the app runs**: the launch key and everything in `encrypted` are
-  in main from launch, whatever the lock screen shows; `secureEncrypted` is exposed during an
+  in main from launch, whatever the lock shows; `secureEncrypted` is exposed during an
   action and, as strings, for some time after it. Process protection makes reading our memory
   harder for a process of the user and does not make it impossible;
 - **the renderer during an action**: the root keys, and above all the mnemonic, are used there.
@@ -250,13 +296,13 @@ Everything in the macOS list, and these, which macOS closes and Windows cannot:
 - **a patched install**: only the Store installation is protected (`WindowsApps` ACLs and the
   Package Integrity enforcement the Store applies); a copy of the app run by the user is the same
   subject and gets the same prompt;
-- **a file edit resetting the lockout counter**: ruled out per entry by the one-blob design, but a
-  copy of the whole scope file can be put back — undetected;
+- **a rollback of a scope file**: a single entry cannot be dropped or rolled back, by the one-blob
+  design, but a copy of the whole scope file can be put back — undetected;
 - **a prompt the user answers for someone else**: any process of the user that knows the credential
   name can ask Hello to sign, and the dialog looks the same. The random `installId` is a namespace
   against a second install of ours, not a secret.
 
-The lock screen re-seals nothing; it is a UI gate, as on macOS.
+The lock re-seals nothing; it is a UI gate, as on macOS.
 
 ## Process protection
 
@@ -289,7 +335,7 @@ can be tried on real hardware.
 | header deleted, scope files present | `lost` |
 | the credential of another install of ours | its own `installId`: separate header, separate credential, separate `eraseSecretStores` |
 | the wrap does not open | `mismatch`, never a new header |
-| Hello reset while the app runs | the launch key is still held, so `encrypted` and sync keep working; the next sensitive action answers `lost` and the gate shows the erase screen |
+| Hello reset while the app runs | the launch key is still held, so `encrypted` and sync keep working; a sensitive action fails with an error, and the erase screen comes at the next launch |
 | secure header without its file, or the file without its header | `lost` |
 | the app dies between writing the secure header and its empty scope file | `lost` on the next action — nothing was stored yet |
 | a Hello prompt closed during an action | the action stops as a cancelled security check; the secure key stays closed |
@@ -301,7 +347,8 @@ can be tried on real hardware.
 `pnpm start` runs on the development stub on both platforms — the stub now replaces
 `store/secret-backend.ts` whole (`vite.main.config.ts`): plain `JsonStore` files, `opened` at once,
 never a first run, `openSecureEncrypted` answering `notRequired`, no process protection, Touch ID where the
-host has it. The stub is a string and is not type checked: a member added to `SecretBackend` has to
+host has it and a presence check that always passes on a Windows host — there it is the only
+factor, and the stub has no Hello to ask. The stub is a string and is not type checked: a member added to `SecretBackend` has to
 be added there by hand, or it fails only at runtime in development. On Windows an unpackaged `userData` is under `%APPDATA%` (Roaming),
 so those plaintext development files can travel with a roaming profile; development only. The
 real store is exercised by `package:win32`, installed locally — `electron-windows-msix` signs a
@@ -331,6 +378,15 @@ local build with a development certificate it creates.
   kit as `windowsKitVersion` (`newestWindowsKit()`). A locally signed build also needs PowerShell 7
   on the machine: the development certificate is created by a script the tool runs with `pwsh.exe`,
   which Windows does not ship.
+- `windows/assets` holds the tile images, and the manifest names only the unqualified file of each:
+  the `scale-200`/`scale-400` and `targetsize-*` files next to it are picked through
+  `resources.pri`, which `electron-windows-msix` builds by default. The Start menu and the taskbar
+  draw `Square44x44Logo.targetsize-*_altform-unplated` (`lightunplated` on a light theme); with
+  only the 44px file they shrink it onto a plate, and the icon looks smaller than its neighbours.
+  The 44px set and `StoreLogo` are cut from `assets/icon.icns` **without its macOS margin** — the
+  artwork fills 80% of that canvas, a Windows icon fills all of it — while the 71 and 150 tiles keep
+  the margin. The unqualified file is the 100% scale: no `scale-100` twin next to it. Not yet
+  built on Windows with this set.
 - `binding.gyp` reads the node-addon-api include path with `<!(…)`, not `<!@(…)`: the list form
   splits the output like a shell and eats the backslashes of a Windows path — `napi.h` not found.
 - The manifest declares `runFullTrust`, `internetClient`, the `webcam` capability for the QR

@@ -7,20 +7,13 @@ import { desktopOsOf, type DesktopOs } from './desktop-os';
 const sDesktopBuild = z.enum(['macos', 'windows']) satisfies z.ZodType<Build>;
 export type DesktopBuild = z.infer<typeof sDesktopBuild>;
 
-const DESKTOP_BUILDS: Record<DesktopOs, DesktopBuild | null> = {
+const DESKTOP_BUILDS: Record<DesktopOs, DesktopBuild> = {
     darwin: 'macos',
-    win32: 'windows',
-    other: null
+    win32: 'windows'
 };
 
 export function desktopBuildOf(platform: string): DesktopBuild {
-    const build = DESKTOP_BUILDS[desktopOsOf(platform)];
-
-    if (build === null) {
-        throw new Error(`No desktop build is defined for ${platform}`);
-    }
-
-    return build;
+    return DESKTOP_BUILDS[desktopOsOf(platform)];
 }
 
 export const sAppInfo = z.object({

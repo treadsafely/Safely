@@ -9,12 +9,13 @@ import {
 } from '@safely/ux';
 import { SecuritySettings } from '@safely/web-ui';
 
+import type { RootFactor } from '../../shared';
+import { rootFactor } from '../../shared';
 import { useLockScreen } from '../app-lock';
-import { biometryCopy, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
+import { biometryTexts, useBiometryQuery, useSetBiometryEnabled } from '../biometry';
 import { ChangePasscodeFlow } from '../passcode';
-import { secretStoreNotice } from '../secret-store';
 
-export const SecuritySection: FC = () => {
+const AppPasscodeSecuritySection: FC = () => {
     const t = useTranslate();
     const errorToast = useErrorToast({});
     const check = useSecurityCheck();
@@ -39,12 +40,13 @@ export const SecuritySection: FC = () => {
     return (
         <>
             <SecuritySettings
+                rootFactor="appPasscode"
                 isLockScreenEnabled={lockScreen.isEnabled}
                 biometry={
                     biometry?.isAvailable
                         ? {
-                              title: t(biometryCopy.title),
-                              description: t(biometryCopy.description),
+                              title: t(biometryTexts.title),
+                              description: t(biometryTexts.description),
                               isEnabled: biometry.isEnabled,
                               onToggle: isEnabled =>
                                   void guarded(t('passcode.verify.title'), () =>
@@ -52,14 +54,6 @@ export const SecuritySection: FC = () => {
                                   )
                           }
                         : undefined
-                }
-                notice={
-                    secretStoreNotice === null
-                        ? undefined
-                        : {
-                              title: t(secretStoreNotice.title),
-                              description: t(secretStoreNotice.description)
-                          }
                 }
                 onToggleLockScreen={isEnabled =>
                     void guarded(t('passcode.verify.title'), () => lockScreen.setEnabled(isEnabled))
@@ -77,3 +71,14 @@ export const SecuritySection: FC = () => {
         </>
     );
 };
+
+const DeviceCredentialSecuritySection: FC = () => (
+    <SecuritySettings rootFactor="deviceCredential" />
+);
+
+const SECURITY_SECTIONS = {
+    appPasscode: AppPasscodeSecuritySection,
+    deviceCredential: DeviceCredentialSecuritySection
+} satisfies Record<RootFactor, FC>;
+
+export const SecuritySection = SECURITY_SECTIONS[rootFactor];

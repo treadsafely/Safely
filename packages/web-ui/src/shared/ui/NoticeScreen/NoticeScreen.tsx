@@ -15,7 +15,7 @@ import { Text } from '../Text';
 export type NoticeScreenProps = {
     icon: IconAsset;
     title: string;
-    description: string;
+    description: ReactNode;
     notice?: ReactNode;
     actions: ReactNode;
     children?: ReactNode;

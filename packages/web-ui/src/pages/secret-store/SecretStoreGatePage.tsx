@@ -53,21 +53,20 @@ export const SecretStoreGatePage: FC<SecretStoreGatePageProps> = props => {
             title={t(COPY[state].title)}
             description={t(COPY[state].description)}
             actions={
-                <>
+                onErase === undefined ? (
                     <Button variant="primary" isFullWidth onClick={onRetry}>
                         {t('secretStore.retry')}
                     </Button>
-                    {onErase !== undefined && (
-                        <Button
-                            variant="secondary"
-                            isFullWidth
-                            isLoading={isErasing}
-                            onClick={() => setIsConfirming(true)}
-                        >
-                            {t('secretStore.erase')}
-                        </Button>
-                    )}
-                </>
+                ) : (
+                    <Button
+                        variant="secondary"
+                        isFullWidth
+                        isLoading={isErasing}
+                        onClick={() => setIsConfirming(true)}
+                    >
+                        {t('secretStore.erase')}
+                    </Button>
+                )
             }
         >
             {isConfirming && (

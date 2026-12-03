@@ -6,8 +6,6 @@ import { SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
-import type { SecureEncryptedStoreAccess } from './SecureEncryptedStoreAccess';
-import { SecureEncryptedStoreAccessContext } from './SecureEncryptedStoreAccess.context';
 import type { EncryptedOpenFailure } from '../../../shared/ipc';
 import { logger } from '../../logger';
 import { platform } from '../../platform';
@@ -18,16 +16,9 @@ type GateState =
     | { kind: 'opened' }
     | { kind: 'failed'; failure: EncryptedOpenFailure };
 
-export interface SecretStoreGateProps {
-    access: SecureEncryptedStoreAccess;
-}
-
 const ERASABLE_FAILURES: ReadonlySet<EncryptedOpenFailure> = new Set(['lost', 'mismatch']);
 
-export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
-    access,
-    children
-}) => {
+export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
     const t = useTranslate();
     const { clearAllData, reloadApp } = useAppContext();
     const toast = useToast();
@@ -93,14 +84,8 @@ export const SecretStoreGate: FC<PropsWithChildren<SecretStoreGateProps>> = ({
         };
     }, [attempt, hasConsented, session]);
 
-    useEffect(() => access.onLoss(failure => setState({ kind: 'failed', failure })), [access]);
-
     if (state.kind === 'opened') {
-        return (
-            <SecureEncryptedStoreAccessContext value={access}>
-                <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>
-            </SecureEncryptedStoreAccessContext>
-        );
+        return <SecretStoreSessionContext value={session}>{children}</SecretStoreSessionContext>;
     }
 
     if (state.kind === 'pending') {

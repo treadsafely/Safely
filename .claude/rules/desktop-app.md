@@ -187,10 +187,11 @@ it must not spread into anything shipping a flow.
 const in `src/renderer/app/AppProviders.tsx` — the composition of the two factors is the app's, not
 a feature's: it tries Touch ID first and falls back to the passcode screen, resolving only on one
 of the two. It goes into `IAppContext.security`, which is what a settings change, a wallet
-removal or a device archive asks. `UnlockableSecuredEncryptedStorage` gets `secureEncryptedStorageGate`: the
-same check on macOS, and on Windows the Hello signature that opens the `secureEncrypted` key —
-there the store itself cannot be read without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips
-the keypad, not the prompt (`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
+removal or a device archive asks. On macOS `UnlockableSecuredEncryptedStorage` gets the same gate.
+Windows has its own storage class, `MainProcessUnlockableSecuredEncryptedStorage`, whose check is
+the Hello signature that opens the `secureEncrypted` key — there the store itself cannot be read
+without it, and `UNSAFE_SKIP_SECURITY_CHECK_unlock()` skips nothing
+(`desktop-secret-store-windows.md`, "Two keys"). On macOS both factors are genuine — `promptTouchID` is the OS attesting
 presence, not us — but the **keychain item is not bound to either**, so a compromised renderer can
 simply not call the gate and read the scope anyway. Closing that is `SecAccessControl` with
 `kSecAccessControlUserPresence` on the `secureEncrypted` items, enforced by the SEP;
@@ -198,12 +199,22 @@ simply not call the gate and read the scope anyway. Closing that is `SecAccessCo
 still uses `UNSAFE_SKIP_SECURITY_CHECK_unlock()`; do not "temporarily" route `master_key`,
 `vault_key` or `dmk_prv` into `regular` or `localStorage` to unblock a flow.
 
+**On Windows Hello is the only factor** — no app passcode, no biometry setting, a lock that cannot
+be turned off (`desktop-secret-store-windows.md`, "Hello is the only factor"). Everything in this
+file about the passcode, the lockout, the keypad and the Touch ID toggle is the `appPasscode` half;
+`rootFactor` (`src/renderer/shared/root-factor.ts`) picks the half per OS, and a new difference between them
+is a second implementation keyed by it, not a `platform.os` check inside the first. Read that
+section before touching
+`features/passcode`, `features/biometry`, `features/app-lock` or the onboarding steps.
+
 **Signing in links the account before a passcode exists**, so `app/OnboardingGuard.tsx` gates on
 `hasAccount && hasPasscode` rather than on the account alone, and only in one direction — no account
 or no passcode → welcome. It never sends an onboarded user _to_ main: the QR pairing writes the
 account into the store mid-flow, so a guard that reacts to `hasAccount && hasPasscode` turning true
 would leave the welcome screen the moment the passcode is saved and skip the biometry step. Leaving
 the onboarding is `useOnboardingFlow`'s navigation, the way mobile's flow resets to the tabs itself.
+With `rootFactor` answering `deviceCredential` there is no passcode to wait for: the guard asks for the
+account alone and the flow navigates as soon as the account exists.
 An account with no passcode at start is a sign-in the app quit in the middle of, so
 `useOnboardingFlow` starts at the passcode step with `source: signedIn` (mobile's
 `OnboardingPasscodeScreen` with `source: null`) instead of offering a second onboarding. The flow
@@ -282,7 +293,7 @@ The presence check is the secret backend's (`SecretBackend.verifyPresence`, reac
 about it: a cancelled prompt and a broken sensor both answer `false`, because the caller's next move
 is the passcode either way; and the reason string crosses IPC already translated, since macOS
 renders it as "Safely is trying to <reason>" while Windows prints it as given — the key is chosen
-per platform in `features/biometry/biometry-copy.ts`, as are the names of the factor — and main has
+per platform in `features/biometry/biometry-texts.ts`, as are the names of the factor — and main has
 no i18n. That is why the i18next instance is a module value in `src/renderer/i18n.ts` — the gate
 translates outside React.
 
@@ -476,6 +487,19 @@ deletes the files and resets main's context buffer, and the renderer resets its 
 `clearAllData` — a buffer that survives an erase writes the pre-erase context back on the next
 error. In development the forwarded renderer console duplicates a renderer warning in main's file —
 the renderer only has a console transport there.
+
+**Sharing the logs reveals the folder on macOS and saves a copy on Windows** (the `logs.share`
+handler in `src/main/ipc.ts`). The MSIX redirects writes under `%APPDATA%` into
+`%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming`, the app sees the path it asked for, and
+Explorer, which runs outside the package, is handed a folder that does not exist ("Location is not
+available"). Deriving the real path from the install directory was considered and rejected: it
+rests on the package layout, and a registered loose layout does not parse. So a save dialog asks
+where, and `LogFileStore.exportTo` writes one file with the retained records **sorted by time** —
+on disk they are not, because an error brings its earlier context with it, and the two processes
+number `s` separately. That copy is outside the retention budget and outside an erase, by the
+nature of sharing; the path comes only from the dialog, and the file is never opened afterwards.
+Gaps in `s` are not lost records: TRACE and DEBUG take a number and are filtered out of a packaged
+build.
 
 ## Build
 

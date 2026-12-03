@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ILogFileWriter } from '@safely/sync';
+import { FileTransport } from '@safely/sync';
 
 const FILE_PREFIX = 'safely-';
 const FILE_EXTENSION = '.ndjson';
@@ -70,6 +71,18 @@ export class LogFileStore implements ILogFileWriter {
         if (failure) {
             throw new Error(failure);
         }
+    }
+
+    public async exportTo(target: string): Promise<void> {
+        const lines = await this.read();
+
+        const sorted = lines
+            .map(line => ({ line, timestamp: FileTransport.parse(line)?.timestamp ?? '' }))
+            .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+
+        await fsp.writeFile(target, sorted.map(entry => `${entry.line}\n`).join(''), {
+            mode: 0o600
+        });
     }
 
     public cleanup(): void {
