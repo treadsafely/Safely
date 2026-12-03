@@ -80,11 +80,17 @@ decrypted maps of both scopes cached in main: a memory dump at any moment gave `
   lock would raise Hello prompts from the background or stop the engine.
 - **`secureEncrypted` — the secure key** (`SecureEncryptedKeySession`). Never opened at launch. A Hello
   signature over the second challenge opens it for one action, nothing decrypted is kept between
-  calls (`JsonStore` with the read cache off: the file is read and decrypted on every call), and
+  calls (a plain `JsonStore`, which has no cache: the file is read and decrypted on every call), and
   the key is zeroed when the action ends. It signs with the **launch credential** — it reads
   `installId` from the first header and always asks for `open`, so there is still one credential
   per install — and its header is created by the first open for writing, not at launch, together
   with an empty sealed scope file, so the pair is on disk before any value is.
+
+**Which scope may be cached is a type.** `CachedJsonStore` (`store/cached-json-store.ts`) adds the
+read cache on top of `JsonStore` and takes either no codec (plain JSON) or one whose `scope` is a
+`CacheableScope` (`store/types.ts`: every scope but `secureEncrypted`). `SealedCodec` carries the
+scope it already puts into the associated data, so `new CachedJsonStore(path, <the secure codec>)`
+does not compile. What the types cannot see is a `SealedCodec` built with the wrong scope name.
 
 So `desktop-app.md`'s "there is no unlocked state in main" is **false on Windows** for the launch
 key and everything in `encrypted`; a crash dump of main (WER) can contain it. `crashReporter` stays

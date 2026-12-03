@@ -1,12 +1,16 @@
 import fs from 'node:fs/promises';
 
-import type { Store } from './types';
+import type { Store, StoreScope } from './types';
 import { writeFileAtomic } from '../utils/atomic-file';
 import { isMissingFile } from '../utils/missing-file';
 
 export interface FileCodec {
     encode(data: Map<string, string>): string;
     decode(content: string): Map<string, string>;
+}
+
+export interface ScopedCodec<Scope extends StoreScope> extends FileCodec {
+    readonly scope: Scope;
 }
 
 export const plainJsonCodec: FileCodec = {
@@ -41,16 +45,12 @@ export const plainJsonCodec: FileCodec = {
  * scope for the secret scopes on Windows (`sealed-codec.ts`).
  */
 export class JsonStore implements Store {
-    /** Read cache only — committed after the file write, so it cannot outrun the disk. */
-    private data: Map<string, string> | null = null;
-
     /** Mutations are serialised: two concurrent read-modify-writes would lose an update. */
     private queue: Promise<unknown> = Promise.resolve();
 
     constructor(
         private readonly filePath: string,
-        private readonly codec: FileCodec = plainJsonCodec,
-        private readonly isReadCached = true
+        private readonly codec: FileCodec = plainJsonCodec
     ) {}
 
     public async get(key: string): Promise<string | null> {
@@ -95,44 +95,32 @@ export class JsonStore implements Store {
 
     /* inside the queue: a write still pending must land before the file goes, not recreate it after */
     public erase(): Promise<void> {
-        return this.serialise(async () => {
-            await fs.rm(this.filePath, { force: true });
-            this.data = null;
-        });
+        return this.serialise(() => this.removeFile());
     }
 
-    private async load(): Promise<Map<string, string>> {
-        if (this.data) {
-            return this.data;
-        }
+    protected load(): Promise<Map<string, string>> {
+        return this.serialise(() => this.readFile());
+    }
 
-        return this.serialise(async () => {
-            if (this.data) {
-                return this.data;
-            }
+    protected readFile(): Promise<Map<string, string>> {
+        return readStore(this.filePath, this.codec);
+    }
 
-            const data = await readStore(this.filePath, this.codec);
+    protected async writeFile(next: Map<string, string>): Promise<void> {
+        await writeFileAtomic(this.filePath, this.codec.encode(next));
+    }
 
-            if (this.isReadCached) {
-                this.data = data;
-            }
-
-            return data;
-        });
+    protected async removeFile(): Promise<void> {
+        await fs.rm(this.filePath, { force: true });
     }
 
     private async mutate(apply: (data: Map<string, string>) => void): Promise<void> {
         await this.serialise(async () => {
-            const current = this.data ?? (await readStore(this.filePath, this.codec));
-            const next = new Map(current);
+            const next = new Map(await this.readFile());
 
             apply(next);
 
-            await writeFileAtomic(this.filePath, this.codec.encode(next));
-
-            if (this.isReadCached) {
-                this.data = next;
-            }
+            await this.writeFile(next);
         });
     }
 

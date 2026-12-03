@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import type { Logger } from '@safely/sync';
 
+import { CachedJsonStore } from '../cached-json-store';
 import { EncryptedKeySession } from './encrypted-key-session';
 import { JsonStore } from '../json-store';
 import { SealedCodec } from './sealed-codec';
@@ -21,7 +22,7 @@ const SCOPE_FILE: Record<SecretScope, string> = {
 };
 
 export class SealedBackend implements SecretBackend {
-    public readonly encryptedStore: JsonStore;
+    public readonly encryptedStore: CachedJsonStore;
 
     public readonly secureEncryptedStore: JsonStore;
 
@@ -60,14 +61,13 @@ export class SealedBackend implements SecretBackend {
             () => this.secureEncryptedStore.clear(),
             logger
         );
-        this.encryptedStore = new JsonStore(
+        this.encryptedStore = new CachedJsonStore(
             scopePaths.encrypted,
             new SealedCodec(this.encryptedSession, 'encrypted')
         );
         this.secureEncryptedStore = new JsonStore(
             scopePaths.secureEncrypted,
-            new SealedCodec(this.secureEncryptedSession, 'secureEncrypted'),
-            false
+            new SealedCodec(this.secureEncryptedSession, 'secureEncrypted')
         );
     }
 

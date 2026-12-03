@@ -3,12 +3,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { FileCodec } from '../../../src/main/store/json-store';
-import { JsonStore } from '../../../src/main/store/json-store';
+import { CachedJsonStore } from '../../../src/main/store/cached-json-store';
+import type { ScopedCodec } from '../../../src/main/store/json-store';
+import { JsonStore as UncachedJsonStore } from '../../../src/main/store/json-store';
 
 /* These read the file back instead of trusting the instance: the point is that what the store
    accepts is on disk before the call resolves. */
-describe('JsonStore', () => {
+describe.each([
+    { name: 'JsonStore', JsonStore: UncachedJsonStore, isCached: false },
+    { name: 'CachedJsonStore', JsonStore: CachedJsonStore, isCached: true }
+])('$name', ({ JsonStore, isCached }) => {
     let directory: string;
     let filePath: string;
 
@@ -129,7 +133,8 @@ describe('JsonStore', () => {
     });
 
     it('hands the file content to its codec in both directions', async () => {
-        const codec: FileCodec = {
+        const codec: ScopedCodec<'regular'> = {
+            scope: 'regular',
             encode: data => [...data].map(([key, value]) => `${key}=${value}`).join('\n'),
             decode: content =>
                 new Map(
@@ -146,9 +151,10 @@ describe('JsonStore', () => {
         expect(await new JsonStore(filePath, codec).get('answer')).toBe('42');
     });
 
-    it('reads the file again on every call when the read cache is off', async () => {
+    it('reads the file again on every call only without the cache', async () => {
         let decodes = 0;
-        const codec: FileCodec = {
+        const codec: ScopedCodec<'regular'> = {
+            scope: 'regular',
             encode: data => JSON.stringify(Object.fromEntries(data)),
             decode: content => {
                 decodes += 1;
@@ -158,13 +164,22 @@ describe('JsonStore', () => {
                 ) as Map<string, string>;
             }
         };
-        const store = new JsonStore(filePath, codec, false);
+        const store = new JsonStore(filePath, codec);
 
         await store.set('answer', '42');
         decodes = 0;
 
         expect(await store.get('answer')).toBe('42');
         expect(await store.get('answer')).toBe('42');
-        expect(decodes).toBe(2);
+        expect(decodes).toBe(isCached ? 0 : 2);
+    });
+
+    it('sees a file changed behind its back only without the cache', async () => {
+        const store = new JsonStore(filePath);
+
+        await store.set('answer', '42');
+        await fs.writeFile(filePath, JSON.stringify({ answer: '43' }));
+
+        expect(await store.get('answer')).toBe(isCached ? '42' : '43');
     });
 });
