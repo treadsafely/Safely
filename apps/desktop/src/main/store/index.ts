@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import path from 'node:path';
 
-import { JsonStore } from './json-store';
+import { CachedJsonStore } from './cached-json-store';
 import { createSecretBackend } from './secret-backend';
 import type { SecretBackend, Store, StoreScope } from './types';
 
@@ -14,7 +14,7 @@ export function createStores(): void {
     const directory = path.join(app.getPath('userData'), 'store');
 
     stores = {
-        regular: new JsonStore(path.join(directory, 'regular.json')),
+        regular: new CachedJsonStore(path.join(directory, 'regular.json')),
         backend: createSecretBackend(directory)
     };
 }

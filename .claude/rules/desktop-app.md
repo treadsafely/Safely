@@ -149,7 +149,8 @@ cannot be reached from a sandboxed renderer — the IPC layer would be ours rega
 forget: losing a wallet's last write is worse than paying for the write. The chain per mutation is
 temp file → `fsync` → `rename` over the real file (atomic: a crash leaves the old file or the new
 one, never a truncated one) → `fsync` of the directory so the rename survives too. The in-memory map
-is a read cache and is updated only _after_ the file write succeeds, so it can never claim data the
+of `CachedJsonStore` is a read cache on top of `JsonStore`, which keeps nothing in memory, and is
+updated only _after_ the file write succeeds, so it can never claim data the
 disk does not have; concurrent mutations are serialised, or two read-modify-writes would lose an
 update. `test/main/store/json-store.test.ts` pins this by reading the file back instead of trusting
 the instance.
