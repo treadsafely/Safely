@@ -12,8 +12,8 @@ import { EraseDataModal, LockScreen, PasscodeVerification } from '@safely/web-ui
 
 import { DeviceCredentialLock } from './DeviceCredentialLock';
 import { useLockScreen } from './useLockScreen';
-import type { Unlock } from '../../shared';
-import { unlock } from '../../shared';
+import type { RootFactor } from '../../shared';
+import { rootFactor } from '../../shared';
 import { useBiometryPrompt, useSuspenseBiometryQuery } from '../biometry';
 import {
     usePasscode,
@@ -76,9 +76,9 @@ type AppLockScreenProps = {
 const APP_LOCKS = {
     appPasscode: AppPasscodeLock,
     deviceCredential: DeviceCredentialLock
-} satisfies Record<Unlock, FC<AppLockProps>>;
+} satisfies Record<RootFactor, FC<AppLockProps>>;
 
-export const AppLock = APP_LOCKS[unlock];
+export const AppLock = APP_LOCKS[rootFactor];
 
 /* signing out properly needs the keys this screen is guarding, so the only way out is erasing */
 const AppLockScreen: FC<AppLockScreenProps> = props => {

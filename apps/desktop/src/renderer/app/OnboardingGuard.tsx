@@ -4,14 +4,14 @@ import type { FC } from 'react';
 import { useHasAccount } from '@safely/ux';
 
 import { usePasscode } from '../features';
-import { ROUTE, unlock } from '../shared';
+import { rootFactor, ROUTE } from '../shared';
 
 export const OnboardingGuard: FC = () => {
     const hasAccount = useHasAccount();
     const { isSet: hasPasscode } = usePasscode();
     const { pathname } = useLocation();
 
-    const isOnboarded = hasAccount && (hasPasscode || unlock === 'deviceCredential');
+    const isOnboarded = hasAccount && (hasPasscode || rootFactor === 'deviceCredential');
     const isOnboardingRoute = pathname.startsWith(ROUTE.onboarding.welcome);
 
     if (!isOnboarded && !isOnboardingRoute) {

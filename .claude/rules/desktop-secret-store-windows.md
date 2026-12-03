@@ -103,7 +103,7 @@ not a mnemonic.
 
 **When the secure key is closed.** Whoever opened it closes it — there is no timer and no count of
 holders. Windows has its own implementation of `IUnlockableSecuredEncryptedStorage`,
-`MainProcessUnlockableSecuredEncryptedStorage` (`features/secret-store/`), picked by `unlock` in
+`MainProcessUnlockableSecuredEncryptedStorage` (`features/secret-store/`), picked by `rootFactor` in
 `SECURE_ENCRYPTED_STORAGES` of `app/AppProviders.tsx`; macOS keeps the shared
 `UnlockableSecuredEncryptedStorage` of `@safely/ux`, which knows nothing of opening or closing.
 The Windows class has the same single `#isLocked` flag and asks main to open before **every**
@@ -197,12 +197,12 @@ Windows only; macOS keeps the passcode, the lockout and the Touch ID toggle as t
   wallet removal, a device archive, the same as a read of `secureEncrypted`. A closed prompt is a
   cancelled check; there is nothing to fall back to.
 
-**Where it lives.** `unlock` (`src/renderer/shared/unlock.ts`) answers `appPasscode` or
+**Where it lives.** `rootFactor` (`src/renderer/shared/root-factor.ts`) answers `appPasscode` or
 `deviceCredential` per OS, once, and each place that differs is a pair of implementations keyed by
 it — never an `if` on `platform.os` inside a shared one: `SECURITY_GATES` and
 `SECURE_ENCRYPTED_STORAGES` in `app/AppProviders.tsx`,
 `APP_LOCKS` in `features/app-lock` (`DeviceCredentialLock` next to the passcode one),
-`SECURITY_SECTIONS` in `features/security`, and the `unlock` discriminant of `SecuritySettings`'
+`SECURITY_SECTIONS` in `features/security`, and the `rootFactor` discriminant of `SecuritySettings`'
 props in `web-ui`. `useOnboardingFlow` creates the account straight from the chosen source instead
 of opening the passcode step, and `OnboardingGuard` asks for the account alone.
 

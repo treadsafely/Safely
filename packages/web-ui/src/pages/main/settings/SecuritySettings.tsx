@@ -15,7 +15,7 @@ export type SecuritySettingsBiometry = {
 };
 
 type AppPasscodeSecuritySettingsProps = {
-    unlock: 'appPasscode';
+    rootFactor: 'appPasscode';
     isLockScreenEnabled: boolean;
     biometry?: SecuritySettingsBiometry;
     onToggleLockScreen: (isEnabled: boolean) => void;
@@ -23,7 +23,7 @@ type AppPasscodeSecuritySettingsProps = {
 };
 
 type DeviceCredentialSecuritySettingsProps = {
-    unlock: 'deviceCredential';
+    rootFactor: 'deviceCredential';
 };
 
 export type SecuritySettingsProps =
@@ -41,11 +41,11 @@ export const SecuritySettings: FC<SecuritySettingsProps> = props => {
             <PageHeader title={t('security.title')} hasDivider />
 
             <List className={listStyles}>
-                {props.unlock === 'appPasscode' && <AppPasscodeGroup {...props} />}
+                {props.rootFactor === 'appPasscode' && <AppPasscodeGroup {...props} />}
 
                 <List.Group
                     variant="separated"
-                    className={props.unlock === 'appPasscode' ? adjacentGroupStyles : undefined}
+                    className={props.rootFactor === 'appPasscode' ? adjacentGroupStyles : undefined}
                 >
                     <Cell onClick={() => setIsErasing(true)}>
                         <Cell.Content>

@@ -41,11 +41,11 @@ import { i18n } from '../i18n';
 import { fileTransport, logger } from '../logger';
 import { platform } from '../platform';
 import { unsupportedPushNotifications } from '../platform/unsupported';
-import type { Unlock } from '../shared';
+import type { RootFactor } from '../shared';
 import {
     desktopLayerEncryptedStorage,
     desktopLayerSynchronousGlobalStorage,
-    unlock
+    rootFactor
 } from '../shared';
 
 export interface AppProvidersProps {
@@ -94,9 +94,9 @@ const deviceCredentialSecurityGate: Security = {
 const SECURITY_GATES = {
     appPasscode: appPasscodeSecurityGate,
     deviceCredential: deviceCredentialSecurityGate
-} satisfies Record<Unlock, Security>;
+} satisfies Record<RootFactor, Security>;
 
-const securityGate = SECURITY_GATES[unlock];
+const securityGate = SECURITY_GATES[rootFactor];
 
 const SECURE_ENCRYPTED_STORAGES = {
     appPasscode: () =>
@@ -110,7 +110,7 @@ const SECURE_ENCRYPTED_STORAGES = {
             logger,
             ['sync']
         )
-} satisfies Record<Unlock, () => IUnlockableSecuredEncryptedStorage>;
+} satisfies Record<RootFactor, () => IUnlockableSecuredEncryptedStorage>;
 
 const queryClient = createQueryClient(logger);
 const ledgerTransport = createLedgerTransport(logger);
@@ -158,7 +158,7 @@ export const AppProviders: FC<PropsWithChildren<AppProvidersProps>> = ({ loader,
                 sync: {
                     regular: regular.child('sync'),
                     encrypted: encrypted.child('sync'),
-                    getSecureEncrypted: SECURE_ENCRYPTED_STORAGES[unlock]
+                    getSecureEncrypted: SECURE_ENCRYPTED_STORAGES[rootFactor]
                 }
             },
             qrScanner: {

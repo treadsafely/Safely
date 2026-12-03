@@ -23,7 +23,7 @@ import {
 } from '@safely/ux';
 import { useLedgerFlow } from '@safely/web-ui';
 
-import { ROUTE, unlock } from '../../shared';
+import { rootFactor, ROUTE } from '../../shared';
 import { isBiometryAvailable } from '../biometry';
 import { usePasscode } from '../passcode';
 
@@ -61,7 +61,7 @@ export function useOnboardingFlow() {
     const toLedgerFirstPortfolio = useLedgerFirstPortfolio();
     const signInStorage = useRef<IUnlockableSecuredEncryptedStorage | null>(null);
 
-    const isSignedInWithoutPasscode = hasAccount && unlock === 'appPasscode';
+    const isSignedInWithoutPasscode = hasAccount && rootFactor === 'appPasscode';
     const [step, setStep] = useState<OnboardingStep | null>(
         isSignedInWithoutPasscode ? 'passcode' : null
     );
@@ -173,7 +173,7 @@ export function useOnboardingFlow() {
         (pending: OnboardingSource) => {
             source.current = pending;
 
-            if (unlock === 'deviceCredential') {
+            if (rootFactor === 'deviceCredential') {
                 void createAndOpenMain();
                 return;
             }
