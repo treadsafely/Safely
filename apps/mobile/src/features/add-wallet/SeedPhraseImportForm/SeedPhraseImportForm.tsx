@@ -22,8 +22,19 @@ export const SeedPhraseImportForm = ({ onMnemonicReady }: SeedPhraseImportFormPr
     const { t } = useTranslation();
     const { logger } = useAppContext();
 
+    const inputRef = useRef<NativeInputRef>(null);
+
+    const handleValidMnemonic = useCallback(
+        (mnemonic: string[]) => {
+            // Android keeps the Compose field's keyboard open over the next screen otherwise
+            inputRef.current?.blur();
+            onMnemonicReady(mnemonic);
+        },
+        [onMnemonicReady]
+    );
+
     const { value, error, isDirty, onChange, handleSubmit } = useImportSeedPhrase({
-        onSubmit: onMnemonicReady
+        onSubmit: handleValidMnemonic
     });
 
     const text = useNativeState(value);
@@ -41,8 +52,6 @@ export const SeedPhraseImportForm = ({ onMnemonicReady }: SeedPhraseImportFormPr
         },
         [text, selection, onChange]
     );
-
-    const inputRef = useRef<NativeInputRef>(null);
 
     useFocusEffect(
         useCallback(() => {

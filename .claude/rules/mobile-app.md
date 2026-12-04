@@ -379,6 +379,11 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   locked, so protected screens run no effects and deep links apply only after unlock. Never
   reintroduce a `LockScreen` route or navigate to present the lock — that is the bug the security
   audit found (a `safely:///tab` link replaced the lock screen).
+- **Blur a focused `NativeInput` before navigating away from it.** On Android the keyboard of the
+  Compose field stays open over the next screen: after the onboarding seed-phrase import it covered
+  the passcode keypad, which the e2e chain caught (`onboarding-import-wallet`). The keypad's hidden
+  `TextInput` (`showSoftInputOnFocus={false}`) takes focus but does not close a keyboard already
+  open. `SeedPhraseImportForm` calls `inputRef.current?.blur()` once the phrase is valid.
 - **A multiline `TextInput` grows one commit late on Fabric, and that is accepted for now.** The
   shadow node measures the text the native side reported last, so a pasted address renders on one
   clipped line and the box grows on the next commit. The fix is upstream's open
