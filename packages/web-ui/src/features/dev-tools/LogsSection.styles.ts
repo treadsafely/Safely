@@ -45,7 +45,8 @@ export const rowStyles = css({
     borderBottomWidth: 'hairline',
     borderBottomStyle: 'solid',
     borderColor: 'background.tertiary',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    userSelect: 'text'
 });
 
 export const rowMetaStyles = css({
