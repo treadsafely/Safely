@@ -33,9 +33,9 @@
             "context": "runtime",
             "declaredBy": ["npm:expo-file-system"],
             "patchable": "resolutionStrategy",
-            "rationale": "CVE-2021-29425 needs FilenameUtils.normalize over attacker-controlled input. Measured across expo-file-system 56.0.8, 56.0.11 and 57.0.6: the module imports only FileUtils and IOUtils and calls toString, copy, forceDelete, copyFile and copyDirectory; normalize is called nowhere, and nothing under apps/mobile/modules uses commons-io at all. This one does execute in release, unlike the gson entry, so it is accepted rather than dismissed: the fix is a resolutionStrategy.force to 2.16.1, whose five call-site signatures are binary-compatible (checked with javap against the jar), and it ships only after release testing of the download, cache and import flows. Upgrading npm cannot fix it — every published version through the SDK 58 canary declares 1.4.",
+            "rationale": "CVE-2021-29425 needs FilenameUtils.normalize over attacker-controlled input. Measured across expo-file-system 56.0.8, 56.0.11 and 57.0.6: the module imports only FileUtils and IOUtils and calls toString, copy, forceDelete, copyFile and copyDirectory; normalize is called nowhere, and nothing under apps/mobile/modules uses commons-io at all. This one does execute in release, unlike the gson entry, so it is accepted rather than dismissed: the fix is a resolutionStrategy.force to 2.16.1, whose five call-site signatures are binary-compatible (checked with javap against the jar), and it ships only after release testing of the download, cache and import flows. Upgrading npm cannot fix it within SDK 56 — every stable release through 58.0.16 (latest on 2026-12-04) declares 1.4; the dependency is gone from android/build.gradle only in the SDK 59 canary (59.0.0-canary-20261202212253), so the SDK 59 upgrade closes it if the force has not landed first.",
             "owner": "sergey@andreevco.com",
-            "expires": "2026-12-02",
+            "expires": "2027-03-04",
             "url": "https://github.com/advisories/GHSA-gwrp-pvrq-jmwv"
         },
         {
