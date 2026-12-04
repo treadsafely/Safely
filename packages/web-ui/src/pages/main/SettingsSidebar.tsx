@@ -16,6 +16,7 @@ import {
 import type { SettingsSection } from './settings';
 import {
     listStyles,
+    signOutGroupStyles,
     valueRowStyles,
     valueRowTitleStyles,
     valueRowValueStyles,
@@ -205,7 +206,7 @@ export const SettingsSidebar: FC<SettingsSidebarProps> = props => {
                         </Cell>
                     </List.Group>
 
-                    <List.Group variant="separated">
+                    <List.Group variant="separated" className={signOutGroupStyles}>
                         <Cell size="compact" tone="accentRed" onClick={account.startSignOut}>
                             <Cell.Content>
                                 <Cell.Title>

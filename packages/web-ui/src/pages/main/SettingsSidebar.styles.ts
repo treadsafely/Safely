@@ -13,6 +13,8 @@ export const listStyles = css({
     overflowY: 'auto'
 });
 
+export const signOutGroupStyles = css({ marginTop: '16' });
+
 export const walletRowStyles = css({ justifyContent: 'flex-start' });
 
 export const valueRowStyles = css({ gap: '16' });
