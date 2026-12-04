@@ -43,4 +43,10 @@ state the previous one left (onboarding → add wallets → recovery phrase → 
   amount"). About 1 run in 90 can still match an older pending tx — accepted for a smoke check.
 - Selectors are testIDs from `src/shared/constants/testID.ts`, never visible text: the app is
   localized. Add an id only together with the flow that uses it.
+- **`childOf` works only when the parent id sits on a pressable.** On Android a testID on a plain,
+  non-clickable `View` is dumped as a node with no children — what it wraps appears beside it — so
+  `childOf` that id never matches. That is how `enter-passcode.yaml` (`text: '1'` +
+  `childOf: SCREEN_ID`) kept the chain red from PR #597 on; the digits now carry
+  `passcodeKeypad.digit.<n>`. A pressable keeps its children (`history.pendingItem` sits on the
+  `TouchableHighlight` of `Cell`), so give the element itself an id rather than scoping by a container.
 - The flows run on the minified release APK, see `android-minification.md`.
