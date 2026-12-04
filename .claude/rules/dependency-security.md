@@ -258,9 +258,9 @@ function, and disable `ESCALATED` for that entry. A severity no lookup can rank 
 Three native entries live today, all argued from reachability rather than severity, with the
 measurement written out in `native-advisories.json`:
 
-- `gson 2.8.6` (`rn-dev`) — the classes ship, but `ExpoLogBoxPackage` returns `emptyList()` unless
-  `BuildConfig.DEBUG && BuildConfig.EXPO_UNSTABLE_LOG_BOX`, both false in release.
-- `gson 2.8.6` expires **2026-12-02**.
+- `gson 2.8.6` (`rn-dev`, expires **2027-03-04**) — the classes ship, but `ExpoLogBoxPackage`
+  returns `emptyList()` unless `BuildConfig.DEBUG && BuildConfig.EXPO_UNSTABLE_LOG_BOX`, both false
+  in release.
 - `commons-io 1.4` (`runtime`, expires **2027-03-04**) — nothing calls the vulnerable
   `FilenameUtils.normalize`. This one does execute, so the entry records the fix rather than
   dismissing it: force 2.16.1, after release testing of the download, cache and import flows.

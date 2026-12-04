@@ -19,9 +19,9 @@
             "context": "rn-dev",
             "declaredBy": ["npm:@expo/log-box"],
             "patchable": "resolutionStrategy",
-            "rationale": "CVE-2022-25647 needs Gson.fromJson over untrusted input. The only fromJson in @expo/log-box is ExpoLogBoxWebViewWrapper.kt:75, and that object is constructed solely by ExpoLogBoxSurfaceDelegate, which is installed only when ExpoLogBoxPackage returns a lifecycle listener. It returns emptyList() unless BuildConfig.DEBUG && BuildConfig.EXPO_UNSTABLE_LOG_BOX; release builds have DEBUG false, and EXPO_UNSTABLE_LOG_BOX is compiled from an env var set nowhere in this repository or eas.json. The classes ship in the APK, but no code path can reach them in a release build.",
+            "rationale": "CVE-2022-25647 needs Gson.fromJson over untrusted input. The only fromJson in @expo/log-box is ExpoLogBoxWebViewWrapper.kt:75, and that object is constructed solely by ExpoLogBoxSurfaceDelegate, which is installed only when ExpoLogBoxPackage returns a lifecycle listener. It returns emptyList() unless BuildConfig.DEBUG && BuildConfig.EXPO_UNSTABLE_LOG_BOX; release builds have DEBUG false, and EXPO_UNSTABLE_LOG_BOX is compiled from an env var set nowhere in this repository or eas.json. The classes ship in the APK, but no code path can reach them in a release build. Re-checked on @expo/log-box 56.0.14 (2026-12-04): unchanged.",
             "owner": "sergey@andreevco.com",
-            "expires": "2026-12-02",
+            "expires": "2027-03-04",
             "url": "https://github.com/advisories/GHSA-4jrv-ppp4-jm57"
         },
         {
