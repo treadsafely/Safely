@@ -46,6 +46,7 @@ export type MintScheduleCommitment = {
     startedAt: number;
     endedAt: number | null;
     endReason: MintScheduleCommitmentEndReason | null;
+    nextLockHeight: number | null;
     totals: MintTotals;
 };
 

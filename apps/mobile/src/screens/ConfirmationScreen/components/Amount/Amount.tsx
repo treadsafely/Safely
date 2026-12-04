@@ -5,8 +5,7 @@ import type { AmountInputType } from '@safely/ux';
 import { orderAmounts } from '@safely/ux';
 
 import { Text } from '@mobile/shared/ui';
-
-import { TransactionCell } from '../TransactionCell';
+import { TransactionCell } from '@mobile/shared/ui';
 
 export type AmountProps = {
     fiatAmount: string | null;

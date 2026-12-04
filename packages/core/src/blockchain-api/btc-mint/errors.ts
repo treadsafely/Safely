@@ -14,6 +14,6 @@ export class FlameMintNothingToRefundError extends Error {
     public override readonly name = 'FlameMintNothingToRefundError';
 }
 
-export class FlameMintUnexpectedReserveError extends Error {
-    public override readonly name = 'FlameMintUnexpectedReserveError';
+export class FlameMintInsufficientFundsError extends Error {
+    public override readonly name = 'FlameMintInsufficientFundsError';
 }

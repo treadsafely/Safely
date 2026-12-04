@@ -3,11 +3,10 @@ import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom
 import i18next from 'i18next';
 import { useEffect, useState } from 'react';
 
-import { DEEP_LINK_PATHS, useHasPortfolio } from '@safely/ux';
+import { useHasPortfolio } from '@safely/ux';
 
-import { SafelyBetaScreen } from '@mobile/screens/SafelyBetaScreen';
-import { SafetyScreen } from '@mobile/screens/SafetyScreen';
-import { Home28, Icon, Message28, ShieldExclamationmark28 } from '@mobile/shared/ui/Icon';
+import { MintFlameScreen } from '@mobile/screens/MintFlameScreen';
+import { Flame32, Home28, Icon } from '@mobile/shared/ui/Icon';
 
 import { HomeStack } from '../stacks/HomeStack';
 
@@ -36,22 +35,12 @@ export const TabsNavigator = createBottomTabNavigator({
                 tabBarIcon: ({ color }) => <Icon icon={Home28} style={{ tintColor: color }} />
             })
         },
-        SafelyBetaScreen: {
-            screen: SafelyBetaScreen,
-            linking: {
-                path: DEEP_LINK_PATHS.tabs.updates.segment
-            },
+        MintFlameScreen: {
+            screen: MintFlameScreen,
             options: () => ({
-                title: i18next.t('tabs.updates'),
-                tabBarIcon: ({ color }) => <Icon icon={Message28} style={{ tintColor: color }} />
-            })
-        },
-        SafetyScreen: {
-            screen: SafetyScreen,
-            options: () => ({
-                title: i18next.t('tabs.safety'),
+                title: i18next.t('tabs.mint'),
                 tabBarIcon: ({ color }) => (
-                    <Icon icon={ShieldExclamationmark28} style={{ tintColor: color }} />
+                    <Icon icon={Flame32} size={28} style={{ tintColor: color }} />
                 )
             })
         }

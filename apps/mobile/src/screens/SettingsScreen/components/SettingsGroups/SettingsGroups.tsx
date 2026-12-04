@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useBootConfig, useLinking } from '@safely/ux';
 
+import { IndicatorDot, useSettingsIndicators } from '@mobile/features/settings';
 import { Cell, List } from '@mobile/shared/ui';
 
 export const SettingsGroups = () => {
@@ -10,6 +11,7 @@ export const SettingsGroups = () => {
     const { openURL } = useLinking();
     const navigation = useNavigation();
     const supportEmail = useBootConfig().references.support.email;
+    const indicators = useSettingsIndicators();
 
     return (
         <List>
@@ -24,6 +26,17 @@ export const SettingsGroups = () => {
                             </Cell.Value>
                         </Cell.Row>
                     </Cell.Content>
+                </Cell>
+                <Cell
+                    onPress={() => navigation.navigate('SettingsModal', { screen: 'UpdatesModal' })}
+                >
+                    <Cell.Content>
+                        <Cell.Row>
+                            <Cell.Title>{t('settings.groups.info.options.updates')}</Cell.Title>
+                        </Cell.Row>
+                    </Cell.Content>
+                    {indicators.updates && <IndicatorDot tone={indicators.updates} />}
+                    <Cell.Chevron />
                 </Cell>
                 <Cell
                     onPress={() => navigation.navigate('SettingsModal', { screen: 'LegalModal' })}

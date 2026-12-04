@@ -1,4 +1,5 @@
 import { Canvas, Circle, Group, Line, Path, rect, vec } from '@shopify/react-native-skia';
+import Color from 'color';
 import { memo, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { View } from 'react-native';
@@ -13,12 +14,7 @@ import Animated, {
 import { useUnistyles } from 'react-native-unistyles';
 
 import type { ChartPeriod } from '@mobile/features/chart/Chart/config';
-import {
-    DOT_RADIUS,
-    FADED_LINE_COLOR,
-    LINE_COLOR,
-    LINE_STROKE_WIDTH
-} from '@mobile/features/chart/Chart/constants';
+import { DOT_RADIUS, LINE_COLOR, LINE_STROKE_WIDTH } from '@mobile/features/chart/Chart/constants';
 import { useChartPaths } from '@mobile/features/chart/Chart/hooks';
 import type { CrosshairState } from '@mobile/features/chart/Chart/hooks/useCrosshair';
 import { Text } from '@mobile/shared/ui';
@@ -36,6 +32,7 @@ type ChartLineProps = {
     primaryCrosshair: SharedValue<CrosshairState>;
     secondaryCrosshair: SharedValue<CrosshairState>;
     gesture: GestureType;
+    lineColor?: string;
 };
 
 export const ChartLine = memo((props: ChartLineProps) => {
@@ -48,8 +45,10 @@ export const ChartLine = memo((props: ChartLineProps) => {
         pathFractionsShared,
         primaryCrosshair,
         secondaryCrosshair,
-        gesture
+        gesture,
+        lineColor = LINE_COLOR
     } = props;
+    const fadedLineColor = new Color(lineColor).alpha(0.48).toString();
     const [size, setSize] = useState({ width: 0, height: 0 });
     const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
@@ -158,7 +157,7 @@ export const ChartLine = memo((props: ChartLineProps) => {
                             <Group opacity={pointsOpacity}>
                                 <Path
                                     path={fadedSplitPath}
-                                    color={FADED_LINE_COLOR}
+                                    color={fadedLineColor}
                                     strokeWidth={LINE_STROKE_WIDTH}
                                     style="stroke"
                                 />
@@ -167,7 +166,7 @@ export const ChartLine = memo((props: ChartLineProps) => {
                         <Group opacity={pointsOpacity}>
                             <Path
                                 path={mainSplitPath}
-                                color={LINE_COLOR}
+                                color={lineColor}
                                 strokeWidth={LINE_STROKE_WIDTH}
                                 style="stroke"
                             />
@@ -185,7 +184,7 @@ export const ChartLine = memo((props: ChartLineProps) => {
                                     cx={splitPoint.x}
                                     cy={splitPoint.y}
                                     r={DOT_RADIUS}
-                                    color={LINE_COLOR}
+                                    color={lineColor}
                                 />
                             </Group>
                         )}
@@ -194,14 +193,14 @@ export const ChartLine = memo((props: ChartLineProps) => {
                         <Group opacity={crosshairOpacity}>
                             <Path
                                 path={fullPath}
-                                color={FADED_LINE_COLOR}
+                                color={fadedLineColor}
                                 strokeWidth={LINE_STROKE_WIDTH}
                                 style="stroke"
                             />
                             <Group clip={brightClipRect}>
                                 <Path
                                     path={fullPath}
-                                    color={LINE_COLOR}
+                                    color={lineColor}
                                     strokeWidth={LINE_STROKE_WIDTH}
                                     style="stroke"
                                 />
@@ -216,7 +215,7 @@ export const ChartLine = memo((props: ChartLineProps) => {
                                 r={DOT_RADIUS + 1}
                                 color={theme.colors.background.secondary}
                             />
-                            <Circle cx={activeX} cy={activeY} r={DOT_RADIUS} color={LINE_COLOR} />
+                            <Circle cx={activeX} cy={activeY} r={DOT_RADIUS} color={lineColor} />
                         </Group>
                         <Group opacity={crosshair2Opacity}>
                             <Circle
@@ -225,11 +224,16 @@ export const ChartLine = memo((props: ChartLineProps) => {
                                 r={DOT_RADIUS + 1}
                                 color={theme.colors.background.secondary}
                             />
-                            <Circle cx={activeX2} cy={activeY2} r={DOT_RADIUS} color={LINE_COLOR} />
+                            <Circle cx={activeX2} cy={activeY2} r={DOT_RADIUS} color={lineColor} />
                         </Group>
                     </Canvas>
                     {lastPoint && (
-                        <LiveDot x={lastPoint.x} y={lastPoint.y} eitherActive={eitherActive} />
+                        <LiveDot
+                            x={lastPoint.x}
+                            y={lastPoint.y}
+                            eitherActive={eitherActive}
+                            color={lineColor}
+                        />
                     )}
                 </View>
             </GestureDetector>

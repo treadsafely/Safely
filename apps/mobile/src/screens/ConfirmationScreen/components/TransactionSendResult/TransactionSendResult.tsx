@@ -6,8 +6,7 @@ import { View } from 'react-native';
 import type { SendResult } from '@safely/core';
 import { useExplorerFactory, useLinking } from '@safely/ux';
 
-import { TransactionCell } from '@mobile/screens/ConfirmationScreen/components';
-import { Copy16, Globe16, Icon, Text, TouchableOpacity } from '@mobile/shared/ui';
+import { Copy16, Globe16, Icon, Text, TouchableOpacity, TransactionCell } from '@mobile/shared/ui';
 import { useCopy } from '@mobile/shared/utils/copy';
 
 import { styles } from './TransactionSendResult.styles';

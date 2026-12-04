@@ -7,10 +7,12 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { NumberFormatter } from '@safely/core';
 import { useAmountStepView, type AmountView } from '@safely/ux';
 
+import { TEST_ID } from '@mobile/shared/constants';
+import { AmountInput } from '@mobile/shared/ui';
 import { Text } from '@mobile/shared/ui/Text';
 
 import type { MaskedInputRef } from '../../../../modules/safely-masked-input/src';
-import { AmountInput, AmountStatus, AssetSelector, MemoInput } from '../components';
+import { AmountStatus, AssetSelector, MemoInput } from '../components';
 import { styles } from './AmountStep.styles';
 
 interface AmountStepProps {
@@ -56,6 +58,8 @@ export const AmountStep = (props: AmountStepProps) => {
         <View style={styles.container}>
             <AmountInput
                 ref={inputRef}
+                testID={TEST_ID.send.amountInput}
+                switchTestID={TEST_ID.send.switchAmountMode}
                 decimals={decimals}
                 decimalSeparator={decimalSeparator}
                 value={view.values.amount}

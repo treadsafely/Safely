@@ -18,6 +18,9 @@ import { DeviceUnarchivedSheet } from '@mobile/screens/DeviceUnarchivedSheet';
 import { FlameTransactionScreen } from '@mobile/screens/FlameTransactionScreen';
 import { ImportFlameDevnetWalletModal } from '@mobile/screens/ImportFlameDevnetWalletModal';
 import { LinkDeviceWarningModal } from '@mobile/screens/LinkDeviceWarningModal';
+import { MintNodeSelectModal } from '@mobile/screens/MintNodeSelectModal';
+import { MintSetupScreen } from '@mobile/screens/MintSetupScreen';
+import { MintSetupsScreen } from '@mobile/screens/MintSetupsScreen';
 import { MoreOptionsSheet } from '@mobile/screens/MoreOptionsSheet';
 import { NewContactModal } from '@mobile/screens/NewContactModal';
 import { ConfirmDeleteContactSheet } from '@mobile/screens/NewContactModal/screens/ConfirmDeleteContactSheet';
@@ -36,11 +39,13 @@ import { SelectAccountSelectorModal } from '@mobile/screens/SelectAccountSelecto
 import { SignInScreen } from '@mobile/screens/SignInScreen';
 import { SignInSuccessScreen } from '@mobile/screens/SignInSuccessScreen';
 import { SignOutAccountSheet } from '@mobile/screens/SignOutAccountSheet';
+import { StopMintSheet } from '@mobile/screens/StopMintSheet';
 import { WatchOnlySheet } from '@mobile/screens/WatchOnlySheet';
 import { WelcomeScreen } from '@mobile/screens/WelcomeScreen';
 
 import { AddWalletStack } from './stacks/AddWalletStack';
 import { CurrencyStack } from './stacks/CurrencyStack';
+import { MintStack } from './stacks/MintStack';
 import { OnboardingLedgerStack } from './stacks/OnboardingLedgerStack';
 import { RestrictedStack } from './stacks/RestrictedStack';
 import { SendStack } from './stacks/SendStack';
@@ -84,6 +89,8 @@ export const RootStack = createNativeStackNavigator({
                 RestrictedFlow: RestrictedStack,
                 BtcTransactionScreen: BtcTransactionScreen,
                 FlameTransactionScreen: FlameTransactionScreen,
+                MintSetupsScreen: MintSetupsScreen,
+                MintSetupScreen: MintSetupScreen,
                 DeviceDetailsScreen: DeviceDetailsScreen,
                 ChangePasscodeScreen: {
                     screen: ChangePasscodeScreen,
@@ -99,6 +106,8 @@ export const RootStack = createNativeStackNavigator({
             screens: {
                 SettingsModal: SettingsStack,
                 CurrencyModal: CurrencyStack,
+                MintSetupModal: MintStack,
+                MintNodeSelectModal: MintNodeSelectModal,
                 RecoveryPhraseModal: RecoveryPhraseSheet,
                 SignInModal: SignInStack,
                 CustomizeAccountModal: CustomizeAccountModal,
@@ -137,7 +146,8 @@ export const RootStack = createNativeStackNavigator({
                 MoreOptionsSheet: MoreOptionsSheet,
                 ConfirmDeleteContactSheet: ConfirmDeleteContactSheet,
                 ConnectToSignSheet: ConnectToSignSheet,
-                ConfirmXpubImportSheet: ConfirmXpubImportSheet
+                ConfirmXpubImportSheet: ConfirmXpubImportSheet,
+                StopMintSheet: StopMintSheet
             },
             screenOptions: {
                 animationDuration: 0,

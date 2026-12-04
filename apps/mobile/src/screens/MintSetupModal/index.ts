@@ -1,0 +1,1 @@
+export { MintSetupModal } from './MintSetupModal';

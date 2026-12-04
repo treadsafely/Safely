@@ -82,6 +82,7 @@ export const MintScheduleCommitmentSchema = z.object({
     started_at: TimestampMs,
     ended_at: TimestampMs.nullable(),
     end_reason: MintScheduleCommitmentEndReasonSchema.nullable(),
+    next_lock_height: Height.nullable(),
     totals: MintTotalsSchema
 });
 

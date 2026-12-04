@@ -12,6 +12,7 @@ export { useBtcApi, useGetBtcApi } from './useBtcApi';
 export { useFlameApi } from './useFlameApi';
 export { usePriceApi } from './usePriceApi';
 export { useNotificationsApi } from './useNotificationsApi';
+export { useFlameMintApi } from './useFlameMintApi';
 export { useAvailableFiats } from './useAvailableFiats';
 export { useIsDevVersion } from './useIsDevVersion';
 export { useFlag } from './useFlag';

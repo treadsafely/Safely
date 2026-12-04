@@ -19,3 +19,5 @@ export * from './beta-feed-watched';
 export * from './sync-onboarding';
 export * from './ledger';
 export * from './notifications';
+export * from './flame-mint';
+export * from './read-only-credential';

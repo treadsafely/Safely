@@ -1,0 +1,1 @@
+export { IndicatorDot } from './IndicatorDot';

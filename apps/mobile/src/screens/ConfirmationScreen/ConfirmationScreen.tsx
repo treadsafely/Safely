@@ -27,7 +27,7 @@ import { AssetLogo } from '@mobile/entities/asset';
 import { getBluetoothState, useBleManager } from '@mobile/features/ledger';
 import { TransactionFee } from '@mobile/screens/ConfirmationScreen/components/TransactionFee';
 import { TransactionSendResult } from '@mobile/screens/ConfirmationScreen/components/TransactionSendResult';
-import { Checkmark96, Icon, List, Screen, Text } from '@mobile/shared/ui';
+import { Checkmark96, Icon, List, Screen, Text, TransactionCell } from '@mobile/shared/ui';
 
 import {
     Amount,
@@ -35,8 +35,7 @@ import {
     ChainRecipientCells,
     MaxAmount,
     ConfirmationFooter,
-    Wallet,
-    TransactionCell
+    Wallet
 } from './components';
 import { styles } from './ConfirmationScreen.styles';
 import type { ConfirmationState } from './ConfirmationScreen.types';

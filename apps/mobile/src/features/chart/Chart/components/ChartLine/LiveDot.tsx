@@ -1,3 +1,4 @@
+import Color from 'color';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -11,7 +12,7 @@ import Animated, {
     withTiming
 } from 'react-native-reanimated';
 
-import { LINE_COLOR, OPAQUE_LINE_COLOR } from '@mobile/features/chart/Chart/constants';
+import { LINE_COLOR } from '@mobile/features/chart/Chart/constants';
 
 import { styles } from './LiveDot.styles';
 
@@ -19,10 +20,12 @@ type LiveDotProps = {
     x: number;
     y: number;
     eitherActive: SharedValue<boolean>;
+    color?: string;
 };
 
 export const LiveDot = (props: LiveDotProps) => {
-    const { x, y, eitherActive } = props;
+    const { x, y, eitherActive, color = LINE_COLOR } = props;
+    const opaqueColor = new Color(color).alpha(0.8).toString();
 
     const pulse = useSharedValue(0);
 
@@ -38,7 +41,7 @@ export const LiveDot = (props: LiveDotProps) => {
     }, [pulse]);
 
     const dotStyle = useAnimatedStyle(() => ({
-        backgroundColor: interpolateColor(pulse.value, [0, 1], [OPAQUE_LINE_COLOR, LINE_COLOR])
+        backgroundColor: interpolateColor(pulse.value, [0, 1], [opaqueColor, color])
     }));
 
     const containerStyle = useAnimatedStyle(() => ({

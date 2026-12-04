@@ -772,7 +772,8 @@
                 "options": {
                     "editAccount": "Edit account",
                     "addressBook": "Address book",
-                    "notifications": "Notifications"
+                    "notifications": "Notifications",
+                    "safety": "Safety"
                 }
             },
             "application": {
@@ -786,7 +787,8 @@
                 "title": "Info",
                 "options": {
                     "support": "Support",
-                    "legal": "Legal"
+                    "legal": "Legal",
+                    "updates": "Updates"
                 }
             }
         },
@@ -870,7 +872,8 @@
     "tabs": {
         "home": "Home",
         "updates": "Updates",
-        "safety": "Safety"
+        "safety": "Safety",
+        "mint": "Mint Flame"
     },
     "safelyBeta": {
         "title": "Safely",
@@ -1104,5 +1107,112 @@
         "importButton": "Import",
         "imported": "Demo wallet imported",
         "alreadyImported": "This wallet is already imported"
+    },
+    "mint": {
+        "satsPerFlame": "{{value}} sats/FLM",
+        "perDay": "{{value}} / day",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "until": "until {{date}}",
+        "approximately": "≈ {{value}}",
+        "chart": {
+            "title": "Mint price"
+        },
+        "status": {
+            "title": "Minting",
+            "none": "Not started",
+            "active": "Active",
+            "stopped": "Stopped",
+            "description": "Burn a set amount of BTC every day and receive FLM automatically through a node you choose. You can change or stop it at any time."
+        },
+        "stats": {
+            "minted": "Received",
+            "averagePrice": "Average price",
+            "currentPrice": "Current price",
+            "burnRate": "Burn rate",
+            "reserve": "Balance",
+            "lasts": "Balance lasts",
+            "node": "Node"
+        },
+        "actions": {
+            "start": "Start",
+            "manage": "Manage",
+            "stop": "Stop"
+        },
+        "history": {
+            "title": "History",
+            "empty": "Your burns and the FLM you receive will appear here",
+            "item": "Burn"
+        },
+        "node": {
+            "fee": "Fee {{value}}",
+            "delegators_one": "{{count}} delegator",
+            "delegators_other": "{{count}} delegators",
+            "activeSince": "since {{date}}",
+            "minted": "{{value}} minted"
+        },
+        "setup": {
+            "title": {
+                "start": "Mint Flame",
+                "manage": "Mint Flame settings"
+            },
+            "subtitle": "A set amount of BTC is burned every day, and FLM is credited automatically",
+            "amountTitle": "Burn amount",
+            "exceedsReserve": "Exceeds your balance of {{value}}",
+            "forecastTitle": "Forecast",
+            "duration": "Balance lasts",
+            "expected": "You'll receive",
+            "nodeTitle": "Delegation node",
+            "nodeFooter": "The node uses your burns when it produces blocks and credits you FLM in return. <a>Learn more ›</a>",
+            "perDaySuffix": "{{symbol}} / day",
+            "balance": "Balance {{value}}",
+            "nodeSheetTitle": "Choose a node"
+        },
+        "stop": {
+            "title": "Stop minting?",
+            "message": "No more BTC will be burned. The FLM you've already received stays in your wallet.",
+            "cancel": "Cancel",
+            "confirm": "Stop minting"
+        },
+        "confirm": {
+            "title": {
+                "start": "Start minting",
+                "manage": "Update minting"
+            },
+            "wallet": "Wallet",
+            "node": "Node",
+            "burnPerDay": "Burn per day",
+            "slider": {
+                "start": "Start",
+                "manage": "Save",
+                "description": "slide right to confirm"
+            },
+            "success": {
+                "start": "Minting started",
+                "manage": "Minting updated"
+            },
+            "done": "Done",
+            "nodeFee": "Node fee",
+            "nodeFeeShare": "{{value}} of the burn"
+        },
+        "setupDetails": {
+            "settings": "Settings",
+            "results": "Results",
+            "burnCount": "Number of burns",
+            "burned": "Burned",
+            "nodeFeePaid": "Paid to the node",
+            "burnsTitle": "Burns",
+            "noBurns": "No burns yet. The first one will happen within a day"
+        },
+        "setups": {
+            "title": "Setup history",
+            "active": "Active",
+            "setupTitle": "Setup #{{index}}",
+            "since": "since {{date}}",
+            "range": "{{from}} – {{to}}",
+            "burns_one": "{{count}} burn",
+            "burns_other": "{{count}} burns",
+            "firstBurnSoon": "first burn within a day"
+        }
     }
 }

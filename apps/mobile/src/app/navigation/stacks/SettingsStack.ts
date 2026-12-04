@@ -1,5 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { DEEP_LINK_PATHS } from '@safely/ux';
+
 import { AddressBookModal } from '@mobile/screens/AddressBookModal';
 import { DevToolsConfigScreen } from '@mobile/screens/DevToolsConfigScreen';
 import { DevToolsLogsScreen } from '@mobile/screens/DevToolsLogsScreen';
@@ -11,6 +13,8 @@ import { LegalScreen } from '@mobile/screens/LegalScreen';
 import { NotificationsScreen } from '@mobile/screens/NotificationsScreen';
 import { NotificationsTransactionsScreen } from '@mobile/screens/NotificationsTransactionsScreen';
 import { NotificationsWalletsScreen } from '@mobile/screens/NotificationsWalletsScreen';
+import { SafelyBetaScreen } from '@mobile/screens/SafelyBetaScreen';
+import { SafetyScreen } from '@mobile/screens/SafetyScreen';
 import { SecurityScreen } from '@mobile/screens/SecurityScreen';
 import { SettingsScreen } from '@mobile/screens/SettingsScreen';
 import { WalletSettingsScreen } from '@mobile/screens/WalletSettingsScreen';
@@ -25,6 +29,13 @@ export const SettingsStack = createNativeStackNavigator({
                 LanguageModal: LanguageScreen,
                 LegalModal: LegalScreen,
                 SecurityModal: SecurityScreen,
+                SafetyModal: SafetyScreen,
+                UpdatesModal: {
+                    screen: SafelyBetaScreen,
+                    linking: {
+                        path: `${DEEP_LINK_PATHS.tabs.segment}/${DEEP_LINK_PATHS.tabs.updates.segment}`
+                    }
+                },
                 NotificationsModal: NotificationsScreen,
                 NotificationsTransactionsModal: NotificationsTransactionsScreen,
                 NotificationsWalletsModal: NotificationsWalletsScreen,

@@ -1,3 +1,4 @@
+export { AmountInput, type AmountInputProps } from './AmountInput';
 export { Badge } from './Badge';
 export { Text, TextProps } from './Text';
 export { Toast } from './Toast';
@@ -15,6 +16,8 @@ export { Switch } from './Switch';
 export { GradientBackground } from './GradientBackground';
 export { SegmentedControl } from './SegmentedControl';
 export { SlideButton } from './SlideButton';
+export { Slider } from './Slider';
+export { TransactionCell, type TransactionCellProps } from './TransactionCell';
 export { TableCell } from './TableCell';
 export { Draggable, useReorderEngine, type ReorderEngine } from './Draggable';
 export { Image } from './Image';

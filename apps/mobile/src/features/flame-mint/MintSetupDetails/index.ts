@@ -1,0 +1,1 @@
+export { MintSetupDetails } from './MintSetupDetails';

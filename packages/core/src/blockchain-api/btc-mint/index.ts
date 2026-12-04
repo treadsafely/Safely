@@ -4,7 +4,8 @@ export {
     FLAME_MINT_RESERVE_CHAIN,
     FlameMintCommitmentBuilder,
     deriveFlameMintReserveAddress,
-    type FlameMintCommitmentSpec
+    type FlameMintCommitmentSpec,
+    type MintReserveConsolidation
 } from './flame-mint-commitment-builder';
 export {
     UnspecifiedFlameMintBurnScriptEncoder,

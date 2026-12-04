@@ -3,12 +3,11 @@ import { TouchableOpacity, View } from 'react-native';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useUnistyles } from 'react-native-unistyles';
 
-import { TEST_ID } from '@mobile/shared/constants';
 import { Icon, SwapVertical20 } from '@mobile/shared/ui/Icon';
 import { Text } from '@mobile/shared/ui/Text';
 
 import { styles, useInputAnimatedStyle } from './AmountInput.styles';
-import { MaskedInput, type MaskedInputRef } from '../../../../../modules/safely-masked-input/src';
+import { MaskedInput, type MaskedInputRef } from '../../../../modules/safely-masked-input/src';
 
 export type AmountInputProps = {
     decimals: number;
@@ -25,6 +24,8 @@ export type AmountInputProps = {
     isMax?: boolean;
     placeholder?: string;
     onFocus?: () => void;
+    testID?: string;
+    switchTestID?: string;
 };
 
 export const AmountInput = forwardRef<MaskedInputRef, AmountInputProps>((props, ref) => {
@@ -42,7 +43,9 @@ export const AmountInput = forwardRef<MaskedInputRef, AmountInputProps>((props, 
         currencySymbol,
         isMax,
         placeholder,
-        onFocus
+        onFocus,
+        testID,
+        switchTestID
     } = props;
     const { theme } = useUnistyles();
     const inputRef = useRef<MaskedInputRef | null>(null);
@@ -88,7 +91,7 @@ export const AmountInput = forwardRef<MaskedInputRef, AmountInputProps>((props, 
                                 </Text>
                             )}
                             <MaskedInput
-                                testID={TEST_ID.send.amountInput}
+                                testID={testID}
                                 ref={inputRef}
                                 decimals={decimals}
                                 decimalSeparator={decimalSeparator}
@@ -109,7 +112,7 @@ export const AmountInput = forwardRef<MaskedInputRef, AmountInputProps>((props, 
                         </View>
                         {formattedAlternativeAmount !== null && (
                             <TouchableOpacity
-                                testID={TEST_ID.send.switchAmountMode}
+                                testID={switchTestID}
                                 activeOpacity={0.8}
                                 disabled={!onSwitchFiatMode}
                                 onPress={onSwitchFiatMode}

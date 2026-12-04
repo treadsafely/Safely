@@ -83,8 +83,12 @@ export class BroadcastedBtcTx {
             throw new Error('Transaction is not published');
         }
 
+        return BroadcastedBtcTx.fromBroadcastTemplate(template, template.sendResult.txId);
+    }
+
+    public static fromBroadcastTemplate(template: BtcTransactionTemplate, txId: string) {
         return new BroadcastedBtcTx(
-            template.sendResult.txId,
+            txId,
             Math.floor(Date.now() / 1000),
             template.inputs.map(u => ({
                 txid: u.txid,

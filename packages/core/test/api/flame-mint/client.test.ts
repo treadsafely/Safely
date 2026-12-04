@@ -12,6 +12,7 @@ const commitment = {
     started_at: 1,
     ended_at: null,
     end_reason: null,
+    next_lock_height: 900_144,
     totals: {
         burns_count: 1,
         burned_sats: '9800',

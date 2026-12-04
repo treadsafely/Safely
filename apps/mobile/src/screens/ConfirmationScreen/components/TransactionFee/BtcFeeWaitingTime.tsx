@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Estimation } from '@safely/core';
 import { btcBlockWaitingTimeMinutes } from '@safely/core';
 
-import { TransactionCell } from '../TransactionCell';
+import { TransactionCell } from '@mobile/shared/ui';
 
 export const BtcFeeWaitingTime: FC<{ estimation: Estimation | undefined }> = ({ estimation }) => {
     const { t } = useTranslation();

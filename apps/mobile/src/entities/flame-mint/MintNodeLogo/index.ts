@@ -1,0 +1,1 @@
+export { MintNodeLogo } from './MintNodeLogo';

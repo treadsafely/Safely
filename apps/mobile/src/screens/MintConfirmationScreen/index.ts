@@ -1,0 +1,1 @@
+export { MintConfirmationScreen } from './MintConfirmationScreen';

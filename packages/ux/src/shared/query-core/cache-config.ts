@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { aboutSchema, bootConfigSchema, sCryptoAssetAmount, sCryptoFiatRate } from '@safely/core';
 import { UtxoSchema, UtxoWithOptionalTxSchema } from '@safely/core/api/btc';
 import { FlameUnspentEntrySchema } from '@safely/core/api/flame';
+import { MintScheduleCommitmentsSchema } from '@safely/core/api/flame-mint';
 import { HistoricalPriceSchema } from '@safely/core/api/price';
 
 const sBtcActivityItem = z.object({
@@ -70,6 +71,7 @@ export const cacheSchemas = {
     }),
     bootConfig: bootConfigSchema,
     about: aboutSchema,
+    flameMintCommitments: MintScheduleCommitmentsSchema,
     infiniteActivityData: sInfiniteActivityData,
     sHistoricalPrice: HistoricalPriceSchema,
     sCryptoFiatRate: sCryptoFiatRate

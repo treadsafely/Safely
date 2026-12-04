@@ -74,6 +74,7 @@ export function mintScheduleCommitmentFromApi(
         startedAt: commitment.started_at,
         endedAt: commitment.ended_at,
         endReason: commitment.end_reason,
+        nextLockHeight: commitment.next_lock_height,
         totals: mintTotalsFromApi(commitment.totals)
     };
 }

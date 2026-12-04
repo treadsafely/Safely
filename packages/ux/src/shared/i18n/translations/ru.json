@@ -770,7 +770,8 @@
                 "options": {
                     "editAccount": "Редактировать аккаунт",
                     "addressBook": "Адресная книга",
-                    "notifications": "Уведомления"
+                    "notifications": "Уведомления",
+                    "safety": "Безопасность"
                 }
             },
             "application": {
@@ -784,7 +785,8 @@
                 "title": "Инфо",
                 "options": {
                     "support": "Поддержка",
-                    "legal": "Юридическая информация"
+                    "legal": "Юридическая информация",
+                    "updates": "Обновления"
                 }
             }
         },
@@ -870,7 +872,8 @@
     "tabs": {
         "home": "Главная",
         "updates": "Обновления",
-        "safety": "Безопасность"
+        "safety": "Безопасность",
+        "mint": "Mint Flame"
     },
     "safelyBeta": {
         "title": "Safely",
@@ -1132,5 +1135,118 @@
         "importButton": "Импорт",
         "imported": "Demo-кошелёк импортирован",
         "alreadyImported": "Этот кошелёк уже импортирован"
+    },
+    "mint": {
+        "satsPerFlame": "{{value}} сат/FLM",
+        "perDay": "{{value}} / день",
+        "days_one": "{{count}} день",
+        "days_few": "{{count}} дня",
+        "days_many": "{{count}} дней",
+        "days_other": "{{count}} дня",
+        "until": "до {{date}}",
+        "approximately": "≈ {{value}}",
+        "chart": {
+            "title": "Цена минта"
+        },
+        "status": {
+            "title": "Минтинг",
+            "none": "Не запущен",
+            "active": "Активен",
+            "stopped": "Остановлен",
+            "description": "Каждый день сжигайте заданную сумму BTC и автоматически получайте FLM через выбранный узел. Изменить или остановить можно в любой момент."
+        },
+        "stats": {
+            "minted": "Получено",
+            "averagePrice": "Средняя цена",
+            "currentPrice": "Текущая цена",
+            "burnRate": "Сжигание",
+            "reserve": "Баланс",
+            "lasts": "Баланса хватит на",
+            "node": "Узел"
+        },
+        "actions": {
+            "start": "Запустить",
+            "manage": "Изменить",
+            "stop": "Остановить"
+        },
+        "history": {
+            "title": "История",
+            "empty": "Здесь появятся сжигания и полученные FLM",
+            "item": "Сжигание"
+        },
+        "node": {
+            "fee": "Комиссия {{value}}",
+            "delegators_one": "{{count}} делегат",
+            "delegators_few": "{{count}} делегата",
+            "delegators_many": "{{count}} делегатов",
+            "delegators_other": "{{count}} делегата",
+            "activeSince": "с {{date}}",
+            "minted": "Выпущено {{value}}"
+        },
+        "setup": {
+            "title": {
+                "start": "Mint Flame",
+                "manage": "Настройки Mint Flame"
+            },
+            "subtitle": "Каждый день сжигается заданная сумма BTC, а FLM начисляются автоматически",
+            "amountTitle": "Сумма сжигания",
+            "exceedsReserve": "Превышает баланс {{value}}",
+            "forecastTitle": "Прогноз",
+            "duration": "Баланса хватит на",
+            "expected": "Вы получите",
+            "nodeTitle": "Узел для делегирования",
+            "nodeFooter": "Узел учитывает ваши сжигания при выпуске блоков и начисляет вам за это FLM. <a>Подробнее ›</a>",
+            "perDaySuffix": "{{symbol}} / день",
+            "balance": "Баланс {{value}}",
+            "nodeSheetTitle": "Выберите узел"
+        },
+        "stop": {
+            "title": "Остановить минтинг?",
+            "message": "BTC больше не будет сжигаться. Уже полученные FLM останутся в кошельке.",
+            "cancel": "Отмена",
+            "confirm": "Остановить минтинг"
+        },
+        "confirm": {
+            "title": {
+                "start": "Запустить минтинг",
+                "manage": "Изменить минтинг"
+            },
+            "wallet": "Кошелёк",
+            "node": "Узел",
+            "burnPerDay": "Сжигание в день",
+            "slider": {
+                "start": "Запустить",
+                "manage": "Сохранить",
+                "description": "сдвиньте для подтверждения"
+            },
+            "success": {
+                "start": "Минтинг запущен",
+                "manage": "Минтинг изменён"
+            },
+            "done": "Готово",
+            "nodeFee": "Комиссия узла",
+            "nodeFeeShare": "{{value}} от сжигания"
+        },
+        "setupDetails": {
+            "settings": "Настройки",
+            "results": "Итоги",
+            "burnCount": "Сжиганий",
+            "burned": "Сожжено",
+            "nodeFeePaid": "Удержано узлом",
+            "burnsTitle": "Сжигания",
+            "noBurns": "Сжиганий пока не было. Первое пройдёт в течение суток"
+        },
+        "setups": {
+            "title": "История конфигураций",
+            "active": "Активна",
+            "setupTitle": "Конфигурация №{{index}}",
+            "since": "с {{date}}",
+            "range": "{{from}} – {{to}}",
+            "burns_one": "{{count}} сжигание",
+            "burns_few": "{{count}} сжигания",
+            "burns_many": "{{count}} сжиганий",
+            "burns_other": "{{count}} сжигания",
+            "firstBurnSoon": "первое сжигание в течение суток"
+        }
     }
 }

@@ -1,0 +1,1 @@
+export { MintSetupForm } from './MintSetupForm';

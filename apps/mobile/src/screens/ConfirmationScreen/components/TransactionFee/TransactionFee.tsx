@@ -7,8 +7,8 @@ import { useFiatEquivalent, useNumberFormatter } from '@safely/ux';
 
 import { TEST_ID } from '@mobile/shared/constants';
 import { Text } from '@mobile/shared/ui';
+import { TransactionCell } from '@mobile/shared/ui';
 
-import { TransactionCell } from '../TransactionCell';
 import { styles } from './TransactionFee.styles';
 
 export const TransactionFee: FC<{

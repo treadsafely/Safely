@@ -5,7 +5,8 @@ import type { Estimation } from '@safely/core';
 import { BLOCKCHAIN_NAME, assertUnreachable } from '@safely/core';
 import type { SendFormResult } from '@safely/ux';
 
-import { TransactionCell } from '../TransactionCell';
+import { TransactionCell } from '@mobile/shared/ui';
+
 import { BtcFeeWaitingTime } from '../TransactionFee';
 
 export const ChainRecipientCells: FC<{ form: SendFormResult }> = ({ form }) => {

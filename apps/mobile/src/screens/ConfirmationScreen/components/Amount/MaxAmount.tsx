@@ -5,8 +5,7 @@ import type { CryptoAssetAmount } from '@safely/core';
 import { useFiatEquivalent, useNumberFormatter } from '@safely/ux';
 
 import { Text } from '@mobile/shared/ui';
-
-import { TransactionCell } from '../TransactionCell';
+import { TransactionCell } from '@mobile/shared/ui';
 
 export type MaxAmountProps = {
     amount: CryptoAssetAmount | undefined;

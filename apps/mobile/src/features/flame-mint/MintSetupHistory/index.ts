@@ -1,0 +1,1 @@
+export { MintSetupHistory } from './MintSetupHistory';

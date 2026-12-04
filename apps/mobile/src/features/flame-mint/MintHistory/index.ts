@@ -1,0 +1,1 @@
+export { MintHistory } from './MintHistory';

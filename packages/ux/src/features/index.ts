@@ -10,3 +10,4 @@ export * from './blockchain-send';
 export * from './portfolio-flow';
 export * from './account-flow';
 export * from './portfolio-assets';
+export * from './mint-flow';
