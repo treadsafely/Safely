@@ -58,7 +58,9 @@ Node version comes from `.nvmrc` (`nvm use`); pnpm only (`preinstall` blocks npm
   never does). Store builds are signed only in CI (`.claude/rules/desktop-signing.md`: certificates,
   environment, rulesets, what each job may hold); locally a developer builds `package:mas` with their
   own development identity. When a push or a merge builds and releases which app:
-  `.claude/rules/release.md`
+  `.claude/rules/release.md`. `.github/workflows/desktop-qa-windows.yml` is ahead of the tree: run by
+  hand, it builds a Windows tester package, but only from a branch that carries the `win32` target —
+  on `master` it fails at `make:win32`
 - `packages/web-ui` generates `styled-system/` with `panda codegen`; its `compile`/`lint`/`test`
   scripts run it first, and `pnpm -r run` is topological, so the apps that depend on it build after.
   A standalone run in an app may need `pnpm --filter @safely/web-ui run codegen` first.
