@@ -59,7 +59,9 @@ Node version comes from `.nvmrc` (`nvm use`); pnpm only (`preinstall` blocks npm
   `release/*`) and `desktop-release.yml` (a `release/*` merge into `master`, which also publishes
   the GitHub release `v<desktop version>-desktop`); `desktop-build-windows.yml`, called by
   `desktop-staging.yml` only, builds the unsigned MSIX on a Windows runner and keeps it as a run
-  artifact — the Store signs it, and submissions are by hand for now. Locally a developer builds
+  artifact — the Store signs it, and submissions are by hand for now; `desktop-qa-windows.yml`, run
+  by hand from any branch, builds the package a tester installs instead: development identity,
+  signed with a throwaway certificate that ships in the artifact next to it. Locally a developer builds
   `package:mas` with their own development identity, or `package:win32` on a Windows machine.
   `.claude/rules/desktop-signing.md` has the certificates, the environment, the `release/*` ruleset and what each job
   may hold

@@ -1,0 +1,78 @@
+name: Desktop QA build (Windows)
+
+# A package a tester can install by hand, from any branch: what `make:win32` produces on a
+# developer's Windows machine. It is not the Store package — `desktop-build-windows.yml` builds
+# that one, unsigned and under the Partner Center identity. This one carries the development
+# identity `forge.config.ts` falls back to and the throwaway certificate `electron-windows-msix`
+# creates for it, so it holds no secret and needs no environment: the private key is made on the
+# runner and dies with it, and every run is signed by a new one.
+#
+# Installing it: import the `.cer` from the artifact into Local Machine → Trusted People, then open
+# the `.msix`. A build of the same version does not install over the previous one — remove that
+# first, its data goes with it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `make` in one app does not run web-ui's codegen, and the renderer imports styled-system.
+      - name: Generate styled-system
+        run: pnpm --filter @safely/web-ui run codegen
+
+      # No SAFELY_MSIX_* on purpose: unset, the identity is the development one and the package is
+      # signed with a certificate created here.
+      - name: Make the signed package
+        run: pnpm --filter @safely/desktop run make:win32
+
+      # The maker deletes its scratch folder, the exported certificate included, so the public half
+      # is read back from the package's own signature — which also proves the package is signed.
+      - name: Collect the package and its certificate
+        id: collect
+        run: |
+          $packages = @(Get-ChildItem apps/desktop/out/make/msix -Recurse -Filter *.msix)
+          if ($packages.Count -ne 1) {
+            throw "Expected exactly one .msix, found $($packages.Count)"
+          }
+
+          $signer = (Get-AuthenticodeSignature -FilePath $packages[0].FullName).SignerCertificate
+          if ($null -eq $signer) {
+            throw 'The package carries no signature'
+          }
+
+          $directory = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'package')
+          Copy-Item $packages[0].FullName $directory
+          Export-Certificate -Cert $signer -FilePath (Join-Path $directory 'Safely-Development.cer')
+
+          "directory=$directory" >> $env:GITHUB_OUTPUT
+          "artifact=safely-desktop-qa-msix-$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_OUTPUT
+
+      - name: Store the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.collect.outputs.artifact }}
+          path: ${{ steps.collect.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 7

@@ -9,6 +9,7 @@ paths:
   - 'apps/desktop/windows/**'
   - 'apps/desktop/test/main/store/windows/**'
   - '.github/workflows/desktop-build-windows.yml'
+  - '.github/workflows/desktop-qa-windows.yml'
 ---
 
 # The desktop secret store (Windows)
@@ -403,6 +404,16 @@ local build with a development certificate it creates.
   the identity is Partner Center's, and without it the build could only fail. No upload to the
   Store yet: the first submissions are by hand in Partner Center, to a private audience, then
   package flights.
+- `.github/workflows/desktop-qa-windows.yml` is the tester's build and a different package: run by
+  hand (`workflow_dispatch`) from any branch, no `SAFELY_MSIX_*`, so it carries the development
+  identity and the certificate `electron-windows-msix` creates on the runner. It holds no secret —
+  the private key dies with the runner, and every run has a new one. The maker deletes its scratch
+  folder with the exported `.cer`, so the workflow reads the certificate back from the package's
+  signature and stores it in the artifact next to the `.msix`, kept seven days. A tester imports
+  the `.cer` into Local Machine → Trusted People and then opens the `.msix`; a build of the same
+  version does not install over the previous one, which has to be removed first, data included.
+  GitHub offers a manual run only for a workflow that exists on the default branch, and the branch
+  being built must carry the file too. Not run yet.
 
 ## Not measured yet
 
