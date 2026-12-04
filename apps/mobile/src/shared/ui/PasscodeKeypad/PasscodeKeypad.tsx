@@ -2,6 +2,7 @@ import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
 import { useRef } from 'react';
 import { TextInput, View } from 'react-native';
 
+import { TEST_ID } from '@mobile/shared/constants';
 import type { IconProps } from '@mobile/shared/ui/Icon';
 import { Backspace28, Icon } from '@mobile/shared/ui/Icon';
 import { Text } from '@mobile/shared/ui/Text';
@@ -75,6 +76,7 @@ export const PasscodeKeypad = (props: PasscodeKeypadProps) => {
                     {DIGITS.slice(start, start + 3).map(d => (
                         <TouchableOpacity
                             key={d}
+                            testID={TEST_ID.passcodeKeypad.digit(d)}
                             style={styles.button}
                             onPress={() => handleDigit(d)}
                         >
@@ -93,7 +95,11 @@ export const PasscodeKeypad = (props: PasscodeKeypadProps) => {
                 ) : (
                     <View style={styles.button} />
                 )}
-                <TouchableOpacity style={styles.button} onPress={() => handleDigit('0')}>
+                <TouchableOpacity
+                    testID={TEST_ID.passcodeKeypad.digit('0')}
+                    style={styles.button}
+                    onPress={() => handleDigit('0')}
+                >
                     <Text variant="titleL" color="primary" monospace>
                         0
                     </Text>

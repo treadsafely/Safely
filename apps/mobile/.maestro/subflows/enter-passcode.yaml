@@ -1,21 +1,21 @@
 # Types passcode 1234 on the keypad of the screen with id SCREEN_ID
 # (passcodeVerification.screen or onboardingPasscode.screen).
 # Every flow in the chain assumes this passcode.
+# The digits are tapped by their own ids, not as `text` + `childOf: SCREEN_ID`:
+# on Android SCREEN_ID sits on a plain, non-clickable View, which the
+# accessibility hierarchy dumps with no children (the keypad shows up beside
+# it), so a childOf lookup never finds a digit. SCREEN_ID is only asserted.
 appId: com.safely.wallet
 ---
-- tapOn:
-      text: '1'
-      childOf:
+- extendedWaitUntil:
+      visible:
           id: ${SCREEN_ID}
+      timeout: 10000
 - tapOn:
-      text: '2'
-      childOf:
-          id: ${SCREEN_ID}
+      id: 'passcodeKeypad.digit.1'
 - tapOn:
-      text: '3'
-      childOf:
-          id: ${SCREEN_ID}
+      id: 'passcodeKeypad.digit.2'
 - tapOn:
-      text: '4'
-      childOf:
-          id: ${SCREEN_ID}
+      id: 'passcodeKeypad.digit.3'
+- tapOn:
+      id: 'passcodeKeypad.digit.4'

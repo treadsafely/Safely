@@ -260,10 +260,11 @@ measurement written out in `native-advisories.json`:
 
 - `gson 2.8.6` (`rn-dev`) — the classes ship, but `ExpoLogBoxPackage` returns `emptyList()` unless
   `BuildConfig.DEBUG && BuildConfig.EXPO_UNSTABLE_LOG_BOX`, both false in release.
-- `gson 2.8.6` and `commons-io 1.4` expire **2026-12-02**.
-- `commons-io 1.4` (`runtime`) — nothing calls the vulnerable `FilenameUtils.normalize`. This one
-  does execute, so the entry records the fix rather than dismissing it: force 2.16.1, after release
-  testing of the download, cache and import flows.
+- `gson 2.8.6` expires **2026-12-02**.
+- `commons-io 1.4` (`runtime`, expires **2027-03-04**) — nothing calls the vulnerable
+  `FilenameUtils.normalize`. This one does execute, so the entry records the fix rather than
+  dismissing it: force 2.16.1, after release testing of the download, cache and import flows.
+  expo-file-system drops commons-io only in the SDK 59 canary, so no SDK 56 bump closes it.
 - `guava 33.3.1-android` (`runtime`, via CameraX from `react-native-vision-camera`, expires
   **2027-01-26**) — an OOM on Java deserialization, and the only `ObjectInputStream` in the shipped
   sources reads expo-notifications' own SharedPreferences. Not closed: on Android below 13 another

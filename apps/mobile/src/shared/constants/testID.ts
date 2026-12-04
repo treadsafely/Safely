@@ -88,6 +88,9 @@ export const TEST_ID = {
     passcodeVerification: {
         screen: 'passcodeVerification.screen'
     },
+    passcodeKeypad: {
+        digit: (digit: string) => `passcodeKeypad.digit.${digit}`
+    },
     send: {
         addressInput: 'send.addressInput',
         nextButton: 'send.nextButton',
