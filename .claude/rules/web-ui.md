@@ -101,20 +101,17 @@ align across rows, since `max-content` is resolved over the whole table. A row r
 amount-display preview) is wrapped in that container too, or it collapses into one column.
 
 **A screen region picks its chain from the active portfolio, never from a prop a page guesses.**
-A portfolio has one chain on the web targets — BTC, or Flame for a Demo wallet — so
-`MainContent`, `History`, `ReceiveModal` and `ConfirmStep` read `useActivePortfolioWallets()` /
-`useSendChains()` and branch once; the BTC-only hooks (`useActiveBtcWallet`, `useTotalBalance`,
-`useBtcReceiveInfo`, …) throw on a Demo wallet, so they are called only inside the BTC branch.
+The web targets show one chain per portfolio, BTC whenever the portfolio has it — a testnet
+wallet also holds a Flame account, which has no screen here yet (a chain switcher is the missing
+piece) — so `MainContent`, `History`, `ReceiveModal` and `ConfirmStep` read
+`useActivePortfolioWallets()` / `useSendChains()` and branch once; the BTC-only hooks
+(`useActiveBtcWallet`, `useTotalBalance`, `useBtcReceiveInfo`, …) throw without a BTC chain, so they
+are called only inside the BTC branch.
 The chain-specific pieces are paired: `BtcHistoryTable`/`FlameHistoryTable` over the generic
 `HistoryTable`, `BtcTransactionDetails`/`FlameTransactionDetails` over `TransactionDetailsPanel`,
 with `SelectedActivity` (`features/transaction-details/types.ts`) as the union `MainPage` holds.
 An asset is drawn by `AssetLogo` (`entities/asset`), which knows that Flame has no image and
 renders `FlameLogo` instead — `AssetIcon` alone is for an asset that is known to have one.
-`ImportFlameDevnetWalletModal` (`features/flame-devnet`) is mobile's screen of the same name: the
-app hands it the raw link parameters and a `flow` — `account` imports into the active account,
-`onboarding` hands the phrase back for the first portfolio — and it owns only the markup and the
-trusted-site acknowledgement; the preview, the duplicate check and the import with its toasts are
-`useFlameDevnetImportPreview` / `useFlameDevnetAccountImport` in `@safely/ux`, which mobile reads too.
 
 `AppLayout.Sidebar` itself never scrolls: in `MainSidebar` the wallet list is the scroll container
 (the same shape as the settings sidebar's list), with the title-bar offset above it and the
@@ -190,7 +187,7 @@ closed from outside. The steps _inside_ a flow stay local state: they follow asy
 refs, so a URL cannot own them.
 
 **A flow may live here; a platform-bound one may not.** The slices in
-`features/{add-wallet,wallet,account,contact,sync,ledger,flame-devnet}` hold the controller hooks and the modal switches
+`features/{add-wallet,wallet,account,contact,sync,ledger}` hold the controller hooks and the modal switches
 that drive a scenario — local step state, `@safely/ux` mutations, and the modals of their own slice.
 What a flow here must **not** hold is a decision mobile takes too: which copy a destructive sheet
 shows, what sign-out deletes versus erases, whether an address is already watched, or the order of

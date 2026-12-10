@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { BTC_ASSET, FLAME_ASSET } from '@safely/core';
 import { useNumberFormatter } from '@safely/ux';
 
+export const NO_VALUE = '—';
+
 export function useMintFormat() {
     const formatter = useNumberFormatter();
     const { t } = useTranslation();
@@ -22,10 +24,12 @@ export function useMintFormat() {
                     symbol: FLAME_ASSET.symbol,
                     useGrouping: true
                 }),
-            price: (sats: number) =>
-                t('mint.satsPerFlame', {
-                    value: formatter.formatCrypto(sats, { currencyDisplay: 'none' })
-                }),
+            price: (sats: number | null) =>
+                sats === null
+                    ? NO_VALUE
+                    : t('mint.satsPerFlame', {
+                          value: formatter.formatCrypto(sats, { currencyDisplay: 'none' })
+                      }),
             percent: (value: number) =>
                 formatter.formatCrypto(value, { currencyDisplay: 'none' }) + '%'
         }),

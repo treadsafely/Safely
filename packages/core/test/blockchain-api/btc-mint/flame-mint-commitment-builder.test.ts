@@ -22,7 +22,7 @@ import {
     UnspecifiedFlameMintBurnScriptEncoder
 } from '../../../src/blockchain-api/btc-mint';
 import type { SignableBtcWallet } from '../../../src/entities';
-import { BtcAssetAmount, FlameAssetAmount } from '../../../src/entities/asset';
+import { BtcAssetAmount } from '../../../src/entities/asset';
 import { BtcNetwork, BtcWalletType } from '../../../src/entities/blockchain';
 import type { MintNode } from '../../../src/entities/flame-mint';
 import { BtcKeypairSigner } from '../../../src/entities/signer/btc/btc-keypair-signer';
@@ -135,14 +135,12 @@ function feeRates(
 const node: MintNode = {
     id: 'node-1',
     name: 'Node',
-    emoji: '🔥',
-    accent: 'orange',
-    activeSince: 1,
     commissionBps: 200,
     feeAddress: nodeAddress,
     delegationKey: new Uint8Array(32).fill(1),
-    minted: FlameAssetAmount.fromWeiAmount(0n),
-    delegatorsCount: 0
+    network: BtcNetwork.MAINNET,
+    createdAt: 1,
+    isActive: true
 };
 
 function spec(overrides: Partial<FlameMintCommitmentSpec> = {}): FlameMintCommitmentSpec {

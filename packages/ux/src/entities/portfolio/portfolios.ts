@@ -15,7 +15,6 @@ import type {
     IMnemonicVault,
     ITreeStorage
 } from '@safely/core';
-import { PortfolioFlameDevnet, PortfolioIdFlameDevnet } from '@safely/core';
 import { PortfolioWatchOnlyBtc } from '@safely/core';
 import { PortfolioLedger } from '@safely/core';
 import { PortfolioIdBip39Imported } from '@safely/core';
@@ -88,6 +87,7 @@ export function useGeneratePortfolio() {
     const { data: account } = useActiveAccountQuery();
     const update = useAccountSyncStorageUpdate();
     const logger = useLogger('portfolio');
+    const { storage } = useAppContext();
 
     const errorToast = useErrorToast({
         PortfolioGenerationFailedError: 'importWalletScreen.errors.failedToGenerate'
@@ -128,6 +128,7 @@ export function useGeneratePortfolio() {
                     account.secureSecretEncryptor,
                     params.secureEncryptedStorage
                 ),
+                viewKeyEncryptor: new AccountDataKey(account, storage.sync).encryptor(),
                 id,
                 meta: params.meta
             });
@@ -168,7 +169,8 @@ export function useImportPortfolio() {
     const errorToast = useErrorToast({
         InvalidMnemonicError: 'importWalletScreen.errors.invalidMnemonic'
     });
-    const { deviceInfo } = useAppContext();
+    const { deviceInfo, storage } = useAppContext();
+    const account = useActiveAccount();
     const portfolioLogger = useLogger('portfolio');
     const portfolios = usePortfolios();
 
@@ -192,6 +194,7 @@ export function useImportPortfolio() {
             const portfolio = await PortfolioBip39.createSerializedPortfolio({
                 id,
                 encryptor: secureSecretEncryptor,
+                viewKeyEncryptor: new AccountDataKey(account, storage.sync).encryptor(),
                 mnemonicAccessor,
                 meta,
                 options: {
@@ -259,48 +262,6 @@ export function useReorderPortfolios() {
     return useMutation<void, Error, Portfolio[]>({
         async mutationFn(nextPortfoliosOrder) {
             await update(draft => draft.reorder(nextPortfoliosOrder.map(p => p.jsonArrayId())));
-        }
-    });
-}
-
-export function useImportFlameDevnetPortfolio() {
-    const { mutateAsync: addPortfolio } = useAddPortfolio({ showErrorToast: false });
-    const { mutateAsync: setActivePortfolio } = useSetActivePortfolio();
-    const portfolios = usePortfolios();
-    const account = useActiveAccount();
-    const { storage } = useAppContext();
-    const logger = useLogger('portfolio');
-
-    return useMutation<
-        void,
-        Error,
-        {
-            mnemonicAccessor: IMnemonicAccessor & IMnemonicVault;
-            secureSecretEncryptor: ISecureSecretEncryptor;
-            meta: PortfolioMeta;
-        }
-    >({
-        async mutationFn({ mnemonicAccessor, secureSecretEncryptor, meta }) {
-            logger.info('importing devnet portfolio');
-            const id = PortfolioIdFlameDevnet.create(mnemonicAccessor);
-
-            if (!portfolios.some(p => p.id.isEq(id))) {
-                await addPortfolio(
-                    await PortfolioFlameDevnet.createSerializedPortfolio({
-                        secureSecretEncryptor,
-                        silentSecretEncryptor: new AccountDataKey(
-                            account,
-                            storage.sync
-                        ).encryptor(),
-                        mnemonicAccessor,
-                        meta,
-                        logger
-                    })
-                );
-            }
-
-            await setActivePortfolio({ id });
-            logger.info('devnet portfolio imported', { id });
         }
     });
 }
@@ -417,16 +378,8 @@ type ActivePortfolioEntitiesWatchOnly = {
     portfolio: PortfolioWatchOnly;
 };
 
-type ActivePortfolioEntitiesFlameDevnet = {
-    type: 'flame-devnet';
-    portfolio: PortfolioFlameDevnet;
-};
-
 type ActivePortfolioEntities =
-    | ActivePortfolioEntitiesBip39
-    | ActivePortfolioEntitiesLedger
-    | ActivePortfolioEntitiesWatchOnly
-    | ActivePortfolioEntitiesFlameDevnet;
+    ActivePortfolioEntitiesBip39 | ActivePortfolioEntitiesLedger | ActivePortfolioEntitiesWatchOnly;
 
 export function isDerivableEntities(
     entities: ActivePortfolioEntities
@@ -480,10 +433,6 @@ export function useActivePortfolioEntitiesQuery() {
 
                 if (portfolio.type === PortfolioType.WATCH_ONLY) {
                     return { type: 'watch-only' as const, portfolio };
-                }
-
-                if (portfolio.type === PortfolioType.FLAME_DEVNET) {
-                    return { type: 'flame-devnet' as const, portfolio };
                 }
 
                 const derivationIndex = sActivePortfolioSchema?.derivationIndex;
@@ -818,23 +767,21 @@ function walletsOfEntities(entities: ActivePortfolioEntities): PortfolioWallets 
     switch (entities.type) {
         case 'watch-only':
             return { btc: entities.portfolio.wallet, flame: null };
-        case 'flame-devnet':
-            return { btc: null, flame: resolveFlameWallet(entities.portfolio) };
-        default:
+        case 'ledger':
             return { btc: entities.btcWallet, flame: null };
+        case 'bip39':
+            return { btc: entities.btcWallet, flame: resolveFlameWallet(entities.portfolio) };
+        default:
+            return assertUnreachable(entities);
     }
 }
 
 export function resolveFlameWallet(portfolio: Portfolio): FlameWallet | null {
-    return portfolio.type === PortfolioType.FLAME_DEVNET ? portfolio.flame.wallets[0] : null;
+    return portfolio.type === PortfolioType.BIP39 ? (portfolio.flame?.wallets[0] ?? null) : null;
 }
 
 export function resolvePortfolioWallets(portfolio: Portfolio): PortfolioWallets {
-    if (portfolio.type === PortfolioType.FLAME_DEVNET) {
-        return { btc: null, flame: resolveFlameWallet(portfolio) };
-    }
-
-    return { btc: resolveBtcWallet(portfolio), flame: null };
+    return { btc: resolveBtcWallet(portfolio), flame: resolveFlameWallet(portfolio) };
 }
 
 export function useActivePortfolioWallets(): PortfolioWallets {
@@ -895,15 +842,10 @@ export function findPortfolioMetaByAddress(
             continue;
         }
 
-        if (portfolio.type === PortfolioType.FLAME_DEVNET) {
-            if (resolveFlameWallet(portfolio)?.trackingAddress === address) {
-                return portfolio.meta;
-            }
-
-            continue;
-        }
-
-        if (resolveBtcWallet(portfolio).address === address) {
+        if (
+            resolveBtcWallet(portfolio).address === address ||
+            resolveFlameWallet(portfolio)?.trackingAddress === address
+        ) {
             return portfolio.meta;
         }
     }
@@ -914,10 +856,6 @@ export function findPortfolioMetaByAddress(
 export function resolveBtcWallet(portfolio: Portfolio): BtcWalletReadOnly {
     if (portfolio.type === PortfolioType.WATCH_ONLY) {
         return portfolio.wallet;
-    }
-
-    if (portfolio.type === PortfolioType.FLAME_DEVNET) {
-        throw new Error('BTC wallet unavailable for devnet portfolio');
     }
 
     return portfolio.derivations[0].chains.btc.wallets[0];
@@ -931,7 +869,6 @@ export function isDerivablePortfolio(
         case PortfolioType.LEDGER:
             return true;
         case PortfolioType.WATCH_ONLY:
-        case PortfolioType.FLAME_DEVNET:
             return false;
         default:
             return assertUnreachable(portfolio);
@@ -959,8 +896,6 @@ export function resolveAccountBtcWallets(portfolios: Portfolio[]): BtcWalletRead
                 return resolveBtcWallets(portfolio);
             case PortfolioType.WATCH_ONLY:
                 return [portfolio.wallet];
-            case PortfolioType.FLAME_DEVNET:
-                return [];
             default:
                 return assertUnreachable(portfolio);
         }

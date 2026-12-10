@@ -17,8 +17,7 @@
         "watchOnly": "Watch only",
         "testnet": "Testnet",
         "ledger": "Ledger",
-        "ledgerWallet": "Ledger Wallet {{number}}",
-        "flameDevnet": "Demo"
+        "ledgerWallet": "Ledger Wallet {{number}}"
     },
     "ledgerSign": {
         "retry": "Retry",
@@ -772,8 +771,7 @@
                 "options": {
                     "editAccount": "Edit account",
                     "addressBook": "Address book",
-                    "notifications": "Notifications",
-                    "safety": "Safety"
+                    "notifications": "Notifications"
                 }
             },
             "application": {
@@ -1095,19 +1093,6 @@
             "title": "Selected wallets"
         }
     },
-    "importFlameDevnetWallet": {
-        "title": "Import Demo wallet",
-        "subtitle": "This wallet will be imported to your “{{accountName}}” account.",
-        "subtitleNewAccount": "A new account will be created with this wallet. Next, you will set a passcode.",
-        "walletLabel": "Wallet",
-        "balanceLabel": "Balance",
-        "addressLabel": "Address",
-        "devnetOnly": "This wallet works only on Flame Demo, a test network. Its coins have no real value — never send real funds to it.",
-        "trustedSite": "I came here from the <site>runflame.org</site> website",
-        "importButton": "Import",
-        "imported": "Demo wallet imported",
-        "alreadyImported": "This wallet is already imported"
-    },
     "mint": {
         "satsPerFlame": "{{value}} sats/FLM",
         "perDay": "{{value}} / day",
@@ -1123,7 +1108,9 @@
             "none": "Not started",
             "active": "Active",
             "stopped": "Stopped",
-            "description": "Burn a set amount of BTC every day and receive FLM automatically through a node you choose. You can change or stop it at any time."
+            "description": "Burn a set amount of BTC every day and receive FLM automatically through a node you choose. You can change or stop it at any time.",
+            "unavailable": "Unavailable",
+            "unavailableDescription": "Minting needs a wallet with both Bitcoin and Flame accounts."
         },
         "stats": {
             "minted": "Received",
@@ -1142,14 +1129,12 @@
         "history": {
             "title": "History",
             "empty": "Your burns and the FLM you receive will appear here",
-            "item": "Burn"
+            "item": "Burn",
+            "loadMore": "Show more"
         },
         "node": {
             "fee": "Fee {{value}}",
-            "delegators_one": "{{count}} delegator",
-            "delegators_other": "{{count}} delegators",
-            "activeSince": "since {{date}}",
-            "minted": "{{value}} minted"
+            "feeTo": "Fee to {{address}}"
         },
         "setup": {
             "title": {
@@ -1166,7 +1151,9 @@
             "nodeFooter": "The node uses your burns when it produces blocks and credits you FLM in return. <a>Learn more ›</a>",
             "perDaySuffix": "{{symbol}} / day",
             "balance": "Balance {{value}}",
-            "nodeSheetTitle": "Choose a node"
+            "nodeSheetTitle": "Choose a node",
+            "addNode": "Add node",
+            "addNodeDescription": "Add the node you want to delegate your burns to"
         },
         "stop": {
             "title": "Stop minting?",
@@ -1213,6 +1200,45 @@
             "burns_one": "{{count}} burn",
             "burns_other": "{{count}} burns",
             "firstBurnSoon": "first burn within a day"
+        },
+        "addNode": {
+            "title": "Add node",
+            "reviewTitle": "Check the node",
+            "reviewSubtitle": "Make sure these details match the ones the node operator published. Your burns and node fees will go by them.",
+            "name": "Name",
+            "namePlaceholder": "Node name",
+            "delegationKey": "Delegation key",
+            "delegationKeyPlaceholder": "Hex key",
+            "feeAddress": "Fee address",
+            "feeAddressPlaceholder": "Bitcoin address",
+            "commission": "Node fee",
+            "commissionPlaceholder": "0",
+            "commissionDescription": "Share of every burn paid to the node, in percent",
+            "confirm": "Add node"
+        },
+        "errors": {
+            "insufficientFunds": "Not enough BTC to fund the burns",
+            "rejected": "The mint service declined this setup. Check the node details and try again.",
+            "unavailable": "Minting is not available right now"
+        },
+        "removeNode": {
+            "title": "Remove {{name}}?",
+            "message": "The node disappears from the list. Your past setups keep showing it, and adding it again brings it back.",
+            "slider": {
+                "label": "Remove",
+                "description": "slide right to confirm"
+            },
+            "cancel": "Cancel",
+            "hint": "Press and hold a node to remove it"
+        }
+    },
+    "mintNodeForm": {
+        "errors": {
+            "invalidDelegationKey": "Enter the key as hex",
+            "alreadyAdded": "This node is already in your list",
+            "invalidFeeAddress": "Invalid Bitcoin address",
+            "wrongNetwork": "This address belongs to another Bitcoin network",
+            "invalidCommission": "Enter a value from 0 to 100"
         }
     }
 }

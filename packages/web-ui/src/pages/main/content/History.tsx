@@ -24,11 +24,11 @@ export const History: FC<HistoryProps> = props => {
         onNewActivity
     } = props;
 
-    if (wallets.flame !== null) {
+    if (wallets.btc !== null) {
         return (
-            <FlameHistoryTable
+            <BtcHistoryTable
                 selectedActivityKey={selectedActivityKey}
-                onSelectActivity={onSelectFlameActivity}
+                onSelectActivity={onSelectBtcActivity}
                 onReceive={onReceive}
                 onNewActivity={onNewActivity}
             />
@@ -36,9 +36,9 @@ export const History: FC<HistoryProps> = props => {
     }
 
     return (
-        <BtcHistoryTable
+        <FlameHistoryTable
             selectedActivityKey={selectedActivityKey}
-            onSelectActivity={onSelectBtcActivity}
+            onSelectActivity={onSelectFlameActivity}
             onReceive={onReceive}
             onNewActivity={onNewActivity}
         />

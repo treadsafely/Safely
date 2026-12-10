@@ -144,9 +144,7 @@ export const Subtitle = () => {
                                 </Badge>
                             </Pressable>
                         )}
-                        {networkBadge && (
-                            <NetworkBadge badge={networkBadge} neutralType="warning" />
-                        )}
+                        {networkBadge && <NetworkBadge badge={networkBadge} type="warning" />}
                         {ledgerIndex !== undefined && (
                             <>
                                 <Badge>{String(ledgerIndex + 1)}</Badge>

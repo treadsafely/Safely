@@ -18,25 +18,6 @@ export const MintPriceChartSchema = z.object({
     prices: z.array(z.tuple([TimestampMs, z.number().nonnegative()]))
 });
 
-export const MintNodeAccentSchema = z.enum(['red', 'aquamarine', 'purple', 'orange']);
-
-export const MintNodeSchema = z.object({
-    id: z.string().min(1),
-    name: z.string(),
-    emoji: z.string(),
-    accent: MintNodeAccentSchema.catch('orange'),
-    active_since: TimestampMs,
-    commission_bps: z.number().int().min(0).max(10_000),
-    fee_address: z.string().min(1),
-    delegation_key: Hex,
-    minted_flm: Sats,
-    delegators_count: z.number().int().nonnegative()
-});
-
-export const MintNodesSchema = z.object({
-    nodes: z.array(MintNodeSchema)
-});
-
 export const MintPlanSchema = z.object({
     node_id: z.string(),
     flame_address: z.string(),
@@ -127,9 +108,6 @@ export interface GetMintBurnsParams {
 
 export type MintApiCurrentPrice = z.infer<typeof MintCurrentPriceSchema>;
 export type MintApiPriceChart = z.infer<typeof MintPriceChartSchema>;
-export type MintApiNodeAccent = z.infer<typeof MintNodeAccentSchema>;
-export type MintApiNode = z.infer<typeof MintNodeSchema>;
-export type MintApiNodes = z.infer<typeof MintNodesSchema>;
 export type MintApiPlan = z.infer<typeof MintPlanSchema>;
 export type MintApiSignedTx = z.infer<typeof MintSignedTxSchema>;
 export type MintApiCommitmentTx = z.infer<typeof MintCommitmentTxSchema>;

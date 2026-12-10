@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { mintMockStore } from '@mobile/entities/flame-mint';
+import { useToast } from '@safely/ux';
+
+import { resolveMintErrorKey, useStopActiveMint } from '@mobile/features/flame-mint';
 import { BottomSheetScreen } from '@mobile/shared/navigation';
 import { Button, Text, useBottomSheet } from '@mobile/shared/ui';
 
@@ -10,10 +12,16 @@ import { styles } from './StopMintSheet.styles';
 const StopMintContent = () => {
     const { t } = useTranslation();
     const { close } = useBottomSheet();
+    const toast = useToast();
+    const { stop, isPending } = useStopActiveMint();
 
-    const handleStop = () => {
-        mintMockStore.stop();
-        close();
+    const handleStop = async () => {
+        try {
+            await stop();
+            close();
+        } catch (error) {
+            toast({ message: t(resolveMintErrorKey(error)) });
+        }
     };
 
     return (
@@ -27,10 +35,16 @@ const StopMintContent = () => {
                 </Text>
             </View>
             <View style={styles.footer}>
-                <Button type="destructive" size="large" onPress={handleStop}>
+                <Button
+                    type="destructive"
+                    size="large"
+                    isLoading={isPending}
+                    disabled={isPending}
+                    onPress={() => void handleStop()}
+                >
                     {t('mint.stop.confirm')}
                 </Button>
-                <Button type="secondary" size="large" onPress={close}>
+                <Button type="secondary" size="large" disabled={isPending} onPress={close}>
                     {t('mint.stop.cancel')}
                 </Button>
             </View>

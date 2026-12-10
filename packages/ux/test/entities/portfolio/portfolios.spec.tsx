@@ -113,6 +113,7 @@ async function makeImportedPortfolio(
     const serialized = await PortfolioBip39.createSerializedPortfolio({
         id,
         encryptor,
+        viewKeyEncryptor: new MockSilentSecretEncryptor(),
         mnemonicAccessor: accessor,
         meta: { name, icon: PortfolioIdBip39Imported.getFallbackEmoji(accessor) }
     });
@@ -138,6 +139,7 @@ async function makeDerivedPortfolio(
     const serialized = await PortfolioBip39.createSerializedPortfolio({
         id,
         encryptor: new BaseSecureSecretEncryptor(account.secureSecretEncryptor, storage),
+        viewKeyEncryptor: new MockSilentSecretEncryptor(),
         mnemonicAccessor: accessor,
         meta: { name, icon: PortfolioIdBip39MasterKeyDerived.getFallbackEmoji(accessor) }
     });

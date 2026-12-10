@@ -1,25 +1,30 @@
 import type {
-    MintApiNodeAccent,
     MintApiScheduleCommitmentEndReason,
     MintApiScheduleCommitmentStatus
 } from '../../api/flame-mint';
 import type { BtcAsset, CryptoAssetAmount, FlameAsset } from '../asset';
+import type { BtcNetwork } from '../blockchain/btc';
 
 export type MintCurrentPrice = {
     satsPerFlame: number | null;
 };
 
+export type MintNodeInput = {
+    name: string;
+    delegationKey: string;
+    feeAddress: string;
+    commissionBps: number;
+};
+
 export type MintNode = {
     id: string;
     name: string;
-    emoji: string;
-    accent: MintApiNodeAccent;
-    activeSince: number;
-    commissionBps: number;
-    feeAddress: string;
     delegationKey: Uint8Array;
-    minted: CryptoAssetAmount<FlameAsset>;
-    delegatorsCount: number;
+    feeAddress: string;
+    commissionBps: number;
+    network: BtcNetwork;
+    createdAt: number;
+    isActive: boolean;
 };
 
 export type MintPlan = {

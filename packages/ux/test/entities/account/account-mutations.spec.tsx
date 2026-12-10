@@ -278,8 +278,8 @@ describe('useCreateAccount (add)', () => {
         expect(nextInfoSet?.[1]).toEqual({ index: 0, emoji: expect.any(String) });
     });
 
-    it('with firstPortfolio flameDevnet seeds a devnet portfolio at deriving index 0', async () => {
-        const newAccount = createMockSyncAccount({ accountId: 'devnet-account' });
+    it('with a testnet firstPortfolio adds its Flame account', async () => {
+        const newAccount = createMockSyncAccount({ accountId: 'testnet-account' });
         const factory = createFactoryStub({
             createSyncAccount: vi.fn(async () => newAccount)
         });
@@ -308,23 +308,24 @@ describe('useCreateAccount (add)', () => {
                     typeof result.current.mutateAsync
                 >[0]['secureEncryptedStorage'],
                 firstPortfolio: {
-                    kind: 'flameDevnet',
-                    mnemonicAccessor: new MnemonicResource(mnemonic)
-                },
-                firstPortfolioName: 'Flame demo'
+                    kind: 'imported',
+                    mnemonicAccessor: new MnemonicResource(mnemonic),
+                    networkType: PortfolioNetworkType.TESTNET
+                }
             });
         });
 
         const recorder = newAccount.transactions[0];
 
         const portfoliosSet = recorder.set.mock.calls.find(c => c[0] === 'portfolios');
-        const portfolios = portfoliosSet?.[1] as Array<{ type: string; meta: { name: string } }>;
+        const portfolios = portfoliosSet?.[1] as Array<{ type: string; flame: unknown }>;
         expect(portfolios).toHaveLength(1);
-        expect(portfolios[0].type).toBe(PortfolioType.FLAME_DEVNET);
-        expect(portfolios[0].meta.name).toBe('Flame demo');
-
-        const nextInfoSet = recorder.set.mock.calls.find(c => c[0] === 'nextDerivingPortfolioInfo');
-        expect(nextInfoSet?.[1]).toEqual({ index: 0, emoji: expect.any(String) });
+        expect(portfolios[0].type).toBe(PortfolioType.BIP39);
+        expect(portfolios[0].flame).toMatchObject({
+            receivingAddress: 't1trackingi1encryption',
+            trackingAddress: 't1tracking',
+            predicate: '010203'
+        });
     });
 
     it('with firstPortfolio watchOnly seeds a watch-only portfolio at deriving index 0', async () => {

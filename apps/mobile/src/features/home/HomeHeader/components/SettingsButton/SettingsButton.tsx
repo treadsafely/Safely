@@ -7,7 +7,7 @@ import { styles } from './SettingsButton.styles';
 
 export const SettingsButton = () => {
     const indicators = useSettingsIndicators();
-    const tone = indicators.safety ?? indicators.updates;
+    const tone = indicators.updates;
 
     return (
         <View>

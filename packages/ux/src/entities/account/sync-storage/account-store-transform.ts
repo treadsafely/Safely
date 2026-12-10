@@ -66,6 +66,10 @@ export class AccountStoreTransform {
                 return this.notifications(
                     json as SyncedStorageSchema['notifications']
                 ) as AccountStoreData[K];
+            case 'mintNodes':
+                return this.mintNodes(
+                    json as SyncedStorageSchema['mintNodes']
+                ) as AccountStoreData[K];
             default:
                 assertUnreachable(key);
         }
@@ -89,7 +93,8 @@ export class AccountStoreTransform {
                 raw.nextDerivingPortfolioInfo
             ),
             amountDisplay: this.amountDisplay(raw.amountDisplay),
-            notifications: this.notifications(raw.notifications)
+            notifications: this.notifications(raw.notifications),
+            mintNodes: this.mintNodes(raw.mintNodes)
         };
     }
 
@@ -159,6 +164,10 @@ export class AccountStoreTransform {
     private notifications(
         json: SyncedStorageSchema['notifications']
     ): AccountStoreData['notifications'] {
+        return json;
+    }
+
+    private mintNodes(json: SyncedStorageSchema['mintNodes']): AccountStoreData['mintNodes'] {
         return json;
     }
 

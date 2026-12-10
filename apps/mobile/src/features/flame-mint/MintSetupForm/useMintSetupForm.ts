@@ -6,12 +6,13 @@ import {
     useActiveFiat,
     useAppContext,
     useMainnetRate,
+    useMintNodes,
     useNumberFormatter
 } from '@safely/ux';
 
 import {
-    DEFAULT_MINT_NODE_ID,
     forecastMint,
+    mintNodeCommissionPercent,
     useFlameMint,
     useMintFormat
 } from '@mobile/entities/flame-mint';
@@ -25,8 +26,13 @@ function roundToStep(value: number): number {
     return Math.round(value / SLIDER_STEP_BTC) * SLIDER_STEP_BTC;
 }
 
+function sliderProgressOf(amount: number, max: number): number {
+    return max > 0 ? Math.sqrt(Math.min(amount / max, 1)) : 0;
+}
+
 export function useMintSetupForm() {
     const mint = useFlameMint();
+    const nodes = useMintNodes();
     const format = useMintFormat();
     const formatter = useNumberFormatter();
     const { numberFormatLocale } = useAppContext();
@@ -34,11 +40,11 @@ export function useMintSetupForm() {
     const rate = useMainnetRate(BTC_ASSET).data?.value.toNumber() ?? null;
 
     const initialBurnPerDay =
-        mint.plan?.burnPerDayBtc ?? roundToStep(mint.reserveBtc * DEFAULT_RESERVE_SHARE);
+        mint.plan?.burnPerDayBtc ?? roundToStep(mint.availableBtc * DEFAULT_RESERVE_SHARE);
 
     const [inputType, setInputType] = useState<MintAmountInputType>('crypto');
     const [amountText, setAmountText] = useState(() => format.btcNumber(initialBurnPerDay));
-    const [nodeId, setNodeId] = useState(mint.plan?.nodeId ?? DEFAULT_MINT_NODE_ID);
+    const [nodeId, setNodeId] = useState(mint.plan?.nodeId ?? null);
 
     const isFiat = inputType === 'fiat' && rate !== null;
     const decimals = resolveAmountDecimals(isFiat ? 'fiat' : 'crypto', undefined);
@@ -54,17 +60,17 @@ export function useMintSetupForm() {
     const inputAmount = parseAmount(amountText, decimals);
     const burnPerDayBtc = isFiat ? inputAmount / rate : inputAmount;
 
-    const node = mint.nodes.find(item => item.id === nodeId) ?? mint.nodes[0];
-    const maxAmount = mint.reserveBtc;
+    const node = nodes.find(item => item.id === nodeId) ?? nodes.at(0) ?? null;
+    const maxAmount = mint.availableBtc;
     const exceedsReserve = burnPerDayBtc > maxAmount;
 
     const forecast = exceedsReserve
         ? null
         : forecastMint({
-              reserveBtc: mint.reserveBtc,
+              reserveBtc: maxAmount,
               burnPerDayBtc,
               priceSats: mint.currentPriceSats,
-              commissionPercent: node.commissionPercent,
+              commissionPercent: mintNodeCommissionPercent(node ?? undefined),
               now: Date.now()
           });
 
@@ -105,7 +111,7 @@ export function useMintSetupForm() {
                       setInputType(next);
                       setAmountText(textFor(burnPerDayBtc, next));
                   },
-        sliderProgress: Math.sqrt(Math.min(burnPerDayBtc / maxAmount, 1)),
+        sliderProgress: sliderProgressOf(burnPerDayBtc, maxAmount),
         setSliderProgress: (progress: number) =>
             setAmountText(textFor(roundToStep(maxAmount * progress * progress), inputType)),
         maxAmount,
@@ -113,7 +119,7 @@ export function useMintSetupForm() {
         forecast,
         node,
         setNodeId,
-        canSubmit: forecast !== null && forecast.days > 0,
-        plan: { burnPerDayBtc, nodeId: node.id }
+        canSubmit: node !== null && forecast !== null && forecast.days > 0,
+        plan: node ? { burnPerDayBtc, nodeId: node.id } : null
     };
 }

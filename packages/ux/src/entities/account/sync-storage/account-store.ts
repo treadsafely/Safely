@@ -8,6 +8,7 @@ import type {
     SDevicesMeta,
     SDevicesArchive,
     SDevicesSyncState,
+    SMintNodes,
     SNextDerivingPortfolioInfo,
     SNotifications
 } from '@safely/sync-storage';
@@ -24,6 +25,7 @@ export type AccountStoreData = {
     nextDerivingPortfolioInfo: SNextDerivingPortfolioInfo;
     amountDisplay: SAmountDisplay;
     notifications: SNotifications;
+    mintNodes: SMintNodes;
 };
 
 export const SYNCED_SLOT_KEYS = [
@@ -36,7 +38,8 @@ export const SYNCED_SLOT_KEYS = [
     'devicesArchive',
     'nextDerivingPortfolioInfo',
     'amountDisplay',
-    'notifications'
+    'notifications',
+    'mintNodes'
 ] as const satisfies readonly (keyof Omit<AccountStoreData, 'accountId'>)[];
 
 export type SyncedSlotKey = (typeof SYNCED_SLOT_KEYS)[number];

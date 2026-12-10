@@ -53,7 +53,7 @@ function makeBtcTestnetInput(opts: Parameters<typeof makeMockInput>[0] = {}) {
     });
 }
 
-describe('sendFormMachine — devnet wallet', () => {
+describe('sendFormMachine — wallet with a Flame account', () => {
     it('picks FLM on the amount step for a Flame address and switches to crypto input', () => {
         const actor = startActor(makeFlameInput());
         actor.send({ type: 'SET_RECIPIENT', value: FLAME_ADDRESS });

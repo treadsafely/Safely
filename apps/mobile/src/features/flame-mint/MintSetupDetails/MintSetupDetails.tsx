@@ -2,14 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { FLAME_ASSET, SPACE } from '@safely/core';
+import { useMintNodeList } from '@safely/ux';
 
 import { AssetLogo } from '@mobile/entities/asset';
 import {
     MintNodeLogo,
-    summarizeMintSetup,
-    useFlameMint,
     useMintFormat,
-    type MintSetup
+    useMintHistory,
+    type MintSetup,
+    mintNodeCommissionPercent
 } from '@mobile/entities/flame-mint';
 import { List, TableCell, Text } from '@mobile/shared/ui';
 
@@ -24,13 +25,13 @@ type MintSetupDetailsProps = {
 export const MintSetupDetails = (props: MintSetupDetailsProps) => {
     const { setup } = props;
     const { t } = useTranslation();
-    const mint = useFlameMint();
+    const nodes = useMintNodeList();
     const format = useMintFormat();
+    const burns = useMintHistory(setup.id);
 
-    const node = mint.nodes.find(item => item.id === setup.plan.nodeId);
-    const commissionPercent = node?.commissionPercent ?? 0;
-    const summary = summarizeMintSetup(setup, mint.history, commissionPercent);
-    const burns = mint.history.filter(entry => entry.setupId === setup.id);
+    const node = nodes.find(item => item.id === setup.plan.nodeId);
+    const commissionPercent = mintNodeCommissionPercent(node);
+    const { summary } = setup;
 
     return (
         <>
@@ -97,25 +98,26 @@ export const MintSetupDetails = (props: MintSetupDetailsProps) => {
                     />
                     <Row
                         label={t('mint.stats.averagePrice')}
-                        value={
-                            summary.averagePriceSats === null
-                                ? '—'
-                                : format.price(summary.averagePriceSats)
-                        }
+                        value={format.price(summary.averagePriceSats)}
                     />
                 </List.Group>
             </List>
 
             <View style={styles.list}>
                 <List.Title>{t('mint.setupDetails.burnsTitle')}</List.Title>
-                {burns.length === 0 ? (
+                {burns.entries.length === 0 && !burns.isLoading ? (
                     <View style={styles.empty}>
                         <Text variant="bodyM" color="tertiary" textAlign="center">
                             {t('mint.setupDetails.noBurns')}
                         </Text>
                     </View>
                 ) : (
-                    <MintBurnList entries={burns} />
+                    <MintBurnList
+                        entries={burns.entries}
+                        hasMore={burns.hasNextPage}
+                        isLoadingMore={burns.isFetchingNextPage}
+                        onLoadMore={burns.fetchNextPage}
+                    />
                 )}
             </View>
         </>

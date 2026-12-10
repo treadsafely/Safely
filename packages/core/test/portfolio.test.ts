@@ -50,6 +50,7 @@ async function createBip39Portfolio(
     const serialized = await PortfolioBip39.createSerializedPortfolio({
         id,
         encryptor,
+        viewKeyEncryptor: new MockSilentSecretEncryptor(),
         mnemonicAccessor: accessor,
         meta: {
             name: options.meta.name,

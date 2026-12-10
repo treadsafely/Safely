@@ -14,7 +14,6 @@ import { NotificationsScreen } from '@mobile/screens/NotificationsScreen';
 import { NotificationsTransactionsScreen } from '@mobile/screens/NotificationsTransactionsScreen';
 import { NotificationsWalletsScreen } from '@mobile/screens/NotificationsWalletsScreen';
 import { SafelyBetaScreen } from '@mobile/screens/SafelyBetaScreen';
-import { SafetyScreen } from '@mobile/screens/SafetyScreen';
 import { SecurityScreen } from '@mobile/screens/SecurityScreen';
 import { SettingsScreen } from '@mobile/screens/SettingsScreen';
 import { WalletSettingsScreen } from '@mobile/screens/WalletSettingsScreen';
@@ -29,7 +28,6 @@ export const SettingsStack = createNativeStackNavigator({
                 LanguageModal: LanguageScreen,
                 LegalModal: LegalScreen,
                 SecurityModal: SecurityScreen,
-                SafetyModal: SafetyScreen,
                 UpdatesModal: {
                     screen: SafelyBetaScreen,
                     linking: {

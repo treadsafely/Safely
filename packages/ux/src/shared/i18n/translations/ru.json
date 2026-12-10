@@ -17,8 +17,7 @@
         "watchOnly": "Просмотр",
         "testnet": "Testnet",
         "ledger": "Ledger",
-        "ledgerWallet": "Кошелёк Ledger {{number}}",
-        "flameDevnet": "Demo"
+        "ledgerWallet": "Кошелёк Ledger {{number}}"
     },
     "walletAlreadyAdded": {
         "title": "Вы уже добавили этот кошелёк как {{name}}",
@@ -770,8 +769,7 @@
                 "options": {
                     "editAccount": "Редактировать аккаунт",
                     "addressBook": "Адресная книга",
-                    "notifications": "Уведомления",
-                    "safety": "Безопасность"
+                    "notifications": "Уведомления"
                 }
             },
             "application": {
@@ -1123,19 +1121,6 @@
             "title": "Выбранные кошельки"
         }
     },
-    "importFlameDevnetWallet": {
-        "title": "Импорт Demo-кошелька",
-        "subtitle": "Этот кошелёк будет импортирован в ваш аккаунт «{{accountName}}».",
-        "subtitleNewAccount": "С этим кошельком будет создан новый аккаунт. Затем нужно будет задать код-пароль.",
-        "walletLabel": "Кошелёк",
-        "balanceLabel": "Баланс",
-        "addressLabel": "Адрес",
-        "devnetOnly": "Этот кошелёк работает только во Flame Demo — тестовой сети. Его монеты не имеют реальной ценности, никогда не отправляйте на него настоящие средства.",
-        "trustedSite": "Ссылка открыта с сайта <site>runflame.org</site>",
-        "importButton": "Импорт",
-        "imported": "Demo-кошелёк импортирован",
-        "alreadyImported": "Этот кошелёк уже импортирован"
-    },
     "mint": {
         "satsPerFlame": "{{value}} сат/FLM",
         "perDay": "{{value}} / день",
@@ -1153,7 +1138,9 @@
             "none": "Не запущен",
             "active": "Активен",
             "stopped": "Остановлен",
-            "description": "Каждый день сжигайте заданную сумму BTC и автоматически получайте FLM через выбранный узел. Изменить или остановить можно в любой момент."
+            "description": "Каждый день сжигайте заданную сумму BTC и автоматически получайте FLM через выбранный узел. Изменить или остановить можно в любой момент.",
+            "unavailable": "Недоступен",
+            "unavailableDescription": "Для минтинга нужен кошелёк, в котором есть и Bitcoin, и Flame."
         },
         "stats": {
             "minted": "Получено",
@@ -1172,16 +1159,12 @@
         "history": {
             "title": "История",
             "empty": "Здесь появятся сжигания и полученные FLM",
-            "item": "Сжигание"
+            "item": "Сжигание",
+            "loadMore": "Показать ещё"
         },
         "node": {
             "fee": "Комиссия {{value}}",
-            "delegators_one": "{{count}} делегат",
-            "delegators_few": "{{count}} делегата",
-            "delegators_many": "{{count}} делегатов",
-            "delegators_other": "{{count}} делегата",
-            "activeSince": "с {{date}}",
-            "minted": "Выпущено {{value}}"
+            "feeTo": "Комиссия на {{address}}"
         },
         "setup": {
             "title": {
@@ -1198,7 +1181,9 @@
             "nodeFooter": "Узел учитывает ваши сжигания при выпуске блоков и начисляет вам за это FLM. <a>Подробнее ›</a>",
             "perDaySuffix": "{{symbol}} / день",
             "balance": "Баланс {{value}}",
-            "nodeSheetTitle": "Выберите узел"
+            "nodeSheetTitle": "Выберите узел",
+            "addNode": "Добавить узел",
+            "addNodeDescription": "Добавьте узел, которому хотите делегировать сжигания"
         },
         "stop": {
             "title": "Остановить минтинг?",
@@ -1247,6 +1232,45 @@
             "burns_many": "{{count}} сжиганий",
             "burns_other": "{{count}} сжигания",
             "firstBurnSoon": "первое сжигание в течение суток"
+        },
+        "addNode": {
+            "title": "Добавить узел",
+            "reviewTitle": "Проверьте узел",
+            "reviewSubtitle": "Убедитесь, что данные совпадают с опубликованными оператором узла. По ним будут идти сжигания и комиссия узлу.",
+            "name": "Название",
+            "namePlaceholder": "Название узла",
+            "delegationKey": "Ключ делегирования",
+            "delegationKeyPlaceholder": "Ключ в hex",
+            "feeAddress": "Адрес комиссии",
+            "feeAddressPlaceholder": "Bitcoin-адрес",
+            "commission": "Комиссия узла",
+            "commissionPlaceholder": "0",
+            "commissionDescription": "Доля каждого сжигания, которую получает узел, в процентах",
+            "confirm": "Добавить узел"
+        },
+        "errors": {
+            "insufficientFunds": "Недостаточно BTC для сжиганий",
+            "rejected": "Сервис минтинга отклонил настройку. Проверьте данные узла и попробуйте снова.",
+            "unavailable": "Минтинг сейчас недоступен"
+        },
+        "removeNode": {
+            "title": "Удалить {{name}}?",
+            "message": "Узел пропадёт из списка. В прошлых настройках он останется, а при повторном добавлении вернётся.",
+            "slider": {
+                "label": "Удалить",
+                "description": "сдвиньте вправо для подтверждения"
+            },
+            "cancel": "Отмена",
+            "hint": "Чтобы удалить узел, нажмите на него и удерживайте"
+        }
+    },
+    "mintNodeForm": {
+        "errors": {
+            "invalidDelegationKey": "Введите ключ в hex",
+            "alreadyAdded": "Этот узел уже есть в списке",
+            "invalidFeeAddress": "Некорректный Bitcoin-адрес",
+            "wrongNetwork": "Адрес из другой сети Bitcoin",
+            "invalidCommission": "Введите значение от 0 до 100"
         }
     }
 }

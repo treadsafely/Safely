@@ -1,12 +1,24 @@
 export { flameMintKeys } from './keys';
-export { useActiveFlameMintApi, useActiveMintWallet, type ActiveMintWallet } from './api';
+export {
+    useActiveFlameMintApi,
+    useActiveMintWallet,
+    useIsMintAvailable,
+    type ActiveMintWallet
+} from './api';
 export {
     useMintBurnsQuery,
     useMintCommitmentsQuery,
     useMintCurrentPriceQuery,
-    useMintNodesQuery,
     useMintPriceChartQuery
 } from './queries';
+export {
+    MintNodeAlreadyAddedError,
+    useAddMintNode,
+    useMintNodeList,
+    useMintNodes,
+    useMintNodesNetwork,
+    useRemoveMintNode
+} from './nodes';
 export {
     resolveActiveMintCommitment,
     resolveMintStatus,

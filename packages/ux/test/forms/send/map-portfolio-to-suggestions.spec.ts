@@ -21,7 +21,8 @@ const bip39 = {
     type: PortfolioType.BIP39,
     id: id('p'),
     meta: { name: 'Main', icon: { type: 'emoji', value: '🙂' } },
-    getDerivations: () => [derivation(0)]
+    getDerivations: () => [derivation(0)],
+    flame: null
 } as unknown as Portfolio;
 
 const watchOnly = {
@@ -31,26 +32,29 @@ const watchOnly = {
     wallet: { address: 'bc1-watch' }
 } as unknown as Portfolio;
 
-const devnet = {
-    type: PortfolioType.FLAME_DEVNET,
-    id: id('dev'),
-    meta: { name: 'Devnet', icon: { type: 'emoji', value: '🔥' } },
-    flame: { wallets: [{ receivingAddress: 't1-dev' }] }
+const testnet = {
+    type: PortfolioType.BIP39,
+    id: id('test'),
+    meta: { name: 'Testnet', icon: { type: 'emoji', value: '🔥' } },
+    getDerivations: () => [derivation(1)],
+    flame: { wallets: [{ receivingAddress: 't1-test' }] }
 } as unknown as Portfolio;
 
 const name = (n: number) => `Wallet ${n}`;
 
 describe('mapPortfolioToSuggestions', () => {
-    it('suggests BTC addresses and no devnet wallet by default', () => {
+    it('suggests BTC addresses by default, a testnet wallet included', () => {
         expect(mapPortfolioToSuggestions(bip39, undefined, name).map(s => s.address)).toEqual([
             'bc1-0'
         ]);
-        expect(mapPortfolioToSuggestions(devnet, undefined, name)).toEqual([]);
+        expect(mapPortfolioToSuggestions(testnet, undefined, name).map(s => s.address)).toEqual([
+            'bc1-1'
+        ]);
     });
 
-    it('suggests only devnet wallets for Flame', () => {
-        expect(mapPortfolioToSuggestions(devnet, undefined, name, BLOCKCHAIN_NAME.FLAME)).toEqual([
-            { id: 'dev', address: 't1-dev', meta: devnet.meta }
+    it('suggests only wallets with a Flame account for Flame', () => {
+        expect(mapPortfolioToSuggestions(testnet, undefined, name, BLOCKCHAIN_NAME.FLAME)).toEqual([
+            { id: 'test', address: 't1-test', meta: testnet.meta }
         ]);
         expect(mapPortfolioToSuggestions(bip39, undefined, name, BLOCKCHAIN_NAME.FLAME)).toEqual(
             []
@@ -60,11 +64,11 @@ describe('mapPortfolioToSuggestions', () => {
         ).toEqual([]);
     });
 
-    it('does not suggest the active devnet wallet to itself', () => {
+    it('does not suggest the active Flame wallet to itself', () => {
         expect(
             mapPortfolioToSuggestions(
-                devnet,
-                { portfolioId: devnet.id },
+                testnet,
+                { portfolioId: testnet.id },
                 name,
                 BLOCKCHAIN_NAME.FLAME
             )

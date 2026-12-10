@@ -1,9 +1,8 @@
 import type { LinkingOptions, ParamListBase } from '@react-navigation/native';
-import { getStateFromPath } from '@react-navigation/native';
 import * as Linking from 'expo-linking';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { fragmentToQuery, UNIVERSAL_LINK_HOST } from '@safely/ux';
+import { UNIVERSAL_LINK_HOST } from '@safely/ux';
 
 import { ExpoPushNotifications } from '@mobile/shared/push-notifications';
 
@@ -67,7 +66,6 @@ export function useLockAwareLinking(isLocked: boolean): LinkingOptions<ParamList
             enabled: true,
             // the scheme stays `createURL`: the dev client opens `exp+safely://`, not `safely://`
             prefixes: [Linking.createURL('/'), `https://${UNIVERSAL_LINK_HOST}`],
-            getStateFromPath: (path, options) => getStateFromPath(fragmentToQuery(path), options),
             // called on the container's first render despite `initialState`, its result discarded: the effect above delivers the initial URL
             getInitialURL: () => null,
             subscribe(listener) {

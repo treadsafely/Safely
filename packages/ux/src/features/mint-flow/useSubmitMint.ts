@@ -3,16 +3,12 @@ import { v7 as uuid7 } from 'uuid';
 
 import type {
     FlameMintCommitmentSpec,
+    MintNode,
     MintPlan,
     MintScheduleCommitment,
     SignedMintScheduleCommitment
 } from '@safely/core';
-import {
-    FlameMintApiError,
-    mintNodeFromApi,
-    signedMintScheduleCommitmentToApi,
-    toBig
-} from '@safely/core';
+import { FlameMintApiError, signedMintScheduleCommitmentToApi, toBig } from '@safely/core';
 
 import { useSendChains } from '../blockchain-send';
 import { MintRejectedError, MintUnavailableError } from './errors';
@@ -20,6 +16,7 @@ import { useMintFlowContext } from './useMintFlowContext';
 
 export type SubmitMintInput = {
     plan: MintPlan;
+    node: MintNode;
     replaces: MintScheduleCommitment | null;
 };
 
@@ -39,23 +36,18 @@ export function useSubmitMint() {
     const btcChain = useSendChains().btc;
 
     return useMutation<SignedMintScheduleCommitment, Error, SubmitMintInput>({
-        async mutationFn({ plan, replaces }) {
+        async mutationFn({ plan, node, replaces }) {
             if (!btcChain?.utxos || btcChain.isLocked) {
                 throw new MintUnavailableError('wallet balance is not ready to fund the mint');
             }
             const context = resolveContext();
             const { api, btcApi, builder } = context;
 
-            const [nodes, tipHeight, fees, reserveUtxos] = await Promise.all([
-                api.getNodes(),
+            const [tipHeight, fees, reserveUtxos] = await Promise.all([
                 btcApi.getBlockTipHeight(),
                 btcApi.getFeePrice(),
                 context.getReserveUtxos()
             ]);
-            const node = nodes.nodes.map(mintNodeFromApi).find(item => item.id === plan.nodeId);
-            if (!node) {
-                throw new MintUnavailableError(`node ${plan.nodeId} does not take delegations`);
-            }
             const feeRateSatVb = toBig(fees.fast_send.fee);
             const spec: FlameMintCommitmentSpec = {
                 plan,

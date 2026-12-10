@@ -5,15 +5,9 @@ import { useTranslate } from '@safely/ux';
 
 import { Badge } from '../../shared';
 
-type TypeBadge = {
-    labelKey: string;
-    tone?: 'purple';
-};
-
-const TYPE_BADGES: Partial<Record<PortfolioType, TypeBadge>> = {
-    [PortfolioType.WATCH_ONLY]: { labelKey: 'portfolio.watchOnly' },
-    [PortfolioType.LEDGER]: { labelKey: 'portfolio.ledger' },
-    [PortfolioType.FLAME_DEVNET]: { labelKey: 'portfolio.flameDevnet', tone: 'purple' }
+const TYPE_BADGE_KEYS: Partial<Record<PortfolioType, string>> = {
+    [PortfolioType.WATCH_ONLY]: 'portfolio.watchOnly',
+    [PortfolioType.LEDGER]: 'portfolio.ledger'
 };
 
 export type PortfolioTypeBadgeProps = {
@@ -25,15 +19,15 @@ export const PortfolioTypeBadge: FC<PortfolioTypeBadgeProps> = props => {
     const { type, tone = 'neutral' } = props;
 
     const t = useTranslate();
-    const typeBadge = TYPE_BADGES[type];
+    const labelKey = TYPE_BADGE_KEYS[type];
 
-    if (!typeBadge) {
+    if (!labelKey) {
         return null;
     }
 
     return (
-        <Badge tone={typeBadge.tone ?? tone} isUppercase>
-            {t(typeBadge.labelKey)}
+        <Badge tone={tone} isUppercase>
+            {t(labelKey)}
         </Badge>
     );
 };

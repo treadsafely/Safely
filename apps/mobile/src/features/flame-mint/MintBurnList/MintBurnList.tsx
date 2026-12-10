@@ -3,17 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { SPACE } from '@safely/core';
-import { useDateFormatter } from '@safely/ux';
+import { useDateFormatter, useMintNodeList } from '@safely/ux';
 
 import {
-    useFlameMint,
+    NO_VALUE,
     useMintFormat,
     type MintHistoryEntry,
     type MintNode
 } from '@mobile/entities/flame-mint';
-import { Cell, List, Text } from '@mobile/shared/ui';
+import { Button, Cell, List, Text } from '@mobile/shared/ui';
 
-import { groupMintHistoryByDay } from './group-mint-history';
+import { groupMintHistoryByDay, type MintHistoryGroup } from './group-mint-history';
 import { styles } from './MintBurnList.styles';
 import { useMintDayTitles } from './useMintDayTitles';
 
@@ -21,11 +21,15 @@ const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-di
 
 type MintBurnListProps = {
     entries: MintHistoryEntry[];
+    hasMore: boolean;
+    isLoadingMore: boolean;
+    onLoadMore: () => void;
 };
 
 export const MintBurnList = (props: MintBurnListProps) => {
-    const { entries } = props;
-    const mint = useFlameMint();
+    const { entries, hasMore, isLoadingMore, onLoadMore } = props;
+    const { t } = useTranslation();
+    const nodes = useMintNodeList();
     const dayTitles = useMintDayTitles();
 
     const groups = useMemo(
@@ -33,8 +37,35 @@ export const MintBurnList = (props: MintBurnListProps) => {
         [entries, dayTitles]
     );
 
-    return groups.map(group => (
-        <View key={group.key}>
+    return (
+        <>
+            {groups.map(group => (
+                <MintBurnGroup key={group.key} group={group} nodes={nodes} />
+            ))}
+            {hasMore && (
+                <Button
+                    type="secondary"
+                    style={styles.loadMore}
+                    isLoading={isLoadingMore}
+                    onPress={onLoadMore}
+                >
+                    {t('mint.history.loadMore')}
+                </Button>
+            )}
+        </>
+    );
+};
+
+type MintBurnGroupProps = {
+    group: MintHistoryGroup;
+    nodes: MintNode[];
+};
+
+const MintBurnGroup = (props: MintBurnGroupProps) => {
+    const { group, nodes } = props;
+
+    return (
+        <View>
             <View style={styles.groupTitle}>
                 <Text color="primary" variant="labelM" textTransform="capitalize">
                     {group.title}
@@ -45,12 +76,12 @@ export const MintBurnList = (props: MintBurnListProps) => {
                     <MintBurnItem
                         key={entry.id}
                         entry={entry}
-                        node={mint.nodes.find(node => node.id === entry.nodeId)}
+                        node={nodes.find(node => node.id === entry.nodeId)}
                     />
                 ))}
             </List.Group>
         </View>
-    ));
+    );
 };
 
 type MintBurnItemProps = {
@@ -75,7 +106,9 @@ const MintBurnItem = (props: MintBurnItemProps) => {
                         </Text>
                     </View>
                     <Cell.Value color="accentGreen">
-                        {`+${SPACE.THSP}${format.flame(entry.mintedFlame)}`}
+                        {entry.mintedFlame === null
+                            ? NO_VALUE
+                            : `+${SPACE.THSP}${format.flame(entry.mintedFlame)}`}
                     </Cell.Value>
                 </Cell.Row>
                 <Cell.Row>

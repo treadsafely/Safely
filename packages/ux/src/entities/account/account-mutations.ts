@@ -10,7 +10,6 @@ import type {
 import { MnemonicResource, QrScanCancelledError } from '@safely/core';
 import {
     PortfolioBip39,
-    PortfolioFlameDevnet,
     PortfolioIdBip39Imported,
     PortfolioIdBip39MasterKeyDerived,
     PortfolioIdLedger,
@@ -100,7 +99,6 @@ export type AccountPortfolioSource =
           mnemonicAccessor: IMnemonicAccessor & IMnemonicVault;
           networkType: PortfolioNetworkType;
       }
-    | { kind: 'flameDevnet'; mnemonicAccessor: IMnemonicAccessor & IMnemonicVault }
     | { kind: 'watchOnly'; input: string; networkType: PortfolioNetworkType }
     | {
           kind: 'ledger';
@@ -161,27 +159,12 @@ async function buildFirstPortfolio(params: {
                 id,
                 mnemonicAccessor: mnemonicAccessor,
                 encryptor,
+                viewKeyEncryptor: silentSecretEncryptor,
                 meta: {
                     name: portfolioName,
                     icon: defaultIcon
                 },
                 options: { seedRevealedFromDevice: deviceName },
-                logger
-            });
-            break;
-        }
-        case 'flameDevnet': {
-            portfolio = await PortfolioFlameDevnet.createSerializedPortfolio({
-                secureSecretEncryptor: new BaseSecureSecretEncryptor(
-                    account.secureSecretEncryptor,
-                    secureEncryptedStorage
-                ),
-                silentSecretEncryptor,
-                mnemonicAccessor: source.mnemonicAccessor,
-                meta: {
-                    name: portfolioName,
-                    icon: PortfolioIdBip39Imported.getFallbackEmoji(source.mnemonicAccessor)
-                },
                 logger
             });
             break;
@@ -214,6 +197,7 @@ async function buildFirstPortfolio(params: {
                 id,
                 mnemonicAccessor,
                 encryptor,
+                viewKeyEncryptor: silentSecretEncryptor,
                 meta: {
                     name: portfolioName,
                     icon: PortfolioIdBip39MasterKeyDerived.getFallbackEmoji(mnemonicAccessor)

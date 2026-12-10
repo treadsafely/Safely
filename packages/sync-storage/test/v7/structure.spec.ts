@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { createStorage, defineVersionHList, hCons, hNil } from '@safely/slottree';
 
-import { syncedStorageVersions } from '../../src';
 import { syncedStorageV1 } from '../../src/v1/structure';
 import { syncedStorageV2 } from '../../src/v2/structure';
 import { syncedStorageV3 } from '../../src/v3/structure';
@@ -11,6 +10,7 @@ import { syncedStorageV5 } from '../../src/v5/structure';
 import { sDerivation, sLedgerDerivation, sPortfolioBip39, sPortfolioLedger } from '../../src/v6';
 import { syncedStorageV6 } from '../../src/v6/structure';
 import { sPortfolioFlameDevnet } from '../../src/v7';
+import { syncedStorageV7 } from '../../src/v7/structure';
 
 const versionsV6 = defineVersionHList(
     hCons(
@@ -20,6 +20,22 @@ const versionsV6 = defineVersionHList(
             hCons(
                 syncedStorageV4,
                 hCons(syncedStorageV3, hCons(syncedStorageV2, hCons(syncedStorageV1, hNil)))
+            )
+        )
+    )
+);
+
+const versionsV7 = defineVersionHList(
+    hCons(
+        syncedStorageV7,
+        hCons(
+            syncedStorageV6,
+            hCons(
+                syncedStorageV5,
+                hCons(
+                    syncedStorageV4,
+                    hCons(syncedStorageV3, hCons(syncedStorageV2, hCons(syncedStorageV1, hNil)))
+                )
             )
         )
     )
@@ -73,7 +89,7 @@ function createReplicas() {
         draft.at('portfolios').push(ledger);
     });
 
-    const v7 = createStorage({ authorId: deviceV7, versions: syncedStorageVersions });
+    const v7 = createStorage({ authorId: deviceV7, versions: versionsV7 });
     v7.addAuthor(deviceV6, 6);
     v7.merge(v6.export());
 

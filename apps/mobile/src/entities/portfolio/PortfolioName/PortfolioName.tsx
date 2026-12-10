@@ -47,7 +47,7 @@ export const PortfolioName = (props: PortfolioNameProps) => {
 
     const badgeLabelKey = type ? BADGE_LABEL_BY_TYPE[type] : undefined;
     const badgeLabel = badgeLabelKey ? t(badgeLabelKey) : null;
-    const networkBadge = resolvePortfolioNetworkBadge({ type, networkType });
+    const networkBadge = resolvePortfolioNetworkBadge({ networkType });
 
     const icon =
         meta.icon.type === 'color' ? (

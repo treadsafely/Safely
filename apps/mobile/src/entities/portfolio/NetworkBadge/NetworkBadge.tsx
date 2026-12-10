@@ -9,15 +9,15 @@ type BadgeType = NonNullable<ComponentProps<typeof Badge>['type']>;
 
 type NetworkBadgeProps = {
     badge: PortfolioNetworkBadge;
-    neutralType?: BadgeType;
+    type?: BadgeType;
 };
 
 export const NetworkBadge = (props: NetworkBadgeProps) => {
-    const { badge, neutralType = 'neutral' } = props;
+    const { badge, type = 'neutral' } = props;
     const { t } = useTranslation();
 
     return (
-        <Badge type={badge.tone === 'neutral' ? neutralType : badge.tone} isUppercase>
+        <Badge type={type} isUppercase>
             {t(badge.labelKey)}
         </Badge>
     );

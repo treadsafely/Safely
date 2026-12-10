@@ -1,10 +1,6 @@
-import { defineQueryKeys, finalKey, mappedParams } from '../../shared';
+import { defineQueryKeys, finalKey } from '../../shared';
 
 export const portfolioKeys = defineQueryKeys('portfolio', {
     all: () => finalKey,
-    active: () => finalKey,
-    flameDevnetPreview: mappedParams(
-        (_: { portfolioId: string }) => finalKey,
-        ({ portfolioId }) => [portfolioId]
-    )
+    active: () => finalKey
 });

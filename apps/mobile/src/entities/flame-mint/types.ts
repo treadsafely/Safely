@@ -1,22 +1,12 @@
-export type MintNodeColor = 'red' | 'aquamarine' | 'purple' | 'orange';
+import type { MintScheduleCommitmentEndReason, MintScheduleCommitmentStatus } from '@safely/core';
+import type { MintStatus } from '@safely/ux';
 
-export type MintNode = {
-    id: string;
-    name: string;
-    emoji: string;
-    color: MintNodeColor;
-    activeSince: number;
-    commissionPercent: number;
-    mintedFlame: number;
-    delegatorsCount: number;
-};
+export type { MintStatus };
 
 export type MintPlan = {
     burnPerDayBtc: number;
     nodeId: string;
 };
-
-export type MintStatus = 'none' | 'active' | 'stopped';
 
 export type MintStats = {
     mintedFlame: number;
@@ -24,28 +14,20 @@ export type MintStats = {
     averagePriceSats: number | null;
 };
 
-export type MintState = {
-    status: MintStatus;
-    plan: MintPlan | null;
-    stats: MintStats;
-    reserveBtc: number;
-    currentPriceSats: number;
+export type MintSetupSummary = MintStats & {
+    burnCount: number;
+    nodeFeeBtc: number;
 };
-
-export type MintSetupEndReason = 'changed' | 'stopped';
 
 export type MintSetup = {
     id: string;
     index: number;
+    status: MintScheduleCommitmentStatus;
     plan: MintPlan;
     startedAt: number;
     endedAt: number | null;
-    endReason: MintSetupEndReason | null;
-};
-
-export type MintSetupSummary = MintStats & {
-    burnCount: number;
-    nodeFeeBtc: number;
+    endReason: MintScheduleCommitmentEndReason | null;
+    summary: MintSetupSummary;
 };
 
 export type MintHistoryEntry = {
@@ -53,7 +35,7 @@ export type MintHistoryEntry = {
     setupId: string;
     timestamp: number;
     burnedBtc: number;
-    mintedFlame: number;
-    priceSats: number;
+    mintedFlame: number | null;
+    priceSats: number | null;
     nodeId: string;
 };

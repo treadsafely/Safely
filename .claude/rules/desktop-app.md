@@ -221,8 +221,7 @@ would be served as a file — see below); the paths and the zod shapes of params
 `OnboardingGuard` on the root redirects to `/onboarding` while the account or the passcode is
 missing, and only in that direction (below). The `wallet` settings section without a portfolio
 redirects to `account` from `MainScreen` with `<Navigate replace>`. A deep link is `MainScreen`'s
-`onNavigate` called with the `MainLocation` that `resolveDeepLink` parsed out of the URL (or, for the
-import of a Demo wallet, the modal that the parsed `DeepLinkTarget` opens) — the URL
+`onNavigate` called with the `MainLocation` that `resolveDeepLink` parsed out of the URL — the URL
 is data to parse, never a location to load; "Deep links" below has the whole path.
 
 `AppLock` replaces the whole tree with the lock screen rather than hiding it: modals, toasts and the
@@ -384,23 +383,18 @@ often not listening when the link arrives — cold start, the lock screen, onboa
 and the slot simply waits. `useDeepLinks(onLink, isEnabled)` (`features/deep-link`) is that pull:
 it takes on mount and on each notification, **but only while the screen can act** — not while the
 passcode prompt is open, not while `isEnabled` is false — and otherwise leaves the URL in main's
-slot; nothing is parked in the renderer. Two screens use it: `MainScreen` takes everything (a route
-becomes `onNavigate`, the import of a Demo wallet opens `ImportFlameDevnetWalletModal` next to
-`MainPage`); `WelcomeScreen` takes only between onboarding steps and acts only on that import — it
-is the one link that starts an onboarding (the phrase becomes the first portfolio, passcode and
-biometry follow) — and drops a route, which means nothing without an account. `AppLock` unmounts
-the tree while locked and `OnboardingGuard` keeps `MainScreen` off it until onboarded, so a link
-applies right after unlock and a route that arrived during onboarding applies when the flow itself
-reaches main — never before, which is how the biometry step would be skipped. The modal receives
-the phrase and the name as the raw link parameters and parses them itself with the `@safely/ux`
-parsers mobile uses; the link puts them in the query or the fragment, and `resolveDeepLink` reads
-both through `fragmentToQuery` from `@safely/ux`, the same helper mobile's linking options apply.
+slot; nothing is parked in the renderer. Only `MainScreen` uses it, and a route becomes
+`onNavigate`; no link means anything without an account, so `WelcomeScreen` takes none and a link
+waits in main's slot. `AppLock` unmounts the tree while locked and `OnboardingGuard` keeps
+`MainScreen` off it until onboarded, so a link applies right after unlock and a route that arrived
+during onboarding applies when the flow itself reaches main — never before, which is how the
+biometry step would be skipped.
 
 The path vocabulary is shared: `DEEP_LINK_PATHS` in `@safely/ux` (`shared/linking`) is mobile's
 `linking.path` tree built by `defineDeepLinkPaths`: a node's `segment` is what mobile declares, its
 `path` the full route `resolveDeepLink` maps onto a `MainView`, accepting `safely://tab/…`,
 `safely:///tab/…` and the https form alike. A path desktop has no screen for is ignored with a
-warning that **never includes the URL**: a link can carry a seed phrase in its fragment. The scheme and the host come from
+warning that **never includes the URL**: any site can craft a link, and it may carry anything. The scheme and the host come from
 `@safely/ux` too (`APP_URL_SCHEME`, `UNIVERSAL_LINK_HOST`); main takes the scheme through the
 `@safely/ux/deep-link` subpath; the entitlement restates the host and `forge.config.ts` the scheme
 (`mobile-app.md`).

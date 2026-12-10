@@ -3,7 +3,6 @@ export {
     MintBurnSchema,
     MintBurnsPageSchema,
     MintCurrentPriceSchema,
-    MintNodesSchema,
     MintPriceChartSchema,
     MintScheduleCommitmentsSchema
 } from './models';

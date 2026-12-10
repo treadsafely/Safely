@@ -1,34 +1,57 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 
-import { summarizeMintHistory } from './mint-forecast';
-import { mintMockStore } from './mint-mock-store';
-import { MOCK_CURRENT_PRICE_SATS, MOCK_MINT_NODES, MOCK_RESERVE_BTC } from './mock-data';
-import type { MintHistoryEntry, MintNode, MintPlan, MintSetup, MintState } from './types';
+import type { MintNode, MintScheduleCommitment } from '@safely/core';
+import {
+    useActiveMintWallet,
+    useBtcBalance,
+    useFlameMintOverview,
+    useMintCurrentPriceQuery,
+    useMintNodeList,
+    useMintReserveBalanceQuery,
+    type MintStatus
+} from '@safely/ux';
 
-type FlameMint = MintState & {
-    history: MintHistoryEntry[];
+import { amountToNumber, toMintSetups, toMintStats } from './mappers';
+import type { MintPlan, MintSetup, MintStats } from './types';
+
+type FlameMint = {
+    status: MintStatus;
+    isLoading: boolean;
+    activeCommitment: MintScheduleCommitment | null;
+    plan: MintPlan | null;
     setups: MintSetup[];
+    stats: MintStats;
+    reserveBtc: number;
+    availableBtc: number;
+    currentPriceSats: number | null;
     nodes: MintNode[];
-    start: (plan: MintPlan) => void;
-    stop: () => void;
 };
 
 export function useFlameMint(): FlameMint {
-    const snapshot = useSyncExternalStore(mintMockStore.subscribe, mintMockStore.getSnapshot);
+    const overview = useFlameMintOverview();
+    const mintWallet = useActiveMintWallet();
+    const price = useMintCurrentPriceQuery().data;
+    const reserve = useMintReserveBalanceQuery().data;
+    const walletBalance = useBtcBalance(mintWallet?.wallet ?? null).data;
+    const nodes = useMintNodeList();
 
-    return useMemo(
-        () => ({
-            status: snapshot.status,
-            plan: snapshot.plan,
-            history: snapshot.history,
-            setups: snapshot.setups,
-            stats: summarizeMintHistory(snapshot.history),
-            reserveBtc: MOCK_RESERVE_BTC,
-            currentPriceSats: MOCK_CURRENT_PRICE_SATS,
-            nodes: MOCK_MINT_NODES,
-            start: mintMockStore.start,
-            stop: mintMockStore.stop
-        }),
-        [snapshot]
-    );
+    return useMemo(() => {
+        const setups = toMintSetups(overview.commitments);
+        const activeSetup = setups.find(setup => setup.id === overview.activeCommitment?.id);
+        const reserveBtc = reserve ? amountToNumber(reserve.total) : 0;
+        const walletBtc = walletBalance ? walletBalance.display.relativeAmount.toNumber() : 0;
+
+        return {
+            status: overview.status,
+            isLoading: overview.isLoading,
+            activeCommitment: overview.activeCommitment,
+            plan: activeSetup?.plan ?? null,
+            setups,
+            stats: toMintStats(overview.stats),
+            reserveBtc,
+            availableBtc: reserveBtc + walletBtc,
+            currentPriceSats: price?.satsPerFlame ?? null,
+            nodes
+        };
+    }, [overview, reserve, walletBalance, price, nodes]);
 }

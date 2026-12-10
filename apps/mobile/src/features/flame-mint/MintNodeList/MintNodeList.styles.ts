@@ -1,7 +1,8 @@
 import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(theme => ({
-    list: {
-        gap: theme.spacing[16]
+    hint: {
+        paddingHorizontal: theme.spacing[16],
+        paddingTop: theme.spacing[12]
     }
 }));

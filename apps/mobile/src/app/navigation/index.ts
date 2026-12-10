@@ -16,7 +16,6 @@ import { DeviceLinkedModal } from '@mobile/screens/DeviceLinkedModal';
 import { DeviceSupportWizardModal } from '@mobile/screens/DeviceSupportWizardModal';
 import { DeviceUnarchivedSheet } from '@mobile/screens/DeviceUnarchivedSheet';
 import { FlameTransactionScreen } from '@mobile/screens/FlameTransactionScreen';
-import { ImportFlameDevnetWalletModal } from '@mobile/screens/ImportFlameDevnetWalletModal';
 import { LinkDeviceWarningModal } from '@mobile/screens/LinkDeviceWarningModal';
 import { MintNodeSelectModal } from '@mobile/screens/MintNodeSelectModal';
 import { MintSetupScreen } from '@mobile/screens/MintSetupScreen';
@@ -43,6 +42,7 @@ import { StopMintSheet } from '@mobile/screens/StopMintSheet';
 import { WatchOnlySheet } from '@mobile/screens/WatchOnlySheet';
 import { WelcomeScreen } from '@mobile/screens/WelcomeScreen';
 
+import { AddMintNodeStack } from './stacks/AddMintNodeStack';
 import { AddWalletStack } from './stacks/AddWalletStack';
 import { CurrencyStack } from './stacks/CurrencyStack';
 import { MintStack } from './stacks/MintStack';
@@ -108,6 +108,7 @@ export const RootStack = createNativeStackNavigator({
                 CurrencyModal: CurrencyStack,
                 MintSetupModal: MintStack,
                 MintNodeSelectModal: MintNodeSelectModal,
+                AddMintNodeModal: AddMintNodeStack,
                 RecoveryPhraseModal: RecoveryPhraseSheet,
                 SignInModal: SignInStack,
                 CustomizeAccountModal: CustomizeAccountModal,
@@ -121,13 +122,7 @@ export const RootStack = createNativeStackNavigator({
                 SelectAccountModal: SelectAccountModal,
                 SelectAccountSelectorModal: SelectAccountSelectorModal,
                 ReceiveAssetModal: ReceiveAssetModal,
-                SendAssetModal: SendStack,
-                ImportFlameDevnetWalletModal: {
-                    screen: ImportFlameDevnetWalletModal,
-                    linking: {
-                        path: DEEP_LINK_PATHS.importFlameDevnetWallet.segment
-                    }
-                }
+                SendAssetModal: SendStack
             },
             screenOptions: {
                 presentation: 'modal'

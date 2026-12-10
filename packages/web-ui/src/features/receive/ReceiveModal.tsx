@@ -99,12 +99,7 @@ const ReceiveCard: FC<ReceiveCardProps> = props => {
                                 </Badge>
                             )}
                             {networkBadge !== null && (
-                                <Badge
-                                    tone={
-                                        networkBadge.tone === 'purple' ? 'purple' : 'warningFilled'
-                                    }
-                                    isUppercase
-                                >
+                                <Badge tone="warningFilled" isUppercase>
                                     {t(networkBadge.labelKey)}
                                 </Badge>
                             )}
@@ -165,7 +160,7 @@ export const ReceiveModal: FC<ReceiveModalProps> = ({ onClose }) => {
     return (
         <Modal open onOpenChange={isOpen => !isOpen && onClose()}>
             <Modal.Popup className={popupStyles} closeLabel={t('common.close')}>
-                {wallets.flame !== null ? <FlameReceive /> : <BtcReceive />}
+                {wallets.btc !== null ? <BtcReceive /> : <FlameReceive />}
             </Modal.Popup>
         </Modal>
     );

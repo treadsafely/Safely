@@ -40,7 +40,7 @@ export const DeviceLinkedModal = (props: DeviceLinkedModalProps) => {
 
     const handleViewDevices = () => {
         navigation.goBack();
-        navigation.navigate('SettingsModal', { screen: 'SafetyModal' });
+        navigation.navigate('TabsNavigator', { screen: 'SafetyScreen' });
     };
 
     return (

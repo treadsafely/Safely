@@ -3,10 +3,11 @@ import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom
 import i18next from 'i18next';
 import { useEffect, useState } from 'react';
 
-import { useHasPortfolio } from '@safely/ux';
+import { useHasPortfolio, useIsMintAvailable } from '@safely/ux';
 
 import { MintFlameScreen } from '@mobile/screens/MintFlameScreen';
-import { Flame32, Home28, Icon } from '@mobile/shared/ui/Icon';
+import { SafetyScreen } from '@mobile/screens/SafetyScreen';
+import { Flame32, Home28, Icon, ShieldExclamationmark28 } from '@mobile/shared/ui/Icon';
 
 import { HomeStack } from '../stacks/HomeStack';
 
@@ -37,10 +38,20 @@ export const TabsNavigator = createBottomTabNavigator({
         },
         MintFlameScreen: {
             screen: MintFlameScreen,
+            if: useIsMintAvailable,
             options: () => ({
                 title: i18next.t('tabs.mint'),
                 tabBarIcon: ({ color }) => (
                     <Icon icon={Flame32} size={28} style={{ tintColor: color }} />
+                )
+            })
+        },
+        SafetyScreen: {
+            screen: SafetyScreen,
+            options: () => ({
+                title: i18next.t('tabs.safety'),
+                tabBarIcon: ({ color }) => (
+                    <Icon icon={ShieldExclamationmark28} style={{ tintColor: color }} />
                 )
             })
         }

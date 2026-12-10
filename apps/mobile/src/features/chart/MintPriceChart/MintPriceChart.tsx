@@ -5,9 +5,9 @@ import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-rea
 import { useSharedValue } from 'react-native-reanimated';
 import { useUnistyles } from 'react-native-unistyles';
 
-import { useChartStartDate } from '@safely/ux';
+import { useChartStartDate, useMintPriceChartQuery } from '@safely/ux';
 
-import { buildMockMintPrices, useMintFormat } from '@mobile/entities/flame-mint';
+import { useMintFormat } from '@mobile/entities/flame-mint';
 import { Text } from '@mobile/shared/ui';
 import type { ChartPoint } from '@mobile/shared/utils/chart';
 
@@ -18,8 +18,10 @@ import { ChartPeriod } from '../Chart/config';
 import { useCrosshair, usePriceDiff } from '../Chart/hooks';
 
 type MintPriceChartProps = {
-    currentPriceSats: number;
+    currentPriceSats: number | null;
 };
+
+const EMPTY_PRICES: [number, number][] = [];
 
 export const MintPriceChart = (props: MintPriceChartProps) => {
     const { currentPriceSats } = props;
@@ -31,7 +33,9 @@ export const MintPriceChart = (props: MintPriceChartProps) => {
     const pathFractionsShared = useSharedValue<number[]>([]);
 
     const startDate = useChartStartDate(selectedPeriod);
-    const prices = useMemo(() => buildMockMintPrices(startDate, Date.now()), [startDate]);
+    // the end is pinned per period, so the query key does not change on every render
+    const range = useMemo(() => ({ startDate, endDate: Date.now() }), [startDate]);
+    const prices = useMintPriceChartQuery(range).data?.prices ?? EMPTY_PRICES;
     const crosshair = useCrosshair({ chartPointsShared, pathFractionsShared, selectedPeriod });
     const priceDiff = usePriceDiff({ prices, selectedPeriod });
 

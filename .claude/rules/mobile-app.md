@@ -104,26 +104,23 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   facade zeroes its own seed copy once native returns, core zeroes the original.
 - The module only implements `SafelyFlame` from `@safely/core`; `safely-flame/index.ts` installs it
   as `globalThis.flameSdk`. Keys, balances and history live in core and `@safely/ux`.
-- **Flame lives only in a devnet portfolio** (`PortfolioFlameDevnet`, `type: 'FLAME_DEVNET'`, sync-storage v7):
-  a BIP-39 phrase stored like a BIP-39 portfolio's, **no BTC chain**, and one Flame account
-  (`DerivationChainItemFlame`) on the receiving path `{0,0}`. BIP-39 (testnet included), Ledger and
-  watch-only portfolios have no Flame at all. The devnet node runs Flame's `testnet` network
-  (`FLAME_DEVNET_NETWORK`, `t1…i1…` addresses) and the portfolio reports `networkType: TESTNET`, so
-  every testnet rule (no market price, no contacts, no pushes) applies to it. Balance and history count
+- **Flame lives in a testnet BIP-39 portfolio.** A BIP-39 portfolio carries a nullable `flame`
+  (sync-storage v8): one Flame account (`DerivationChainItemFlame`) on the receiving path `{0,0}`,
+  derived from the same phrase as the BTC chain. `PortfolioBip39.createSerializedPortfolio` derives
+  it only where `bip39FlameNetwork(networkType)` answers a network — Flame's `testnet` (`t1…i1…`
+  addresses) for a testnet portfolio, nothing for mainnet — so it takes a `viewKeyEncryptor` on
+  every path, and generated (mainnet), Ledger and watch-only portfolios have no Flame. A testnet
+  portfolio created before v8 keeps `flame: null` for good: the account needs the phrase, which a
+  migration cannot reach, and nothing backfills it. v8 deletes every v7 `FLAME_DEVNET` portfolio
+  and shows a v7 device a testnet portfolio without its `flame`. Every testnet rule (no market
+  price, no contacts, no pushes) applies. Balance and history count
   only flames, the native flavor: the SDK says so per output (`isNative` on a decoded clear contract
   and on an opened note, kept in `FlameOutputAmount`), so the app holds no flavor constant of its own;
   FLM has 8 decimals. The node URL and the explorer links come from
-  `blockchains.flame.<network>` in the boot config, keyed by the wallet's `FlameNetwork` — so the
-  devnet node is served under `testnet`; a network the config does not serve has no node and no
-  explorer — `useFlameApi` returns `null`, the explorer link is hidden.
-- **No UI creates a devnet portfolio.** Mobile imports one from
-  `https://link.safely.app/import-flame-devnet-wallet#testseed=<phrase>` (a Universal Link / Android
-  App Link) or `safely://import-flame-devnet-wallet?testseed=<phrase>`. The https link opens the app
-  when it is installed and otherwise loads the page on `link.safely.app`, which sends the user to the
-  store; the phrase rides in the fragment so that page's server never receives it, and
-  `fragmentToQuery` (`@safely/ux`, `shared/linking`, which desktop's `resolveDeepLink` reads too) in
-  the linking options' `getStateFromPath` turns it back into the query React Navigation parses (it
-  ignores a fragment). The app side is `ios.associatedDomains` and the
+  `blockchains.flame.<network>` in the boot config, keyed by the wallet's `FlameNetwork`; a network
+  the config does not serve has no node and no explorer — `useFlameApi` returns `null`, the
+  explorer link is hidden.
+- **Deep links.** The app side is `ios.associatedDomains` and the
   `android.intentFilters` (`autoVerify`, every path of the host) in
   `app.config.js`. The scheme and the host are `APP_URL_SCHEME` and `UNIVERSAL_LINK_HOST` in
   `@safely/ux` (`shared/linking/deep-link.ts`), which `useLockAwareLinking` and desktop read; a
@@ -137,49 +134,7 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   AASA (`"/": "/*"`) claim every path: a new deep link needs only its `linking.path` — the
   `segment` of a `DEEP_LINK_PATHS` node from `@safely/ux`, whose `path` desktop matches — no
   rebuild for the manifest, and a path the navigation does not know opens the app where it was.
-  The `import-flame-devnet-wallet` path maps
-  to `ImportFlameDevnetWalletModal`, a `presentation: 'modal'` screen (an iOS page sheet), which goes
-  through `useLockAwareLinking`, so it runs only after unlock. The modal reads `testseed` and the
-  optional `walletName` through zod as a string or `''` — a link repeating the key (query plus fragment)
-  delivers an array. It parses the phrase
-  (`parseFlameDevnetSeedParam`: quotes, `+`/`%20`, case) and the name
-  (`parseFlameDevnetWalletNameParam`: control and format characters dropped — any site can craft
-  the link, and a bidi override or zero-width character would spoof the synced name — trimmed, cut
-  to `PORTFOLIO_NAME_MAX_LENGTH` code points — a UTF-16 slice can split a surrogate pair, which
-  encodes as invalid UTF-8 and decodes differently on other devices; a grapheme cluster may still be
-  cut, which only a segmenter would avoid and Hermes has none — blank → the default name below). The name is read once when the flow mounts: a repeated link for the same phrase
-  leaves it as it is, so the confirmed name cannot change under a ticked checkbox. The flow is keyed by `testseed`, because a
-  second link only updates the params of the open modal. The modal sits on top of whatever screen
-  the user was on, onboarding included, and picks its branch once, by whether an account existed
-  when it opened. **With no account** it shows the same confirmation with "a new account will be
-  created" copy and the name "Wallet 1" (or the link's `walletName`); Import replaces the modal with `OnboardingPasscodeScreen`
-  carrying a `flameDevnet` source (its own `MnemonicResource` copy — the modal closes its own on
-  unmount) and `firstPortfolioName` (the name the confirmation showed), and the account is created there with the devnet portfolio as its first, as for an
-  imported phrase. A link that arrives while a device sign-in is in the stack (`SignInScreen` in onboarding,
-  `SignInModal` when adding an account) goes straight back:
-  the device link could complete under the modal and add an account the branch does not know
-  about, and the link must not abort a sign-in the user is in the middle of (the import's reset to
-  the tabs would). The modal also
-  leaves when the account it opened with disappears (signed out or archived from another device),
-  and goes straight back for an account without a passcode (after a device sign-in, before passcode
-  setup): the mobile security check throws without a passcode, so Import could not succeed, and
-  skipping the check is not worth it for a link the user can open again.
-  **With an account**, if a
-  portfolio with the same phrase hash is
-  already in the account (`useExistingFlameDevnetPortfolio`, read once when the modal opens — after
-  its own import the list holds the wallet too), it makes that one active, toasts "already imported"
-  and leaves without showing anything. Otherwise it first shows a confirmation
-  ("Import Demo wallet" in the copy): the target account, a table of the wallet's name, balance and
-  shortened address, a test-network note, and an "I came here from the runflame.org website"
-  checkbox under the buttons that gates Import — a link can come from any site, so the user sees what lands in the wallet list. The address and balance
-  come from `useFlameDevnetWalletPreview` → `PortfolioFlameDevnet.createPreviewFlameWallet`: the same
-  `FlameWallet` the import would create (same id, so the persisted outputs carry over), derived
-  without the secure store and kept only in a non-persisted query. Import then unlocks the secure
-  store, adds the portfolio with the name and icon the preview showed (passed in, never resolved
-  twice) or finds the one with the same phrase hash, and makes it active
-  (`useImportFlameDevnetPortfolioFromSeed` → `useImportFlameDevnetPortfolio`). After an import or a
-  duplicate it resets to the tabs. Cancel, close and a preview
-  error always go back, so an onboarding step or an open flow underneath is kept. A link is
+  A link goes through `useLockAwareLinking`, so it applies only after unlock, and is
   dispatched on top of the initial route (`initialState` is always set, so React Navigation discards
   the initial URL — it still calls the linking options' `getInitialURL` on its first render, which
   therefore answers `null`, and `useLockAwareLinking`'s effect reads `Linking.getLinkingURL()` and
@@ -191,12 +146,10 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   `PASSCODE_SETUP_ROUTE`, shared by `resolveStartRoute` and the sign-in's reset to passcode setup.
   Every URL `useLockAwareLinking` handles first clears expo-linking's native cache
   (`clearInitialURL`), and a handled push tap clears `getLastNotificationResponse`: both outlive
-  `reloadAppAsync`, so erase all data would otherwise replay the last link (it reopened the devnet
-  import). RN's `Linking.getInitialURL()` reads the launch intent / `launchOptions`, which cannot be
+  `reloadAppAsync`, so erase all data would otherwise replay the last link. RN's
+  `Linking.getInitialURL()` reads the launch intent / `launchOptions`, which cannot be
   cleared — don't go back to it. The cache is read before the subscriptions, since a push URL they
-  deliver clears it. While the import writes, `usePreventRemove` keeps the modal on screen
-  (see the UI section below), since the write cannot be cancelled and would reset the stack after
-  the user left.
+  deliver clears it.
 - `flame` holds `{ encryptedViewKey, receivingAddress, trackingAddress, predicate }`, all computed once at
   portfolio creation (`trackingAddress` is the receiving address's first half, as the SDK issues it)
   (the mnemonic is already in hand): the chain builds its `wallets` from them synchronously, so the
@@ -224,7 +177,7 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   spends are left out, outputs it creates are added), and the app counts what comes back as one
   set — no confirmed/pending split, no safe/unsafe sender, no pending balance. A pending output has
   no membership proof yet, so a send that picks one fails on `proofs` and the user retries after the
-  next block; with frequent devnet blocks that is accepted. The query is persisted
+  next block; with frequent testnet blocks that is accepted. The query is persisted
   (`usePersistQuery`, schema `sFlameWalletUnspent`): it stores the entries as the node served them
   (base64) and the read amounts, and `select` rebuilds `FlameOutputs` — which holds `Uint8Array`s
   that JSON cannot carry. Memos never reach disk: `persistSanitizers` in `cache-config.ts` strips
@@ -261,10 +214,10 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   `switch` (`mapPortfolioToSuggestions`, `selectSendChain`, `useSendAssetTransfer`). What both
   chains do stays in one place and is composed in; no base classes or generic per-chain templates.
   A few repeated JSX lines are fine.
-- **Screens follow the portfolio's chains, not its type**, because a portfolio is planned to hold
-  BTC and Flame together. `resolvePortfolioWallets` / `useActivePortfolioWallets` (ux) answer
-  `PortfolioWallets` — `{ btc, flame }` — today a devnet portfolio has only `flame` and every other only `btc` — and that is
-  the one place a combined portfolio will change. Hooks for a chain that may be absent take the wallet
+- **Screens follow the portfolio's chains, not its type**, because a portfolio may hold BTC and
+  Flame together. `resolvePortfolioWallets` / `useActivePortfolioWallets` (ux) answer
+  `PortfolioWallets` — `{ btc, flame }`: every portfolio has `btc`, and a testnet BIP-39 one created
+  since v8 has `flame` too — and that is the one place a portfolio's chains are decided. Hooks for a chain that may be absent take the wallet
   or `null` (`useBtcWalletUtxo`, `useBtcBalance`, `useBtcRatedAmount`, `useFlameWalletOutputs`,
   `useFlameRatedAmount`): without a wallet the query runs `skipToken` under a wallet-less key
   (`utxo.none`, `walletId: null`) with `initialData: null`, so it settles as `null` instead of
@@ -276,22 +229,22 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   for one); buy needs a BTC chain. `useActiveBtcWallet` / `useActiveFlameWallet` throw when the chain
   is absent, so a chain-specific part is only mounted where the chain is, and the BTC/FLM asset
   screens pop to the top when their chain disappears. The network badge is decided once in
-  `resolvePortfolioNetworkBadge` (`testnet`, neutral; `Devnet`, purple, for a devnet portfolio) and
-  drawn by `NetworkBadge`.
+  `resolvePortfolioNetworkBadge` (`testnet`) and drawn by `NetworkBadge`.
 - **Sending FLM.** A receiving address is a Bech32f tracking address (`t1…` / `f1…`, the spending key)
   followed by the encryption key (`i1…` / `e1…`); `FlameAddress.validate` asks the SDK's synchronous
   `validateReceivingAddress`, so the form stays synchronous and the app encodes no address itself.
   **The send flow is one, not one per
-  chain**, because a portfolio is planned to hold BTC and Flame together. `useSendChains()` (ux)
+  chain**, because a portfolio may hold BTC and Flame together. `useSendChains()` (ux)
   returns a BTC part only when the portfolio has a signable BTC wallet and a Flame part only when it
   has a Flame wallet, built from the same wallet-or-`null` hooks, and `useSendForm`,
   `useEstimateAssetTransfer`, `useSendAssetTransfer` and `useFetchMaxValue` dispatch on the
   recipient's / form result's `blockchain`.
   The form allows exactly the chains with an own address (`ownAddresses`): a recipient on any other
   chain is `UNSUPPORTED_BLOCKCHAIN` — except a Flame address (mainnet or testnet) in a wallet with no
-  Flame, which is `INVALID_WALLET_ADDRESS`, since Flame is a devnet-only chain for now; the recipient's chain picks the asset, and suggestions are built
-  per allowed chain (Flame ones are the other devnet portfolios). Today a devnet wallet therefore
-  sends only FLM to a Flame address and any other wallet only BTC to a BTC address. An asset without
+  Flame, which is `INVALID_WALLET_ADDRESS`, since only testnet wallets have Flame for now; the
+  recipient's chain picks the asset, and suggestions are built per allowed chain (Flame ones are
+  the other portfolios with a Flame account). A testnet wallet with Flame therefore sends BTC to a
+  BTC address and FLM to a Flame address, any other wallet only BTC. An asset without
   a non-zero price (FLM, any testnet asset) is entered in crypto only.
   `FlameEstimator` spends the largest readable native-flavor outputs first, pays the fixed
   `FLAME_TRANSFER_FEE` (1000 sparks; the node has no fee market yet) with a `FLAME_TRANSFER_GAS`
@@ -334,19 +287,29 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   `others_spent`; a send's recipient is the first of `others_created`, but only when no one
   else's coins were spent — otherwise those outputs are the other payer's change, and no recipient
   is shown. Only a tracking address is known, never the full receiving one (its encryption key is
-  not on chain). `findPortfolioMetaByAddress` matches it against a devnet portfolio's
+  not on chain). `findPortfolioMetaByAddress` matches it against a portfolio's Flame
   `trackingAddress`, so the history row and the details screen — both through
   `resolveActivityCounterparty` in `features/activity-display`, for BTC as well — name a contact or
   an own wallet, and otherwise show the shortened address; with none, the "Unknown
   sender/recipient" placeholder stays. The receive modal (`QRCodeBlock.trackingAddress`) shows the receiving
   address at 13/18 and dims the encryption key after the tracking prefix (`text.secondary`).
+- **Minting needs both chains.** `useIsMintAvailable` / `useActiveMintWallet` (ux
+  `entities/flame-mint`) answer only for a BIP-39 portfolio (signable BTC) that also has a Flame
+  wallet; the plan's Flame address is that wallet's `receivingAddress`. The mint tab is registered
+  with `if: useIsMintAvailable`, so today only a testnet wallet created since v8 shows it.
+  Nodes are not fetched from a public list: the user adds them by hand (`AddMintNodeModal` stack:
+  form → review), and they live in synced storage (`mintNodes`, sync-storage v8) like contacts.
+  A node's id is `mintNodeId` — sha256 over delegation key, fee address and commission, the name left
+  out — and `mintNodeFromStorage` drops an entry whose id does not match. Removing a node only sets
+  `isActive: false`, so past setups and burns still resolve its name (`useMintNodeList` returns all,
+  `useMintNodes` the active ones); adding a duplicate of a removed node flips the flag back, a
+  duplicate of an active one is a form error. There is no editing.
 - Core and ux tests run with a fake `flameSdk` installed by their `test/setup-crypto.ts` (creating a
-  devnet portfolio calls `viewKey` and `address`; ux's fake tells a receiving address apart by its
+  testnet BIP-39 portfolio calls `viewKey` and `address`; ux's fake tells a receiving address apart by its
   two HRP parts, for the send form); Flame-specific tests swap in their own mock.
-- **Desktop has no Flame yet** (planned before the release): it installs a rejecting `flameSdk` mock
-  (`unsupportedFlameSdk`, where `validateReceivingAddress` answers `false` so BTC address detection
-  keeps working) and nothing else — no flag, no filtering, so a synced devnet portfolio
-  reaches the desktop UI as is.
+- **Desktop shows one chain per portfolio.** Its Flame SDK is real (`@runflame/wallet-wasm`,
+  `desktop-app.md`), but the web screens pick BTC whenever a portfolio has it (`web-ui.md`), so a
+  testnet wallet's Flame history and receive are not reachable there yet.
 - Under R8 the module relies on two sets of consumer rules, nothing in `extraProguardRules`:
   `@runflame/wallet-rn`'s keeps JNA and the generated `com.flame.wallet` classes (see
   `android-minification.md`), and `expo-modules-core`'s keeps every `Record` with its field names,
@@ -372,7 +335,7 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   whatever the user moved to. `usePreventRemove(isPending, …)` stops every removal, the native swipe
   included. Its callback receives the blocked action: a screen that navigates away itself when the
   write succeeds (a `reset` right after `await`, before `isPending` drops) dispatches that action
-  from the callback once it knows the write is done — `ImportFlameDevnetWalletModal` is the example.
+  from the callback once it knows the write is done.
 - **The app lock is not a route.** `LockScreenProvider` (`entities/security`) owns `isLocked`;
   `features/app-lock` renders the lock UI in a `FullWindowOverlay` (iOS window level, like
   `BlurOverlay`), and `AppNavigation` wraps the navigator in `<Activity mode="hidden">` while

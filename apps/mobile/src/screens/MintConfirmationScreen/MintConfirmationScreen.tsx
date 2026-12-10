@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/core';
 import type { StaticScreenProps } from '@react-navigation/native';
+import { usePreventRemove } from '@react-navigation/native';
 import { notificationAsync, NotificationFeedbackType } from 'expo-haptics';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,15 +8,18 @@ import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { FLAME_ASSET } from '@safely/core';
+import { useToast } from '@safely/ux';
 
 import { AssetLogo } from '@mobile/entities/asset';
 import { useFlameMint, type MintPlan } from '@mobile/entities/flame-mint';
-import { MintConfirmationDetails } from '@mobile/features/flame-mint';
+import {
+    MintConfirmationDetails,
+    resolveMintErrorKey,
+    useConfirmMint
+} from '@mobile/features/flame-mint';
 import { Button, Checkmark96, Icon, Screen, SlideButton, Text } from '@mobile/shared/ui';
 
 import { styles } from './MintConfirmationScreen.styles';
-
-const MOCK_CONFIRM_DELAY_MS = 1200;
 
 type MintConfirmationState = 'idle' | 'confirming' | 'success';
 
@@ -28,17 +32,24 @@ export const MintConfirmationScreen = (props: StaticScreenProps<MintConfirmation
     const { t } = useTranslation();
     const navigation = useNavigation();
     const mint = useFlameMint();
-    // frozen on mount: start() flips the status to active before the success title renders
+    const confirmMint = useConfirmMint();
+    const toast = useToast();
+    // frozen on mount: the submit flips the status to active before the success title renders
     const [mode] = useState(mint.status === 'active' ? 'manage' : 'start');
     const [state, setState] = useState<MintConfirmationState>('idle');
 
-    const handleConfirm = () => {
+    usePreventRemove(state === 'confirming', () => {});
+
+    const handleConfirm = async () => {
         setState('confirming');
-        setTimeout(() => {
-            mint.start(plan);
+        try {
+            await confirmMint(plan);
             void notificationAsync(NotificationFeedbackType.Success);
             setState('success');
-        }, MOCK_CONFIRM_DELAY_MS);
+        } catch (error) {
+            setState('idle');
+            toast({ message: t(resolveMintErrorKey(error)) });
+        }
     };
 
     const handleDone = () => {
@@ -89,7 +100,7 @@ export const MintConfirmationScreen = (props: StaticScreenProps<MintConfirmation
                                 label={t(`mint.confirm.slider.${mode}`)}
                                 description={t('mint.confirm.slider.description')}
                                 loading={state === 'confirming'}
-                                onSlideComplete={handleConfirm}
+                                onSlideComplete={() => void handleConfirm()}
                             />
                         </Animated.View>
                     )}

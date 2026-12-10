@@ -8,15 +8,15 @@ import {
 
 import type { ReadOnlyCredential } from '../auth-cert';
 import type { IDerivation } from '../derivation';
-import { Derivation, DerivationChainItemBtcSeed } from '../derivation';
+import { Derivation, DerivationChainItemBtcSeed, DerivationChainItemFlame } from '../derivation';
 import type { IPortfolioBip39, PortfolioSecretRevealedStatus } from './I-portfolio';
 import { PortfolioType } from './I-portfolio';
 import type { PortfolioIdBip39 } from './portfolio-id-bip39';
 import { toPortfolioIdBip39 } from './portfolio-id-bip39';
 import type { PortfolioMeta } from './portfolio-meta';
-import type { ISecureSecretEncryptor } from '../../di';
+import type { ISecureSecretEncryptor, ISilentSecretEncryptor } from '../../di';
 import type { Id } from '../../utils';
-import { BtcWalletType } from '../blockchain';
+import { BtcWalletType, bip39FlameNetwork } from '../blockchain';
 import { InvalidMnemonicError, PortfolioGenerationFailedError } from '../errors';
 import type {
     IMnemonicAccessor,
@@ -30,6 +30,7 @@ import { BtcBip39SeedProducer } from '../seed';
 export class PortfolioBip39 implements IPortfolioBip39 {
     public static async createSerializedPortfolio({
         encryptor,
+        viewKeyEncryptor,
         mnemonicAccessor,
         id,
         options,
@@ -37,6 +38,7 @@ export class PortfolioBip39 implements IPortfolioBip39 {
         meta
     }: {
         encryptor: ISecureSecretEncryptor;
+        viewKeyEncryptor: ISilentSecretEncryptor;
         mnemonicAccessor: IMnemonicAccessor & IMnemonicVault;
         id: PortfolioIdBip39;
         meta: PortfolioMeta;
@@ -50,13 +52,22 @@ export class PortfolioBip39 implements IPortfolioBip39 {
         try {
             validateMnemonic(MNEMONIC_TYPE.BIP39, mnemonicAccessor.value);
 
-            const derivationIndex = 0;
+            const seedProducer = new BtcBip39SeedProducer(mnemonicAccessor);
             const xpub = await DerivationChainItemBtcSeed.getXpub({
-                seedProducer: new BtcBip39SeedProducer(mnemonicAccessor),
+                seedProducer,
                 walletType: BtcWalletType.NATIVE_SEGWIT,
                 network: id.network,
-                derivationIndex
+                derivationIndex: 0
             });
+
+            const flameNetwork = bip39FlameNetwork(id.network);
+            const flame = flameNetwork
+                ? await DerivationChainItemFlame.createSChainItem(
+                      seedProducer,
+                      flameNetwork,
+                      viewKeyEncryptor
+                  )
+                : null;
 
             const encryptedSecret = (
                 await MnemonicVault.fromMnemonicAccessor(encryptor, mnemonicAccessor)
@@ -77,7 +88,8 @@ export class PortfolioBip39 implements IPortfolioBip39 {
                 meta,
                 encryptedSecret,
                 secretRevealedStatus,
-                derivations: [sDerivation.toJson({ index: 0, chains: { btc: { xpub } } })]
+                derivations: [sDerivation.toJson({ index: 0, chains: { btc: { xpub } } })],
+                flame
             });
         } catch (error) {
             if (error instanceof InvalidMnemonicError) {
@@ -90,11 +102,15 @@ export class PortfolioBip39 implements IPortfolioBip39 {
 
     public static restore(
         secureSecretEncryptor: ISecureSecretEncryptor,
+        silentSecretEncryptor: ISilentSecretEncryptor,
         sPortfolio: SPortfolioBip39
     ) {
         const mnemonicVault = new MnemonicVault(secureSecretEncryptor, sPortfolio.encryptedSecret);
+        const id = toPortfolioIdBip39(sPortfolio.id);
+        const flameNetwork = bip39FlameNetwork(id.network);
+
         return new PortfolioBip39({
-            id: toPortfolioIdBip39(sPortfolio.id),
+            id,
             meta: sPortfolio.meta,
             secretRevealedStatus: sPortfolio.secretRevealedStatus
                 ? {
@@ -104,7 +120,17 @@ export class PortfolioBip39 implements IPortfolioBip39 {
                 : null,
             derivations: self =>
                 sPortfolio.derivations.map(d => this.restoreDerivation(mnemonicVault, self, d)),
-            mnemonicVault
+            mnemonicVault,
+            flame:
+                sPortfolio.flame && flameNetwork
+                    ? new DerivationChainItemFlame({
+                          ownerId: id,
+                          network: flameNetwork,
+                          sChainItem: sPortfolio.flame,
+                          viewKeyEncryptor: silentSecretEncryptor,
+                          seedProducer: new BtcBip39SeedProducer(mnemonicVault)
+                      })
+                    : null
         });
     }
 
@@ -137,6 +163,8 @@ export class PortfolioBip39 implements IPortfolioBip39 {
 
     public readonly derivations: IDerivation[];
 
+    public readonly flame: DerivationChainItemFlame | null;
+
     private readonly mnemonicVault: IMnemonicVaultEncryptedSecretStored;
 
     constructor(params: {
@@ -145,6 +173,7 @@ export class PortfolioBip39 implements IPortfolioBip39 {
         secretRevealedStatus: PortfolioSecretRevealedStatus;
         derivations: IDerivation[] | ((self: PortfolioBip39) => IDerivation[]);
         mnemonicVault: IMnemonicVaultEncryptedSecretStored;
+        flame: DerivationChainItemFlame | null;
     }) {
         this.id = params.id;
         this.meta = params.meta;
@@ -153,6 +182,7 @@ export class PortfolioBip39 implements IPortfolioBip39 {
             ? params.derivations
             : params.derivations(this);
         this.mnemonicVault = params.mnemonicVault;
+        this.flame = params.flame;
 
         if (!this.derivations.length) {
             throw new Error('Derivations cannot be empty.');
@@ -169,6 +199,7 @@ export class PortfolioBip39 implements IPortfolioBip39 {
             meta: this.meta,
             secretRevealedStatus: this.secretRevealedStatus,
             mnemonicVault: this.mnemonicVault,
+            flame: this.flame,
             derivations: this.derivations.filter(d => d.index !== index)
         });
     }
@@ -196,6 +227,7 @@ export class PortfolioBip39 implements IPortfolioBip39 {
             meta: this.meta,
             secretRevealedStatus: this.secretRevealedStatus,
             mnemonicVault: this.mnemonicVault,
+            flame: this.flame,
             derivations: self => {
                 const newDerivation = new Derivation(self, index, derivationRef => ({
                     btc: DerivationChainItemBtcSeed.generate({
@@ -249,7 +281,8 @@ export class PortfolioBip39 implements IPortfolioBip39 {
                       revealedFromDevice: this.secretRevealedStatus.revealedFromDevice
                   }
                 : null,
-            derivations: this.derivations.map(d => d.toJSON())
+            derivations: this.derivations.map(d => d.toJSON()),
+            flame: this.flame?.toJSON() ?? null
         });
     }
 

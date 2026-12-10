@@ -9,7 +9,6 @@ import {
     PortfolioNetworkType,
     PortfolioWatchOnlyBtc
 } from '@safely/core';
-import { sPortfolioFlameDevnet } from '@safely/sync-storage';
 
 import { resolveRemoveWalletCopy } from '../../../src/features/portfolio-flow/remove-wallet-copy';
 import {
@@ -37,6 +36,7 @@ async function makeBip39(options?: { revealedFromDevice: string }): Promise<Port
     const serialized = await PortfolioBip39.createSerializedPortfolio({
         id,
         encryptor,
+        viewKeyEncryptor: new MockSilentSecretEncryptor(),
         mnemonicAccessor: accessor,
         meta: { name: 'Bip39', icon: ICON },
         options: options && { seedRevealedFromDevice: options.revealedFromDevice }
@@ -125,36 +125,6 @@ describe('resolveRemoveWalletCopy', () => {
             checkboxKey: 'removeWallet.revealed.checkbox',
             buttonKey: 'removeWallet.removeButton',
             hasBackUpLink: true
-        });
-    });
-
-    it('keeps the acknowledgement but drops the back-up link for a devnet wallet', () => {
-        const devnet = PortfolioFactory.restorePortfolio(
-            sPortfolioFlameDevnet.toJson({
-                type: 'FLAME_DEVNET',
-                id: { mnemonicHash: 'devnet-hash' },
-                meta: { name: 'Devnet', icon: ICON },
-                encryptedSecret: 'encrypted-devnet-mnemonic',
-                flame: {
-                    encryptedViewKey: 'encrypted-view',
-                    receivingAddress: 't1examplei1key',
-                    trackingAddress: 't1example',
-                    predicate: 'ab'.repeat(32)
-                }
-            }),
-            {
-                secureSecretEncryptor: new MockSecureSecretEncryptor(),
-                silentSecretEncryptor: new MockSilentSecretEncryptor(),
-                ledgerSessionPort
-            }
-        );
-
-        expect(resolveRemoveWalletCopy(devnet)).toEqual({
-            titleKey: 'removeWallet.title',
-            subtitleKey: 'removeWallet.revealed.subtitle',
-            checkboxKey: 'removeWallet.revealed.checkbox',
-            buttonKey: 'removeWallet.removeButton',
-            hasBackUpLink: false
         });
     });
 });

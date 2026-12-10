@@ -3,13 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { SPACE } from '@safely/core';
+import { useMintNodeList } from '@safely/ux';
 
-import {
-    summarizeMintSetup,
-    useFlameMint,
-    useMintFormat,
-    type MintSetup
-} from '@mobile/entities/flame-mint';
+import { useFlameMint, useMintFormat, type MintSetup } from '@mobile/entities/flame-mint';
 import { Cell, Text } from '@mobile/shared/ui';
 
 import { resolveDayTitle, useMintDayTitles } from '../MintBurnList';
@@ -49,12 +45,12 @@ const MintSetupItem = (props: MintSetupItemProps) => {
     const { setup } = props;
     const { t } = useTranslation();
     const navigation = useNavigation();
-    const mint = useFlameMint();
+    const nodes = useMintNodeList();
     const format = useMintFormat();
     const periodLabel = useMintSetupPeriodLabel();
 
-    const node = mint.nodes.find(item => item.id === setup.plan.nodeId);
-    const summary = summarizeMintSetup(setup, mint.history, node?.commissionPercent ?? 0);
+    const node = nodes.find(item => item.id === setup.plan.nodeId);
+    const { summary } = setup;
     const burnsLabel =
         summary.burnCount > 0
             ? t('mint.setups.burns', { count: summary.burnCount })

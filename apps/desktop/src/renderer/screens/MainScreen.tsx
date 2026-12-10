@@ -7,19 +7,13 @@ import {
     useSearch
 } from '@tanstack/react-router';
 import type { FC } from 'react';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo } from 'react';
 
 import { useHasPortfolio } from '@safely/ux';
 import type { DevConfig, MainLocation } from '@safely/web-ui';
-import {
-    DevConfigProvider,
-    ImportFlameDevnetWalletModal,
-    LogsSection,
-    MainPage
-} from '@safely/web-ui';
+import { DevConfigProvider, LogsSection, MainPage } from '@safely/web-ui';
 
 import { toMainLocation, toMainRouteTarget } from './main-location';
-import type { ImportFlameDevnetLink } from '../features';
 import { SecuritySection, useDeepLinks } from '../features';
 import { platform } from '../platform';
 import { ROUTE, sSettingsParams, useDesktopLayerSynchronousGlobalStorage } from '../shared';
@@ -53,11 +47,7 @@ const MainScreenContent: FC = () => {
         void navigate({ ...toMainRouteTarget(next), replace: isSameView });
     };
 
-    const [importLink, setImportLink] = useState<ImportFlameDevnetLink | null>(null);
-
-    useDeepLinks(target =>
-        target.kind === 'location' ? onNavigate(target.location) : setImportLink(target)
-    );
+    useDeepLinks(target => onNavigate(target.location));
 
     const isWalletSectionWithoutPortfolio =
         !hasPortfolio && location.view.kind === 'settings' && location.view.section === 'wallet';
@@ -80,15 +70,6 @@ const MainScreenContent: FC = () => {
                 security={<SecuritySection />}
                 logs={<LogsSection store={platform.logs} />}
             />
-
-            {importLink !== null && (
-                <ImportFlameDevnetWalletModal
-                    testseed={importLink.testseed}
-                    walletName={importLink.walletName}
-                    flow={{ kind: 'account' }}
-                    onClose={() => setImportLink(null)}
-                />
-            )}
         </DevConfigProvider>
     );
 };

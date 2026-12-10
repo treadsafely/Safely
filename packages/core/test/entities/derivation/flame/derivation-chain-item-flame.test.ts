@@ -8,9 +8,9 @@ import {
     DerivationChainItemFlame,
     FLAME_RECEIVING_KEY_PATH,
     FlameNetwork,
-    PortfolioFlameDevnet,
+    PortfolioBip39,
     PortfolioFactory,
-    PortfolioIdFlameDevnet,
+    PortfolioIdBip39Imported,
     PortfolioNetworkType
 } from '../../../../src';
 import { ClosableMnemonicAccessorVault, MockSecureSecretEncryptor } from '../../../utils/mocks';
@@ -93,18 +93,28 @@ function mockSafelyFlame() {
     return { flame, seeds };
 }
 
-async function createSerialized() {
+async function createSerialized(networkType: PortfolioNetworkType = PortfolioNetworkType.TESTNET) {
     const encryptor = new MockSecureSecretEncryptor();
     const viewKeyEncryptor = createViewKeyEncryptor();
     const accessor = new ClosableMnemonicAccessorVault(MNEMONIC);
-    const serialized = await PortfolioFlameDevnet.createSerializedPortfolio({
-        secureSecretEncryptor: encryptor,
-        silentSecretEncryptor: viewKeyEncryptor,
+    const serialized = await PortfolioBip39.createSerializedPortfolio({
+        id: await PortfolioIdBip39Imported.create(accessor, networkType),
+        encryptor,
+        viewKeyEncryptor,
         mnemonicAccessor: accessor,
-        meta: { name: 'Devnet', icon: { type: 'emoji', value: '🙂' } }
+        meta: { name: 'Testnet', icon: { type: 'emoji', value: '🙂' } }
     });
     return { serialized, encryptor, viewKeyEncryptor };
 }
+
+function flameChain(portfolio: PortfolioBip39) {
+    if (!portfolio.flame) {
+        throw new Error('the portfolio has no Flame chain');
+    }
+    return portfolio.flame;
+}
+
+const flameWallets = (portfolio: PortfolioBip39) => flameChain(portfolio).wallets;
 
 async function createPortfolio() {
     const { serialized, encryptor, viewKeyEncryptor } = await createSerialized();
@@ -112,7 +122,7 @@ async function createPortfolio() {
         secureSecretEncryptor: encryptor,
         silentSecretEncryptor: viewKeyEncryptor,
         ledgerSessionPort
-    }) as PortfolioFlameDevnet;
+    }) as PortfolioBip39;
 }
 
 describe('DerivationChainItemFlame', () => {
@@ -129,9 +139,12 @@ describe('DerivationChainItemFlame', () => {
         globalThis.flameSdk = previous;
     });
 
-    it('stores the encrypted view key of the BIP-39 seed in a new devnet portfolio', async () => {
+    it('stores the encrypted view key of the BIP-39 seed in a new testnet portfolio', async () => {
         const { serialized, viewKeyEncryptor } = await createSerialized();
 
+        if (!serialized.flame) {
+            throw new Error('a testnet portfolio is created with Flame');
+        }
         const { encryptedViewKey, ...addresses } = serialized.flame;
         expect(addresses).toEqual({
             receivingAddress: 't1examplei1key',
@@ -140,7 +153,6 @@ describe('DerivationChainItemFlame', () => {
         });
         expect(JSON.stringify(serialized)).not.toContain(VIEW_KEY);
         await expect(viewKeyEncryptor.decrypt(encryptedViewKey)).resolves.toBe(VIEW_KEY);
-        expect(serialized.id).toEqual(PortfolioIdFlameDevnet.create({ value: MNEMONIC }).toJSON());
         expect(mocked.flame.viewKey).toHaveBeenCalledWith(
             expect.any(Uint8Array),
             FlameNetwork.TESTNET
@@ -157,8 +169,8 @@ describe('DerivationChainItemFlame', () => {
         const { serialized, encryptor, viewKeyEncryptor } = await createSerialized();
         mocked.flame.address.mockClear();
 
-        const portfolio = PortfolioFlameDevnet.restore(encryptor, viewKeyEncryptor, serialized);
-        const [wallet] = portfolio.flame.wallets;
+        const portfolio = PortfolioBip39.restore(encryptor, viewKeyEncryptor, serialized);
+        const [wallet] = flameWallets(portfolio);
 
         expect(wallet).toMatchObject({
             network: FlameNetwork.TESTNET,
@@ -171,53 +183,18 @@ describe('DerivationChainItemFlame', () => {
         expect(portfolio.toJSON()).toEqual(serialized);
     });
 
-    it('previews the wallet a seed would import, without a vault', async () => {
-        const { serialized, encryptor, viewKeyEncryptor } = await createSerialized();
-        const [imported] = PortfolioFlameDevnet.restore(encryptor, viewKeyEncryptor, serialized)
-            .flame.wallets;
-
-        const preview = await PortfolioFlameDevnet.createPreviewFlameWallet(
-            new ClosableMnemonicAccessorVault(MNEMONIC)
+    it('creates a mainnet portfolio without Flame', async () => {
+        const { serialized, encryptor, viewKeyEncryptor } = await createSerialized(
+            PortfolioNetworkType.MAINNET
         );
 
-        expect(preview.id.isEq(imported.id)).toBe(true);
-        expect(preview).toMatchObject({
-            network: FlameNetwork.TESTNET,
-            receivingAddress: imported.receivingAddress,
-            trackingAddress: imported.trackingAddress,
-            predicate: imported.predicate
-        });
-    });
-
-    it('opens confidential notes in the preview with the derived view key', async () => {
-        const preview = await PortfolioFlameDevnet.createPreviewFlameWallet(
-            new ClosableMnemonicAccessorVault(MNEMONIC)
-        );
-
-        const amounts = await preview.readAmounts([
-            { id: 'opened', contract: bytes(2), note: bytes(4) }
-        ]);
-
-        expect(mocked.flame.openNotes).toHaveBeenCalledWith(
-            VIEW_KEY,
-            'testnet',
-            FLAME_RECEIVING_KEY_PATH,
-            expect.any(Array)
-        );
-        expect(amounts.get('opened')).toMatchObject({ status: 'counted', qty: 5n });
-    });
-
-    it('refuses to preview an invalid seed', async () => {
-        await expect(
-            PortfolioFlameDevnet.createPreviewFlameWallet(
-                new ClosableMnemonicAccessorVault(['not', 'a', 'seed'])
-            )
-        ).rejects.toThrow('Mnemonic is not valid BIP39 mnemonic');
+        expect(serialized.flame).toBeNull();
         expect(mocked.flame.viewKey).not.toHaveBeenCalled();
+        expect(PortfolioBip39.restore(encryptor, viewKeyEncryptor, serialized).flame).toBeNull();
     });
 
     it('reads clear amounts natively and opens confidential notes with the view key', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
 
         const clearOnly = await wallet.readAmounts([
             { id: 'clear', contract: bytes(1), note: null },
@@ -257,11 +234,9 @@ describe('DerivationChainItemFlame', () => {
 
     it('cannot open confidential notes with another account key', async () => {
         const { serialized, encryptor } = await createSerialized();
-        const [wallet] = PortfolioFlameDevnet.restore(
-            encryptor,
-            createViewKeyEncryptor(8),
-            serialized
-        ).flame.wallets;
+        const [wallet] = flameWallets(
+            PortfolioBip39.restore(encryptor, createViewKeyEncryptor(8), serialized)
+        );
 
         await expect(
             wallet.readAmounts([{ id: 'opened', contract: bytes(2), note: bytes(4) }])
@@ -270,7 +245,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('does not reopen outputs it has already read', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         const outputs = [{ id: 'opened', contract: bytes(2), note: bytes(4) }];
 
         await wallet.readAmounts(outputs);
@@ -280,7 +255,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('rereads an output once a later scan serves the note it lacked', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
 
         const first = await wallet.readAmounts([{ id: 'late', contract: bytes(2), note: null }]);
         const second = await wallet.readAmounts([
@@ -298,7 +273,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('reopens an output whose note hit a native error', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         const outputs = [{ id: 'retried', contract: bytes(2), note: bytes(4) }];
         mocked.flame.openNotes.mockResolvedValueOnce([
             { opened: false, failure: 'error', reason: 'internal: transient' }
@@ -317,7 +292,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('flags an output whose note misstates it', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         mocked.flame.openNotes.mockResolvedValueOnce([
             { opened: false, failure: 'openingMismatch' }
         ]);
@@ -330,7 +305,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('marks only the failing outputs unreadable when the library rejects some of them', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         mocked.flame.decodeContracts.mockResolvedValueOnce([
             { decoded: false, reason: 'invalidBytes: contract' },
             {
@@ -364,7 +339,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('reads the memo of an opened note as UTF-8', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         mocked.flame.openNotes.mockResolvedValueOnce([
             {
                 opened: true,
@@ -389,7 +364,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('decodes a contract again after a failed decode', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         const outputs = [{ id: 'flaky', contract: bytes(1), note: null }];
         mocked.flame.decodeContracts.mockResolvedValueOnce([
             { decoded: false, reason: 'internal: transient' }
@@ -424,7 +399,7 @@ describe('DerivationChainItemFlame', () => {
     });
 
     it('builds a transfer with the portfolio seed on the receiving path', async () => {
-        const [wallet] = (await createPortfolio()).flame.wallets;
+        const [wallet] = flameWallets(await createPortfolio());
         const request = {
             inputs: [{ contract: bytes(1), note: null, proof: bytes(3) }],
             outputs: [{ address: 'tf1recipient', qty: 5n }],
@@ -452,7 +427,7 @@ describe('DerivationChainItemFlame', () => {
         const [wallet] = new DerivationChainItemFlame({
             ownerId: portfolio.id,
             network: FlameNetwork.TESTNET,
-            sChainItem: portfolio.flame.toJSON(),
+            sChainItem: flameChain(portfolio).toJSON(),
             viewKeyEncryptor: createViewKeyEncryptor(),
             seedProducer: { getSeed: () => Promise.resolve(seed) }
         }).wallets;

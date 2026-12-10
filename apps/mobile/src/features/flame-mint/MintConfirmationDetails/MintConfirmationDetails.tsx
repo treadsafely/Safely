@@ -9,7 +9,8 @@ import {
     MintNodeLogo,
     useFlameMint,
     useMintFormat,
-    type MintPlan
+    type MintPlan,
+    mintNodeCommissionPercent
 } from '@mobile/entities/flame-mint';
 import { PortfolioName } from '@mobile/entities/portfolio';
 import { List, Text, TransactionCell } from '@mobile/shared/ui';
@@ -30,16 +31,17 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
     const walletMeta = useActiveWalletMeta();
     const rate = useMainnetRate(BTC_ASSET).data?.value ?? null;
 
-    const node = mint.nodes.find(item => item.id === plan.nodeId) ?? mint.nodes[0];
+    const node = mint.nodes.find(item => item.id === plan.nodeId);
+    const commissionPercent = mintNodeCommissionPercent(node);
     const forecast = forecastMint({
-        reserveBtc: mint.reserveBtc,
+        reserveBtc: mint.availableBtc,
         burnPerDayBtc: plan.burnPerDayBtc,
         priceSats: mint.currentPriceSats,
-        commissionPercent: node.commissionPercent,
+        commissionPercent,
         now: Date.now()
     });
 
-    const feePerDayBtc = (plan.burnPerDayBtc * node.commissionPercent) / 100;
+    const feePerDayBtc = (plan.burnPerDayBtc * commissionPercent) / 100;
 
     const burnFiat =
         rate &&
@@ -61,9 +63,9 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
                     title={t('mint.confirm.node')}
                     value={
                         <View style={styles.node}>
-                            <MintNodeLogo node={node} size={20} />
+                            {node && <MintNodeLogo node={node} size={20} />}
                             <Text variant="bodyM" numberOfLines={1}>
-                                {node.name}
+                                {node?.name ?? plan.nodeId}
                             </Text>
                         </View>
                     }
@@ -79,7 +81,7 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
                     title={t('mint.confirm.nodeFee')}
                     value={t('mint.perDay', { value: format.btc(feePerDayBtc) })}
                     subvalue={t('mint.confirm.nodeFeeShare', {
-                        value: format.percent(node.commissionPercent)
+                        value: format.percent(commissionPercent)
                     })}
                 />
                 <TransactionCell

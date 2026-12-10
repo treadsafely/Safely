@@ -2,17 +2,14 @@ import { skipToken, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import type {
     MintApiBurnsPage,
-    MintApiNodes,
     MintApiScheduleCommitments,
     MintBurn,
     MintCurrentPrice,
-    MintNode,
     MintScheduleCommitment
 } from '@safely/core';
 import {
     mintBurnFromApi,
     mintCurrentPriceFromApi,
-    mintNodeFromApi,
     mintScheduleCommitmentFromApi
 } from '@safely/core';
 
@@ -41,17 +38,6 @@ export function useMintPriceChartQuery(range: { startDate: number; endDate: numb
         queryFn: api
             ? () => api.getPriceChart({ start_date: range.startDate, end_date: range.endDate })
             : skipToken,
-        staleTime: QUERIES_STALE_TIME.DEFAULT
-    });
-}
-
-export function useMintNodesQuery() {
-    const api = useActiveFlameMintApi();
-
-    return useQuery<MintApiNodes, Error, MintNode[]>({
-        queryKey: flameMintKeys.nodes(api?.id ?? '').toKey(),
-        queryFn: api ? () => api.getNodes() : skipToken,
-        select: data => data.nodes.map(mintNodeFromApi),
         staleTime: QUERIES_STALE_TIME.DEFAULT
     });
 }

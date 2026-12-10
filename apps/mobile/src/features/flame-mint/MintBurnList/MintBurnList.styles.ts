@@ -20,5 +20,8 @@ export const styles = StyleSheet.create(theme => ({
         marginBottom: theme.spacing[2],
         fontSize: 12.5,
         lineHeight: 16
+    },
+    loadMore: {
+        marginTop: theme.spacing[12]
     }
 }));

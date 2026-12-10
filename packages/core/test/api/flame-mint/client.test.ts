@@ -51,29 +51,14 @@ describe('FlameMintApi', () => {
     });
 
     it('reads public data without signing', async () => {
-        const fetchMock = respond({
-            nodes: [
-                {
-                    id: 'node-1',
-                    name: 'Node',
-                    emoji: '🔥',
-                    accent: 'unknown-accent',
-                    active_since: 1,
-                    commission_bps: 200,
-                    fee_address: 'bc1node',
-                    delegation_key: 'ab'.repeat(32),
-                    minted_flm: '100',
-                    delegators_count: 3
-                }
-            ]
-        });
+        const fetchMock = respond({ price_sats_per_flm: 118.4 });
         vi.stubGlobal('fetch', fetchMock);
 
-        const { nodes } = await new FlameMintApi({ baseUrl: BASE_URL, signer }).getNodes();
+        const price = await new FlameMintApi({ baseUrl: BASE_URL, signer }).getCurrentPrice();
 
-        expect(nodes[0]).toMatchObject({ accent: 'orange' });
+        expect(price).toEqual({ price_sats_per_flm: 118.4 });
         const [url, init] = fetchMock.mock.calls[0]!;
-        expect(url).toBe('http://mint.test/v1/mint/nodes');
+        expect(url).toBe('http://mint.test/v1/mint/price/current');
         expect(init!.headers).not.toHaveProperty('Authorization');
     });
 

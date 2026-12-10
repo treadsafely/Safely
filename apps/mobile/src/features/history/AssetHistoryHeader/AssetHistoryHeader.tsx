@@ -48,9 +48,7 @@ export const AssetHistoryHeader = (props: AssetHistoryHeaderProps) => {
                         <Text variant="titleS" color="constantWhite" numberOfLines={1}>
                             {asset.symbol}
                         </Text>
-                        {networkBadge && (
-                            <NetworkBadge badge={networkBadge} neutralType="translucent" />
-                        )}
+                        {networkBadge && <NetworkBadge badge={networkBadge} type="translucent" />}
                     </View>
                     <Text
                         variant="bodyM"

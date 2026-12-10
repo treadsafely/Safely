@@ -5,7 +5,6 @@ import { View } from 'react-native';
 
 import { useAccounts, useActiveAccountMeta, useChangeAccountMeta } from '@safely/ux';
 
-import { IndicatorDot, useSettingsIndicators } from '@mobile/features/settings';
 import { Button, Cell, List } from '@mobile/shared/ui';
 
 import { styles } from './AccountSection.styles';
@@ -19,7 +18,6 @@ export const AccountSection = () => {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     const nativeStackNavigation = useNavigation<NativeStackNavigationProp<{}>>();
     const { mutateAsync: changeAccountMeta } = useChangeAccountMeta();
-    const indicators = useSettingsIndicators();
 
     const handleEditAccount = () => {
         navigation.navigate('CustomizeAccountModal', {
@@ -57,17 +55,6 @@ export const AccountSection = () => {
                             </Cell.Title>
                         </Cell.Row>
                     </Cell.Content>
-                    <Cell.Chevron />
-                </Cell>
-                <Cell
-                    onPress={() => navigation.navigate('SettingsModal', { screen: 'SafetyModal' })}
-                >
-                    <Cell.Content>
-                        <Cell.Row>
-                            <Cell.Title>{t('settings.groups.account.options.safety')}</Cell.Title>
-                        </Cell.Row>
-                    </Cell.Content>
-                    {indicators.safety && <IndicatorDot tone={indicators.safety} />}
                     <Cell.Chevron />
                 </Cell>
                 <Cell

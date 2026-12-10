@@ -15,7 +15,13 @@ export function flameNetworkByPortfolioNetworkType(
     }
 }
 
-// the devnet node runs with Flame's testnet address and key formats
-export const FLAME_DEVNET_NETWORK = FlameNetwork.TESTNET;
+const BIP39_FLAME_NETWORK: Record<PortfolioNetworkType, FlameNetwork | null> = {
+    [PortfolioNetworkType.MAINNET]: null,
+    [PortfolioNetworkType.TESTNET]: FlameNetwork.TESTNET
+};
+
+export function bip39FlameNetwork(networkType: PortfolioNetworkType): FlameNetwork | null {
+    return BIP39_FLAME_NETWORK[networkType];
+}
 
 export const FLAME_RECEIVING_KEY_PATH: FlameKeyPath = { branch: 0, index: 0 };

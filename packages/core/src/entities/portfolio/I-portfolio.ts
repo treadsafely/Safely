@@ -50,6 +50,7 @@ export interface IPortfolioDerivable extends IPortfolioBase {
 export interface IPortfolioBip39 extends IPortfolioDerivable {
     type: typeof PortfolioType.BIP39;
     secretRevealedStatus: PortfolioSecretRevealedStatus;
+    flame: IDerivationChainItemFlame | null;
 
     withAddedDerivation(index: number): Promise<IPortfolioBip39>;
     withAddedNextDerivation(): Promise<IPortfolioBip39>;
@@ -69,11 +70,6 @@ export interface IPortfolioLedger extends IPortfolioDerivable {
 
     derivations: ILedgerDerivation[];
     getDerivations(): ILedgerDerivation[];
-}
-
-export interface IPortfolioFlameDevnet extends IPortfolioBase {
-    type: typeof PortfolioType.FLAME_DEVNET;
-    flame: IDerivationChainItemFlame;
 }
 
 export type PortfolioSecretRevealedStatus = {

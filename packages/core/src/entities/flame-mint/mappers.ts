@@ -1,9 +1,6 @@
-import { hex } from '@safely/sync/buffer';
-
 import type {
     MintApiBurn,
     MintApiCurrentPrice,
-    MintApiNode,
     MintApiPlan,
     MintApiScheduleCommitment,
     MintApiScheduleCommitmentRequest,
@@ -13,7 +10,6 @@ import { BtcAssetAmount, FlameAssetAmount } from '../asset';
 import type {
     MintBurn,
     MintCurrentPrice,
-    MintNode,
     MintPlan,
     MintScheduleCommitment,
     MintTotals,
@@ -22,21 +18,6 @@ import type {
 
 export function mintCurrentPriceFromApi(price: MintApiCurrentPrice): MintCurrentPrice {
     return { satsPerFlame: price.price_sats_per_flm };
-}
-
-export function mintNodeFromApi(node: MintApiNode): MintNode {
-    return {
-        id: node.id,
-        name: node.name,
-        emoji: node.emoji,
-        accent: node.accent,
-        activeSince: node.active_since,
-        commissionBps: node.commission_bps,
-        feeAddress: node.fee_address,
-        delegationKey: hex(node.delegation_key),
-        minted: FlameAssetAmount.fromWeiAmount(node.minted_flm),
-        delegatorsCount: node.delegators_count
-    };
 }
 
 function mintPlanFromApi(plan: MintApiPlan): MintPlan {

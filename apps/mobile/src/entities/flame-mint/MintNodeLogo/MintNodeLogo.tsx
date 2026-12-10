@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 
+import type { MintNode } from '@safely/core';
+
 import { Text } from '@mobile/shared/ui';
 
-import type { MintNode } from '../types';
 import { styles } from './MintNodeLogo.styles';
 
 type MintNodeLogoProps = {
@@ -12,10 +13,11 @@ type MintNodeLogoProps = {
 
 export const MintNodeLogo = (props: MintNodeLogoProps) => {
     const { node, size = 40 } = props;
+    const [initial = ''] = Array.from(node.name.trim());
 
     return (
-        <View style={styles.container(node.color, size)}>
-            <Text style={styles.emoji(size)}>{node.emoji}</Text>
+        <View style={styles.container(size)}>
+            <Text style={styles.initial(size)}>{initial.toLocaleUpperCase()}</Text>
         </View>
     );
 };

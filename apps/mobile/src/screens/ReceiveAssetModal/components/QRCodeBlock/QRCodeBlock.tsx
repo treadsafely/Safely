@@ -80,7 +80,7 @@ export const QRCodeBlock = (props: QRCodeBlockProps) => {
             )}
             {networkBadge && (
                 <View style={styles.badgeContainer}>
-                    <NetworkBadge badge={networkBadge} neutralType="warningFilled" />
+                    <NetworkBadge badge={networkBadge} type="warningFilled" />
                 </View>
             )}
         </View>

@@ -9,7 +9,8 @@ import {
     MintNodeLogo,
     useFlameMint,
     useMintFormat,
-    type MintStatus
+    type MintStatus,
+    mintNodeCommissionPercent
 } from '@mobile/entities/flame-mint';
 import { Badge, Button, List, TableCell, Text } from '@mobile/shared/ui';
 
@@ -25,6 +26,7 @@ const STATUS_BADGE: Record<
     MintStatus,
     { key: string; type: ComponentProps<typeof Badge>['type'] }
 > = {
+    unavailable: { key: 'mint.status.unavailable', type: 'neutral' },
     none: { key: 'mint.status.none', type: 'neutral' },
     active: { key: 'mint.status.active', type: 'success' },
     stopped: { key: 'mint.status.stopped', type: 'warning' }
@@ -56,6 +58,11 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
                     {t('mint.status.description')}
                 </Text>
             )}
+            {mint.status === 'unavailable' && (
+                <Text variant="bodyM" color="secondary" style={styles.description}>
+                    {t('mint.status.unavailableDescription')}
+                </Text>
+            )}
             <List.Group withoutBottomMargin>
                 <TableCell columnDivider rowDivider={mint.status === 'active'}>
                     <TableCell.Column>
@@ -64,7 +71,7 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
                             {format.flame(mint.stats.mintedFlame)}
                         </Text>
                     </TableCell.Column>
-                    {mint.status === 'none' ? (
+                    {mint.status === 'none' || mint.status === 'unavailable' ? (
                         <TableCell.Column>
                             <TableCell.Label>{t('mint.stats.currentPrice')}</TableCell.Label>
                             <Text variant="labelL" monospace numberOfLines={1}>
@@ -75,9 +82,7 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
                         <TableCell.Column>
                             <TableCell.Label>{t('mint.stats.averagePrice')}</TableCell.Label>
                             <Text variant="labelL" monospace numberOfLines={1}>
-                                {mint.stats.averagePriceSats === null
-                                    ? '—'
-                                    : format.price(mint.stats.averagePriceSats)}
+                                {format.price(mint.stats.averagePriceSats)}
                             </Text>
                         </TableCell.Column>
                     )}
@@ -86,6 +91,7 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
             </List.Group>
             <MintActions
                 status={mint.status}
+                isLoading={mint.isLoading}
                 onStart={onStart}
                 onManage={onManage}
                 onStop={onStop}
@@ -107,7 +113,7 @@ const MintSchedule = () => {
         reserveBtc: mint.reserveBtc,
         burnPerDayBtc: mint.plan.burnPerDayBtc,
         priceSats: mint.currentPriceSats,
-        commissionPercent: node?.commissionPercent ?? 0,
+        commissionPercent: mintNodeCommissionPercent(node),
         now: Date.now()
     });
 
@@ -157,11 +163,14 @@ const MintSchedule = () => {
 
 type MintActionsProps = MintStatusCardProps & {
     status: MintStatus;
+    isLoading: boolean;
 };
 
 const MintActions = (props: MintActionsProps) => {
-    const { status, onStart, onManage, onStop } = props;
+    const { status, isLoading, onStart, onManage, onStop } = props;
     const { t } = useTranslation();
+
+    if (status === 'unavailable' || isLoading) return null;
 
     if (status !== 'active') {
         return (
