@@ -25,6 +25,35 @@ a Windows Hello prompt the user answers"**, not "code with our signature". The m
 processes is readable by any process of the same user by default, which macOS forbids without
 root; "Process protection" below narrows that default and does not turn it into a boundary.
 
+## Decisions in force
+
+The short form; each has its section below.
+
+1. **Hello is the only factor**, and the store is sealed under a signature of one Hello key
+   (2026-12-02, 2026-11-29).
+2. **What refuses must be documented by Microsoft.** A first launch refuses on one fact about the
+   machine: no TPM 2.0, by `Tbsi_GetDeviceInfo`. A TPM 1.2 refuses too (2026-12-10).
+3. **Undocumented Windows behaviour may warn and never refuses.** Where Hello keeps this key —
+   `NgcKeyImplType` — is undocumented, so a software key, and a key whose backing did not read,
+   are let in behind one warning page when the store is created (2026-12-10).
+4. **The warning states and does not advise.** One text for both cases, no instruction to remove
+   the PIN — that takes the keys of every other app with it — and a "Learn more" to the article of
+   the consent page. The wording belongs to the content team (2026-12-10).
+5. **The attestation is not used**: it refuses good machines and proves nothing we verify
+   (2026-12-10).
+6. **A header is sealed only under a signature that verifies as RSASSA-PKCS1-v1_5 with SHA-256**
+   against the credential's public key, an RSA one of 2048 bits or more, at both headers. A signature that does not verify refuses
+   before anything is stored (2026-12-10).
+7. **Everything is checked when a header is created and nothing after.** A later launch checks no
+   TPM, no key backing and no scheme: a refusal there would lock a store with data in it.
+8. **What a user does to their own Hello is theirs**: a TPM turned off before the PIN was set, a
+   PIN reset, a cleared TPM. The store answers with the warning, or with `lost` and the recovery
+   phrase, and does not try to prevent it.
+9. **A silent change of the signature scheme by Windows is an accepted risk.** A new install is
+   refused on its first launch and loses nothing; an existing store answers `mismatch` if Windows
+   changes the scheme of a key that already exists, and is recovered from the phrase. Nothing in
+   the store detects that ahead of time.
+
 ## The design
 
 One backend per platform, chosen once in `src/main/store/secret-backend.ts`, behind `SecretBackend`
@@ -35,13 +64,22 @@ check. `KeychainBackend` is macOS — unlocked from the start, Touch ID as the p
 the length of a sensitive action and wiped after it ("Two keys" below).
 
 - a **Windows Hello `KeyCredential`**, one per install, named `com.safely.wallet-desktop.<installId>`
-  where `installId` is random and lives in the header. The key is non-exportable and TPM-backed,
-  and every signature it makes raises the Hello prompt — PIN, fingerprint or face, whichever the
-  user set up. Created with `FailIfExists` on the first launch, opened afterwards;
+  where `installId` is random and lives in the header. The key is non-exportable, and TPM-backed
+  wherever Hello keeps its keys in the TPM ("A TPM 2.0 is required" below), and every signature
+  it makes raises the Hello prompt — PIN, fingerprint or face, whichever the user set up. Created
+  with `FailIfExists` on the first launch, opened afterwards;
 - a **random challenge** in each of the two headers, signed when that header's key is opened —
-  the launch one once per launch, the secure one once per action. The signature is deterministic
-  (RSASSA-PKCS1-v1_5), which every implementation of this pattern relies on — KeePassXC, Bitwarden —
-  and which the first Windows measurement must confirm. `HKDF-SHA256(signature, salt = challenge)`
+  the launch one once per launch, the secure one once per action. The signature has to be the same
+  on every call, and an RSASSA-PKCS1-v1_5 one is: nothing random goes into it. Windows promises no
+  scheme, so **a header is sealed only under a signature that verifies as RSASSA-PKCS1-v1_5 with
+  SHA-256 against the credential's public key**, an RSA one of 2048 bits or more. `sign` answers
+  the public key with the signature, and `sealNewDataKey` verifies before it seals and answers null
+  otherwise, so no caller can seal unverified. A key of another kind or a salted scheme answers
+  `unsupported` when the header would be created, with nothing stored under it yet, rather than
+  `mismatch` on the next open. Nothing is verified on an open: opening the header is the check
+  there, and a refusal must not lock an initialised store. The check proves the scheme of this one
+  signature and nothing else — not that Windows keeps the scheme (decision 9), and nothing about
+  where the key is kept. `HKDF-SHA256(signature, salt = challenge)`
   gives the wrapping key, with a different HKDF `info` per header
   (`safely-desktop-hello-encrypted-v1`, `safely-desktop-hello-secure-encrypted-v1`). The two challenges are independent
   random values, so neither signature says anything about the other and the launch key does not
@@ -61,7 +99,7 @@ the length of a sensitive action and wiped after it ("Two keys" below).
   the Store install `userData` is `%LOCALAPPDATA%\Packages\<package family>\LocalCache`.
 
 The crypto is Node's `crypto` in main, not the addon: the addon (`native/hello`, C++/WinRT, N-API)
-knows four things about Hello — `isSupported`, `sign`, `verifyPresence`, `deleteCredential` — plus
+knows five things about Hello — `isSupported`, `sign`, `readKeyBacking`, `verifyPresence`, `deleteCredential` — plus
 `protectProcess`, and holds no state. A data key in main's JavaScript heap is exactly as exposed as
 one in C++ in the same process, and the TypeScript half is what the tests cover (`test/main/store/windows/sealed-backend.test.ts`, with
 `fake-hello.ts` as a deterministic signer).
@@ -211,23 +249,54 @@ It asks once per return from the background: the Hello dialog takes the focus an
 so asking on every `active` would ask again right after a refusal. It locks on every background
 transition main reports, with or without an account.
 
-## Hello without a TPM is refused — decided 2026-11-10
+## A TPM 2.0 is required, a software key is warned about — decided 2026-12-10
 
 Without a TPM the Hello key is a file under the PIN, and a copied NGC container can be attacked
-offline with no anti-hammering. So `sign` checks the credential's attestation **when it creates
-it** and answers `unsupported` unless it is `Success`; `TemporaryFailure` (a busy TPM) answers
-`failed`, which the gate shows as "try again". A later launch opens a credential that already
-passed, and does not attest again: a transient attestation failure there must not lock an
-initialised store. A first launch that stops after the credential exists — the prompt cancelled,
-the attestation refused, the header not written — deletes it best-effort, or every retry would
-leave one more in the NGC container. Windows 11 requires a TPM 2.0, so what this excludes is
-mostly Windows 10 machines and virtual machines. **A Parallels vTPM does not attest** — measured
-2026-11-16 on Windows 11 ARM: `tpmtool getdeviceinformation` reports `Is Capable For Attestation:
-False` (no EK certificate), the PIN prompt succeeds and the gate then shows `unsupported`. The
-attestation call itself can take close to a minute there before it answers (54 s measured
-2026-12-03), over an empty window, so a local VM build takes the whole call out, not only the
-refusal. The real
-store can therefore be exercised only on hardware; a VM covers the build, the package and the gate.
+offline with no anti-hammering. Two checks, and only the first one refuses:
+
+- **the machine has a TPM 2.0** — `Tbsi_GetDeviceInfo`, a documented call, asked by `sign` on the
+  first launch before the prompt; without one, or with a TPM 1.2, it answers `unsupported`. It says
+  a TPM exists, not where Hello keeps a particular key;
+- **where Hello keeps this key** — the `NgcKeyImplType` property of the key in the "Microsoft
+  Passport Key Storage Provider", the value `certutil -csp NGC -key -v` prints: bit 1 hardware,
+  bit 2 software, `0x20` isolated by VBS on top. `readKeyBacking` of the addon reads it, and
+  `createKey` asks once, after the header is written: a read that fails answers `unknown`, and one
+  that takes the process down has cost a launch and the warning, not the store. No later launch
+  and no secure action asks. Anything but `hardware` — `software`, or `unknown` when the key was
+  not found, two keys carry our name, the property did not read, or it says both or neither — is
+  let in and warned about: main
+  logs which of the two it was, and the open outcome carries `hasKeyWarning`, true only in the
+  call that created the store. The gate shows `SecretStoreKeyWarningPage` on it before the app.
+  The page has one text for both, which is why the renderer is told only that there is a warning:
+  it says the key could not be shown to sit in hardware and advises nothing — removing the PIN,
+  the only cure, takes the keys of every other app with it — and its "Learn more" leads to the
+  same article as the consent page. The page is not persisted: a reload or a quit before
+  "Continue" loses it, and later launches show nothing — the key changes only by erasing the
+  store.
+
+The second check does not refuse because the property is **not documented** — no Learn page, no SDK
+header, searched 2026-12-10 — though it has been in Windows since 2018 at least with the same
+values; what refuses must not hang on it. If Windows ever drops the property, every first launch
+shows the warning and nobody is locked out. The cost is accepted: a machine with a TPM
+can still have a software Hello key — the TPM was off or failing when the PIN was set, and Windows
+does not move the key afterwards (measured 2026-12-10 in the Parallels VM: a vTPM present, the PIN set up again,
+`NgcKeyImplType` 2) — and such a machine is as weak as one without a TPM, and is let in with the
+warning.
+
+**The attestation is not used.** Until 2026-12-10 `sign` refused unless
+`KeyCredential.GetAttestationAsync` answered `Success` (decided 2026-11-10). On real hardware that
+refuses good machines — measured 2026-12-09 on an ASUS laptop, Windows 11 Home 26300, a Pluton TPM
+2.0 ready for attestation: the key is `0x21` (hardware, VBS), the attestation answers `NotSupported`
+in milliseconds because Windows has no AIK certificate, its enrolment failing with HTTP 404
+(`ErrorCode 0x80190194` under `HKLM\SYSTEM\CurrentControlSet\Control\Cryptography\Ngc\AIKCertEnroll`).
+A refusal there proves nothing about the key, and nothing ever verified the attestation blob.
+
+A later launch opens a credential that already passed and checks no TPM again: a transient failure
+there must not lock an initialised store. A first launch that stops after the credential exists —
+the prompt cancelled, the header not written — deletes it best-effort, or every retry would leave
+one more in the NGC container. Windows 11 requires a TPM 2.0, so what the first check excludes is
+mostly Windows 10 machines and virtual machines without a vTPM. A Parallels VM with a vTPM passes
+it, so the real store can be exercised there.
 
 ## The first run asks for consent
 
@@ -252,8 +321,8 @@ config.
 
 | Outcome | When | What the gate shows |
 | --- | --- | --- |
-| `opened` | the signature opened the header, or the key was already held | the app |
-| `unsupported` | no Hello PIN set up, Hello disabled by policy, or no TPM attestation | "Windows Hello is required", retry only |
+| `opened` | the signature opened the header, or the key was already held | the app; after the key warning when this call created the store on a key not known to be in hardware |
+| `unsupported` | no Hello PIN set up, Hello disabled by policy, no TPM 2.0 in the machine, or a signature that is not RSASSA-PKCS1-v1_5 when a header would be created | "Windows Hello is required", retry only |
 | `cancelled` | the user closed the prompt | retry |
 | `failed` | a transient platform failure, or a header or scope file that cannot be read for a reason other than absence | retry |
 | `lost` | the credential answers `NotFound` while a header exists; the header is missing or unreadable while scope files exist | erase and sign in again |
@@ -330,7 +399,8 @@ can be tried on real hardware.
 | ----- | --------- |
 | Hello PIN reset, NGC container reset | the credential is gone: `lost`, recovery from the mnemonic — the keychain-reset case of macOS |
 | Hello disabled by policy, no PIN | `unsupported`; the app does not proceed |
-| no TPM, or attestation unavailable | `unsupported` — decided above |
+| no TPM, or a TPM 1.2 | `unsupported` — decided above |
+| a TPM 2.0, and Hello keeps the key in software or does not say where | `opened` with `hasKeyWarning` in the call that creates the store: the warning, then the app |
 | new PC, reinstall from the Store | `userData` is gone with the package: a first run; an orphaned credential in the NGC container is harmless |
 | header deleted, scope files present | `lost` |
 | the credential of another install of ours | its own `installId`: separate header, separate credential, separate `eraseSecretStores` |
@@ -411,8 +481,11 @@ falls on the first two:
 
 1. the signature over the same challenge is identical across calls and reboots — measured
    2026-11-16 in the VM across launches and across a package removal and reinstall (software-backed
-   key, with the attestation check taken out of a local build); a reboot and a TPM-backed key are
-   still to be checked;
+   key), and 2026-12-10 on real hardware within one launch (a TPM-backed, VBS-isolated key: the
+   secure scope sealed by one signature opened by the next); a relaunch and a reboot on a
+   TPM-backed key are still to be checked. The scheme itself is measured on a software key:
+   2026-12-10 in the VM the signature verified as RSASSA-PKCS1-v1_5 with SHA-256 at both headers,
+   and the launch header opened after a relaunch;
 2. `RequestSignAsync` from Electron's main process raises the prompt over our window — partly
    measured 2026-11-16: the first prompt of a launch opens over the window, one after a cancel and
    "try again" opens behind it and only flashes in the taskbar, and a wrong PIN sends an open one
@@ -420,8 +493,17 @@ falls on the first two:
    it the foreground whenever a window of ours holds it (the class name
    `Credential Dialog Xaml Host`, as KeePassXC and Bitwarden do), verified the same day in the VM
    on Cancel → "try again" and on a wrong PIN; real hardware is still to be checked. A first
-   launch raises one prompt, not two: the signature right after creation asks nothing;
-3. attestation on real hardware (a Parallels vTPM does not attest, above);
+   launch raises one prompt, not two: the signature right after creation asks nothing (the same on
+   real hardware, 2026-12-10);
+3. the TPM check, the key warning and the signature check before a header is sealed, on real
+   hardware. In the VM they ran 2026-12-10 — a vTPM 2.0 passes, the software key shows the warning
+   page and then the app, the signature verifies. The `NgcKeyImplType` read is measured on both:
+   `0x21` on real hardware, 2 in the VM. Not run anywhere: a machine without a TPM, and a key
+   whose signature does not verify. Changed after that run and not run on Windows since
+   (2026-12-13): the key backing is a call of its own, `readKeyBacking`, asked only at creation;
+   two keys with our name in theirs answer `unknown`; only an access violation in the property's
+   handler is caught, and any other fault there ends the process; a public key that does not read
+   leaves the signature alone and refuses only a new header;
 4. `IsSupportedAsync` without a PIN, in a VM without a TPM, under a policy that disables Hello;
 5. what the Hello dialog shows as the requesting application for the packaged app;
 6. a second package with another identity reaching our credential after a prompt (expected: yes —
