@@ -23,7 +23,11 @@ export class KeychainBackend implements SecretBackend {
     }
 
     public openEncrypted(): Promise<EncryptedOpenOutcome> {
-        return Promise.resolve({ state: 'opened', isPresenceVerified: false });
+        return Promise.resolve({
+            state: 'opened',
+            isPresenceVerified: false,
+            hasKeyWarning: false
+        });
     }
 
     public areSecretStoresInitialised(): Promise<boolean> {

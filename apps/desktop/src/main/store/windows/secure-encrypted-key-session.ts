@@ -8,7 +8,7 @@ import { SealedHeaderFile } from './sealed-header-file';
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
 import { openDataKey, sealNewDataKey } from './sealed-key-crypto';
 import type { SecureEncryptedOpenOutcome } from '../../../shared/ipc';
-import type { WindowsHello } from '../../plugins/hello';
+import type { HelloSignResult, WindowsHello } from '../../plugins/hello';
 import { isMissingFile } from '../../utils/missing-file';
 import { SecretStoreError } from '../secret-store-error';
 
@@ -138,14 +138,14 @@ export class SecureEncryptedKeySession {
     private async unwrapKey(
         header: SealedHeader,
         windowHandle: Buffer | null
-    ): Promise<Buffer | FailureState> {
-        const signature = await this.sign(header, windowHandle);
+    ): Promise<Buffer | SecureEncryptedOpenFailure> {
+        const signed = await this.sign(header, windowHandle);
 
-        if (!Buffer.isBuffer(signature)) {
-            return signature;
+        if (signed.status !== 'signed') {
+            return failureOf(signed.status);
         }
 
-        const key = openDataKey(signature, header, KEY_INFO);
+        const key = openDataKey(signed.signature, header, KEY_INFO);
 
         if (!key) {
             this.logger.warn('the secure scope header does not open with this signature');
@@ -163,13 +163,21 @@ export class SecureEncryptedKeySession {
         closeCount: number
     ): Promise<SecureEncryptedOpenOutcome> {
         const draft = SealedHeaderFile.draft(installId);
-        const signature = await this.sign(draft, windowHandle);
+        const signed = await this.sign(draft, windowHandle);
 
-        if (!Buffer.isBuffer(signature)) {
-            return { state: signature };
+        if (signed.status !== 'signed') {
+            return { state: failureOf(signed.status) };
         }
 
-        const { key, header } = sealNewDataKey(signature, draft, KEY_INFO);
+        const sealed = sealNewDataKey(signed.signature, signed.publicKey, draft, KEY_INFO);
+
+        if (!sealed) {
+            this.logger.warn('Windows Hello signs in a scheme the secure scope cannot rely on');
+
+            return { state: 'unsupported' };
+        }
+
+        const { key, header } = sealed;
 
         if (closeCount !== this.closeCount) {
             key.fill(0);
@@ -195,22 +203,13 @@ export class SecureEncryptedKeySession {
     }
 
     // always `open`: the credential is the launch-time one, this session never creates its own
-    private async sign(
-        draft: SealedHeaderDraft,
-        windowHandle: Buffer | null
-    ): Promise<Buffer | FailureState> {
-        const signed = await this.hello.sign(
+    private sign(draft: SealedHeaderDraft, windowHandle: Buffer | null): Promise<HelloSignResult> {
+        return this.hello.sign(
             credentialNameOf(draft.installId),
             'open',
             Buffer.from(draft.challenge, 'base64'),
             windowHandle
         );
-
-        if (signed.status === 'signed') {
-            return signed.signature;
-        }
-
-        return signed.status === 'notFound' ? 'lost' : signed.status;
     }
 
     private async hasScopeData(): Promise<boolean> {
@@ -226,7 +225,13 @@ export class SecureEncryptedKeySession {
     }
 }
 
-type FailureState = Exclude<
+type SecureEncryptedOpenFailure = Exclude<
     SecureEncryptedOpenOutcome['state'],
     'notRequired' | 'opened' | 'absent'
 >;
+
+function failureOf(
+    status: Exclude<HelloSignResult['status'], 'signed'>
+): SecureEncryptedOpenFailure {
+    return status === 'notFound' ? 'lost' : status;
+}

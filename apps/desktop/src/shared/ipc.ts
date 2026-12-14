@@ -122,9 +122,13 @@ export const sCameraAccessGranted = z.boolean();
 export const sSecretStoreErrorCode = z.enum(['UNAVAILABLE', 'CORRUPT']);
 export type SecretStoreErrorCode = z.infer<typeof sSecretStoreErrorCode>;
 
-/* `isPresenceVerified` is true only when a prompt was answered in this call, never on a repeat */
+/* both describe this call only: `isPresenceVerified` a prompt answered, `hasKeyWarning` a store created on a key not known to be in hardware */
 export const sEncryptedOpenOutcome = z.discriminatedUnion('state', [
-    z.object({ state: z.literal('opened'), isPresenceVerified: z.boolean() }),
+    z.object({
+        state: z.literal('opened'),
+        isPresenceVerified: z.boolean(),
+        hasKeyWarning: z.boolean()
+    }),
     z.object({ state: z.enum(['unsupported', 'cancelled', 'lost', 'mismatch', 'failed']) })
 ]);
 export type EncryptedOpenOutcome = z.infer<typeof sEncryptedOpenOutcome>;

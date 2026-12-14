@@ -51,7 +51,8 @@ describe('SealedBackend', () => {
     it('creates the credential and the header on the first open, after a prompt', async () => {
         await expect(backend.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: true
+            isPresenceVerified: true,
+            hasKeyWarning: false
         });
 
         const header = await readHeader();
@@ -72,7 +73,8 @@ describe('SealedBackend', () => {
 
         await expect(next.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: true
+            isPresenceVerified: true,
+            hasKeyWarning: false
         });
         expect(hello.signCalls.at(-1)?.mode).toBe('open');
         expect(await next.encryptedStore.get('sync/sync_key')).toBe('a1b2');
@@ -86,9 +88,63 @@ describe('SealedBackend', () => {
 
         await expect(backend.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: false
+            isPresenceVerified: false,
+            hasKeyWarning: false
         });
         expect(hello.signCalls).toHaveLength(1);
+    });
+
+    it('answers opened with the key warning on a software key, only in the call that creates the store', async () => {
+        const readKeyBacking = vi.spyOn(hello, 'readKeyBacking');
+
+        hello.setKeyBacking('software');
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: false,
+            hasKeyWarning: false
+        });
+        await expect(reopen().openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: false
+        });
+        expect(readKeyBacking).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers opened with the key warning when the key backing is unknown', async () => {
+        hello.setKeyBacking('unknown');
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+    });
+
+    it('answers opened with the key warning and keeps the store when the key backing cannot be read', async () => {
+        vi.spyOn(hello, 'readKeyBacking').mockRejectedValue(new Error('readKeyBacking failed'));
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+        expect(hello.credentials.size).toBe(1);
+        await expect(backend.areSecretStoresInitialised()).resolves.toBe(true);
+    });
+
+    it('answers unsupported and leaves no credential when the signature is not PKCS1-v1_5', async () => {
+        hello.signWithPss();
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({ state: 'unsupported' });
+        expect(hello.credentials.size).toBe(0);
+        await expect(backend.areSecretStoresInitialised()).resolves.toBe(false);
     });
 
     it('raises one prompt for concurrent open calls', async () => {
@@ -328,6 +384,15 @@ describe('SealedBackend', () => {
 
         beforeEach(async () => {
             await backend.openEncrypted(null);
+        });
+
+        it('answers unsupported and writes no header when the signature is not PKCS1-v1_5', async () => {
+            hello.signWithPss();
+
+            await expect(backend.openSecureEncrypted(null, true)).resolves.toEqual({
+                state: 'unsupported'
+            });
+            expect(await fs.readdir(directory)).toEqual([ENCRYPTED_HEADER_FILE]);
         });
 
         it('stays closed after the launch open', async () => {

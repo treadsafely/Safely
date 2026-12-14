@@ -1,4 +1,12 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import {
+    constants,
+    createCipheriv,
+    createDecipheriv,
+    createPublicKey,
+    hkdfSync,
+    randomBytes,
+    verify
+} from 'node:crypto';
 
 import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
 
@@ -11,6 +19,8 @@ const DATA_KEY_LENGTH = 32;
 
 const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
+
+const MIN_RSA_MODULUS_BITS = 2048;
 
 function deriveWrappingKey(signature: Buffer, draft: SealedHeaderDraft, keyInfo: string): Buffer {
     return Buffer.from(
@@ -61,6 +71,20 @@ function unwrap(wrappingKey: Buffer, header: SealedHeader): Buffer | null {
     }
 }
 
+function isPkcs1Sha256Signature(signature: Buffer, challenge: Buffer, publicKey: Buffer): boolean {
+    try {
+        const key = createPublicKey({ key: publicKey, format: 'der', type: 'spki' });
+
+        return (
+            key.asymmetricKeyType === 'rsa' &&
+            (key.asymmetricKeyDetails?.modulusLength ?? 0) >= MIN_RSA_MODULUS_BITS &&
+            verify('sha256', challenge, { key, padding: constants.RSA_PKCS1_PADDING }, signature)
+        );
+    } catch {
+        return false;
+    }
+}
+
 export function openDataKey(
     signature: Buffer,
     header: SealedHeader,
@@ -76,19 +100,28 @@ export function openDataKey(
     }
 }
 
+// null unless the signature verifies as RSASSA-PKCS1-v1_5 with SHA-256 under an RSA key of 2048 bits or more
 export function sealNewDataKey(
     signature: Buffer,
+    publicKey: Buffer,
     draft: SealedHeaderDraft,
     keyInfo: string
-): SealedDataKey {
-    const wrappingKey = deriveWrappingKey(signature, draft, keyInfo);
-
+): SealedDataKey | null {
     try {
-        const key = randomBytes(DATA_KEY_LENGTH);
+        if (!isPkcs1Sha256Signature(signature, Buffer.from(draft.challenge, 'base64'), publicKey)) {
+            return null;
+        }
 
-        return { key, header: { ...draft, wrappedDataKey: wrap(wrappingKey, draft, key) } };
+        const wrappingKey = deriveWrappingKey(signature, draft, keyInfo);
+
+        try {
+            const key = randomBytes(DATA_KEY_LENGTH);
+
+            return { key, header: { ...draft, wrappedDataKey: wrap(wrappingKey, draft, key) } };
+        } finally {
+            wrappingKey.fill(0);
+        }
     } finally {
-        wrappingKey.fill(0);
         signature.fill(0);
     }
 }
