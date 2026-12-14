@@ -2,7 +2,11 @@ import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useState } from 'react';
 
 import { useAppContext, useToast, useTranslate } from '@safely/ux';
-import { SecretStoreConsentPage, SecretStoreGatePage } from '@safely/web-ui';
+import {
+    SecretStoreConsentPage,
+    SecretStoreGatePage,
+    SecretStoreKeyWarningPage
+} from '@safely/web-ui';
 
 import { SecretStoreSession } from './SecretStoreSession';
 import { SecretStoreSessionContext } from './SecretStoreSession.context';
@@ -13,6 +17,7 @@ import { platform } from '../../platform';
 type GateState =
     | { kind: 'pending' }
     | { kind: 'consent' }
+    | { kind: 'keyWarning' }
     | { kind: 'opened' }
     | { kind: 'failed'; failure: EncryptedOpenFailure };
 
@@ -61,7 +66,7 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
 
             session.recordColdStartPresence(outcome.isPresenceVerified);
 
-            return { kind: 'opened' };
+            return outcome.hasKeyWarning ? { kind: 'keyWarning' } : { kind: 'opened' };
         };
 
         open().then(
@@ -90,6 +95,10 @@ export const SecretStoreGate: FC<PropsWithChildren> = ({ children }) => {
 
     if (state.kind === 'pending') {
         return null;
+    }
+
+    if (state.kind === 'keyWarning') {
+        return <SecretStoreKeyWarningPage onContinue={() => setState({ kind: 'opened' })} />;
     }
 
     if (state.kind === 'consent') {
