@@ -5,14 +5,15 @@ import type {
     HelloCredentialMode,
     HelloKeyBacking,
     HelloSignResult,
+    ProcessProtection,
     WindowsHello
-} from '../../../../src/main/plugins/hello';
+} from '../../../../src/main/plugins/windows-security';
 
 export type FakeHelloAnswer = Exclude<HelloSignResult['status'], 'signed'>;
 
 type KeyPair = { privateKey: KeyObject; publicKey: KeyObject };
 
-export interface FakeHello extends WindowsHello {
+export interface FakeHello extends WindowsHello, ProcessProtection {
     readonly credentials: Set<string>;
     readonly signCalls: Array<{ credentialName: string; mode: HelloCredentialMode }>;
     readonly protectedProcesses: Array<number | null>;

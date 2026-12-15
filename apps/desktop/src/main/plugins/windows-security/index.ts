@@ -1,11 +1,12 @@
 export type {
-    HelloAddon,
     HelloCredentialMode,
     HelloKeyBacking,
     HelloSignResult,
+    ProcessProtection,
     TpmContext,
     TpmReply,
     WindowsHello,
+    WindowsSecurity,
     WindowsTpm
 } from './types';
-export { loadHello } from './hello-addon';
+export { loadWindowsSecurity } from './windows-security-addon';

@@ -1,11 +1,12 @@
-// The Windows half of the desktop secret store: a thin bridge from Node to Windows Hello.
-// Five calls, no state and no crypto of ours — the key never leaves the platform, what comes back
-// is a signature with the credential's public key, a yes/no, a status, or where Hello keeps the
-// key. Every call blocks a libuv worker thread on the platform operation; the renderer waits on a
-// promise. A sixth call, protectProcess, is not Hello at all: it narrows who may open one of our
-// processes. Three more are the TPM itself: a TBS context, and the few TPM 2.0 commands the store
-// builds in TypeScript passed through it — the addon checks which command it is and nothing of
-// what it says. See .claude/rules/desktop-secret-store-windows.md.
+// The Windows half of the desktop secret store: a thin bridge from Node to what Windows gives it —
+// Windows Hello, the TPM, and the access rights of our processes. Five calls are Hello, with no
+// state and no crypto of ours — the key never leaves the platform, what comes back is a signature
+// with the credential's public key, a yes/no, a status, or where Hello keeps the key. Every call
+// blocks a libuv worker thread on the platform operation; the renderer waits on a promise. A sixth
+// call, protectProcess, is not Hello at all: it narrows who may open one of our processes. Three
+// more are the TPM itself: a TBS context, and the few TPM 2.0 commands the store builds in
+// TypeScript passed through it — the addon checks which command it is and nothing of what it
+// says. See .claude/rules/desktop-secret-store-windows.md.
 
 #include <napi.h>
 
@@ -801,4 +802,4 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
 
 }  // namespace
 
-NODE_API_MODULE(hello, Init)
+NODE_API_MODULE(windows_security, Init)

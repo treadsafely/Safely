@@ -32,8 +32,12 @@ export interface WindowsHello {
     readKeyBacking(credentialName: string): Promise<HelloKeyBacking>;
     verifyPresence(windowHandle: Buffer | null, message: string): Promise<boolean>;
     deleteCredential(credentialName: string): Promise<void>;
+}
+
+// narrows who may open one of our processes: `null` is this one
+export interface ProcessProtection {
     protectProcess(processId: number | null): void;
 }
 
-// the one native module carries both
-export type HelloAddon = WindowsHello & WindowsTpm;
+// the one native module carries all three
+export type WindowsSecurity = WindowsHello & WindowsTpm & ProcessProtection;
