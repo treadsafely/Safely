@@ -3,10 +3,9 @@ import fs from 'node:fs/promises';
 import type { Logger } from '@safely/sync';
 
 import type { EncryptedKeySession } from './encrypted-key-session';
-import type { HelloSealedKey } from './hello-sealed-key';
+import type { HelloSealedKey, SealedKeyFailure } from './hello-sealed-key';
 import type { SealedHeader, SealedHeaderFile } from './sealed-header-file';
 import type { SecureEncryptedOpenOutcome } from '../../../shared/ipc';
-import type { HelloSignResult } from '../../plugins/windows-security';
 import { isMissingFile } from '../../utils/missing-file';
 import { SecretStoreError } from '../secret-store-error';
 
@@ -202,8 +201,6 @@ type SecureEncryptedOpenFailure = Exclude<
     'notRequired' | 'opened' | 'absent'
 >;
 
-function failureOf(
-    status: Exclude<HelloSignResult['status'], 'signed'>
-): SecureEncryptedOpenFailure {
+function failureOf(status: SealedKeyFailure): SecureEncryptedOpenFailure {
     return status === 'notFound' ? 'lost' : status;
 }

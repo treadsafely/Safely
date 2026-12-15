@@ -4,14 +4,10 @@ import fs from 'node:fs/promises';
 import type { Logger } from '@safely/sync';
 
 import { credentialNameOf } from './hello-sealed-key';
-import type { HelloSealedKey, SealedKeyCreation } from './hello-sealed-key';
+import type { HelloSealedKey, SealedKeyCreation, SealedKeyFailure } from './hello-sealed-key';
 import type { SealedHeader, SealedHeaderFile, SealedHeaderRead } from './sealed-header-file';
 import type { EncryptedOpenFailure, EncryptedOpenOutcome } from '../../../shared/ipc';
-import type {
-    HelloKeyBacking,
-    HelloSignResult,
-    WindowsHello
-} from '../../plugins/windows-security';
+import type { HelloKeyBacking, WindowsHello } from '../../plugins/windows-security';
 import { isMissingFile } from '../../utils/missing-file';
 import { SecretStoreError } from '../secret-store-error';
 
@@ -210,7 +206,7 @@ export class EncryptedKeySession {
 }
 
 function failureOf(
-    status: Exclude<HelloSignResult['status'], 'signed'>,
+    status: SealedKeyFailure,
     headerKind: SealedHeaderRead['kind']
 ): EncryptedOpenFailure {
     if (status === 'notFound') {

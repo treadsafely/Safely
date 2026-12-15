@@ -127,6 +127,25 @@ describe.each(TPM_DEVICES)('TpmCommands on $name', ({ connect }) => {
         expect(second).toEqual(first);
     });
 
+    it('keeps no session loaded once the session has authorised a command', async () => {
+        const refusal = await withTpm(device, async commands => {
+            const { keyHandle, verifierHandle } = await prepare(commands);
+            const session = await commands.startPolicySession(randomBytes(32));
+
+            await commands.policySigned(
+                session,
+                verifierHandle,
+                POLICY_REF,
+                await signatureFor(session, POLICY_REF)
+            );
+            await commands.hmac(keyHandle, session.handle, DATA);
+
+            return refusalOf(commands.flush(session.handle));
+        });
+
+        expect(refusal.is(TPM_REASON.handle)).toBe(true);
+    });
+
     it('refuses a damaged signature', async () => {
         const refusal = await withTpm(device, async commands => {
             const { verifierHandle } = await prepare(commands);

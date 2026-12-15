@@ -60,7 +60,7 @@ async function isOpenWithoutSignature(commands: TpmCommands, object: TpmObject):
 
     await commands.flush(handle);
 
-    /* a policy session is spent by the command it authorised, and stays when that command was refused */
+    /* the TPM flushes a policy session with the command it authorised, and keeps it when that command was refused */
     if (isBareSessionRefused) {
         await commands.flush(session.handle);
     }

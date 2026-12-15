@@ -131,7 +131,8 @@ eight the store uses — `ReadPublic`, `LoadExternal`, `Create`, `Load`, `StartA
 `PolicySigned`, `HMAC`, `FlushContext` — so code that reaches the addon some other way gets no
 general channel to the TPM. A context is opened per operation (`withTpm`) and closing it flushes
 whatever the operation loaded, on every path; the context is an opaque tagged value JavaScript
-cannot forge. Nothing of it crosses IPC. A data key in main's JavaScript heap is exactly as
+cannot forge. A policy session is not continued: the TPM flushes it with the `HMAC` it authorised,
+so an operation has one loaded at a time, of the three a TPM has to have room for. Nothing of it crosses IPC. A data key in main's JavaScript heap is exactly as
 exposed as one in C++ in the same process, and the TypeScript half is what the tests cover:
 `test/main/store/windows/sealed-backend.test.ts` with `fake-hello.ts` as the signer, and
 `test/main/store/windows/tpm/` against `fake-tpm.ts`, a byte-level model of the eight commands.

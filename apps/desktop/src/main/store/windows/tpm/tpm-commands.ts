@@ -170,14 +170,13 @@ export class TpmCommands {
 
     // `sessionHandle` authorises: a policy session, or PASSWORD_SESSION for the empty password
     public async hmac(keyHandle: number, sessionHandle: number, data: Buffer): Promise<Buffer> {
-        const isPassword = sessionHandle === PASSWORD_SESSION;
         const response = await this.submit('TPM2_HMAC', SESSIONS, CC_HMAC, body =>
             body
                 .u32(keyHandle)
                 .u32(9)
                 .u32(sessionHandle)
                 .u16(0)
-                .u8(isPassword ? 0 : 1)
+                .u8(0)
                 .u16(0)
                 .sized(data)
                 .u16(ALG_SHA256)

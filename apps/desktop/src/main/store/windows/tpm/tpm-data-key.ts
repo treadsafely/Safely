@@ -15,7 +15,7 @@ import type { HelloSignResult } from '../../../plugins/windows-security';
 const DATA_KEY_LENGTH = 32;
 const NONCE_LENGTH = 32;
 
-type SignFailure = Exclude<HelloSignResult['status'], 'signed'>;
+export type SignFailure = Exclude<HelloSignResult['status'], 'signed'>;
 
 export type SignBytes = (bytes: Buffer) => Promise<HelloSignResult>;
 

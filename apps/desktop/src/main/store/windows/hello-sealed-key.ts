@@ -5,13 +5,8 @@ import type { SealedHeader } from './sealed-header-file';
 import { checkSignedPolicy } from './tpm/signed-policy-check';
 import { withTpm } from './tpm/tpm-commands';
 import { TpmDataKey } from './tpm/tpm-data-key';
-import type { SignBytes } from './tpm/tpm-data-key';
-import type {
-    HelloCredentialMode,
-    HelloSignResult,
-    WindowsHello,
-    WindowsTpm
-} from '../../plugins/windows-security';
+import type { DataKeyOpening, SignBytes, SignFailure } from './tpm/tpm-data-key';
+import type { HelloCredentialMode, WindowsHello, WindowsTpm } from '../../plugins/windows-security';
 import type { SecretScope } from '../types';
 
 const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';
@@ -30,13 +25,12 @@ const CREDENTIAL_MODE: Record<SecretScope, HelloCredentialMode> = {
 
 export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX + installId;
 
-type SignFailure = Exclude<HelloSignResult['status'], 'signed'>;
+export type SealedKeyFailure = SignFailure;
 
 export type SealedKeyCreation =
-    { status: 'created'; key: Buffer; header: SealedHeader } | { status: SignFailure };
+    { status: 'created'; key: Buffer; header: SealedHeader } | { status: SealedKeyFailure };
 
-export type SealedKeyOpening =
-    { status: 'opened'; key: Buffer } | { status: SignFailure | 'mismatch' };
+export type SealedKeyOpening = DataKeyOpening;
 
 // the data key of one scope, sealed in the TPM under the install's Windows Hello credential — see .claude/rules/desktop-secret-store-windows.md
 export class HelloSealedKey<Scope extends SecretScope> {

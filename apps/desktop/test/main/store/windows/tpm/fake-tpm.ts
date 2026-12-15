@@ -34,6 +34,8 @@ const PASSWORD_SESSION = 0x40000009;
 const ATTRIBUTE_SENSITIVE_DATA_ORIGIN = 0x20;
 const ATTRIBUTE_USER_WITH_AUTH = 0x40;
 
+const SESSION_CONTINUE = 0x01;
+
 // the codes a TPM 2.0 answers in these places, with the parameter or session they blame
 const RC_HANDLE = 0x18b;
 const RC_ATTRIBUTES = 0x2c2;
@@ -160,15 +162,18 @@ export function createFakeTpm(): FakeTpm {
         return xor(masked, padOf(iv));
     };
 
-    const skipAuthorization = (reader: TpmReader): number => {
+    const authorizationOf = (reader: TpmReader): { handle: number; isContinued: boolean } => {
         const area = new TpmReader(reader.take(reader.u32()));
+        const handle = area.u32();
 
-        return area.u32();
+        area.sized();
+
+        return { handle, isContinued: (area.take(1)[0] & SESSION_CONTINUE) !== 0 };
     };
 
     const create = (reader: TpmReader): TpmWriter => {
         reader.u32();
-        skipAuthorization(reader);
+        authorizationOf(reader);
 
         const sensitive = new TpmReader(reader.sized());
 
@@ -198,7 +203,7 @@ export function createFakeTpm(): FakeTpm {
 
     const load = (context: Context, reader: TpmReader): TpmWriter => {
         reader.u32();
-        skipAuthorization(reader);
+        authorizationOf(reader);
 
         const privateArea = reader.sized();
         const publicArea = reader.sized();
@@ -282,7 +287,7 @@ export function createFakeTpm(): FakeTpm {
 
     const hmac = (context: Context, reader: TpmReader): TpmWriter => {
         const key = context.objects.get(reader.u32());
-        const sessionHandle = skipAuthorization(reader);
+        const { handle: sessionHandle, isContinued } = authorizationOf(reader);
 
         if (key?.kind !== 'hmacKey') {
             throw new Refusal(RC_HANDLE);
@@ -299,8 +304,12 @@ export function createFakeTpm(): FakeTpm {
                 throw new Refusal(RC_POLICY_FAIL);
             }
 
-            /* a policy session is spent by the command it authorised, and stays when that command was refused */
-            context.sessions.delete(sessionHandle);
+            /* the command spends the policy; the session goes with it unless it was asked to continue, and stays when the command was refused */
+            if (isContinued) {
+                session.digest = Buffer.alloc(32);
+            } else {
+                context.sessions.delete(sessionHandle);
+            }
         }
 
         const digest = createHmac('sha256', key.secret).update(reader.sized()).digest();
