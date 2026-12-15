@@ -1,7 +1,7 @@
 import { constants, generateKeyPairSync, sign } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
-import type { HelloSignResult } from '../../../../../src/main/plugins/hello';
+import type { HelloSignResult } from '../../../../../src/main/plugins/windows-security';
 import type { SignBytes } from '../../../../../src/main/store/windows/tpm/tpm-data-key';
 
 type KeyPair = { privateKey: KeyObject; publicKey: KeyObject };

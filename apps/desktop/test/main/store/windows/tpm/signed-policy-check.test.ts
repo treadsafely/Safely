@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createFakeTpm } from './fake-tpm';
 import { TPM_DEVICES } from './tpm-devices';
-import type { WindowsTpm } from '../../../../../src/main/plugins/hello';
+import type { WindowsTpm } from '../../../../../src/main/plugins/windows-security';
+import { checkSignedPolicy } from '../../../../../src/main/store/windows/tpm/signed-policy-check';
 import { withTpm } from '../../../../../src/main/store/windows/tpm/tpm-commands';
-import { checkSignedPolicy } from '../../../../../src/main/store/windows/tpm/tpm-policy-check';
 
 describe.each(TPM_DEVICES)('checkSignedPolicy on $name', ({ connect }) => {
     let device: WindowsTpm;

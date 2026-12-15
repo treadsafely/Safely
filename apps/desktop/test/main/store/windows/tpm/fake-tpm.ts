@@ -8,7 +8,11 @@ import {
 } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
-import type { TpmContext, TpmReply, WindowsTpm } from '../../../../../src/main/plugins/hello';
+import type {
+    TpmContext,
+    TpmReply,
+    WindowsTpm
+} from '../../../../../src/main/plugins/windows-security';
 import { TpmReader, TpmWriter } from '../../../../../src/main/store/windows/tpm/tpm-wire';
 
 const NO_SESSIONS = 0x8001;

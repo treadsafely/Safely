@@ -1,6 +1,6 @@
 import { createFakeTpm } from './fake-tpm';
 import { connectSwtpm } from './swtpm-device';
-import type { WindowsTpm } from '../../../../../src/main/plugins/hello';
+import type { WindowsTpm } from '../../../../../src/main/plugins/windows-security';
 
 export interface TpmUnderTest {
     name: string;

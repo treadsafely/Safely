@@ -5,7 +5,7 @@ import { createFakeTpm } from './fake-tpm';
 import { FIXED_NAME, FIXED_PUBLIC_KEY } from './fixtures';
 import { softwareSigner } from './software-signer';
 import { TPM_DEVICES } from './tpm-devices';
-import type { WindowsTpm } from '../../../../../src/main/plugins/hello';
+import type { WindowsTpm } from '../../../../../src/main/plugins/windows-security';
 import { derivationKeyTemplate } from '../../../../../src/main/store/windows/tpm/derivation-key';
 import {
     bytesToSign,
@@ -53,14 +53,16 @@ async function signatureFor(session: TpmPolicySession, policyRef: Buffer): Promi
 }
 
 // a loaded key under the test signer's policy, and the signer's key loaded to verify with
-async function prepare(tpm: TpmCommands): Promise<{ keyHandle: number; verifierHandle: number }> {
+async function prepare(
+    commands: TpmCommands
+): Promise<{ keyHandle: number; verifierHandle: number }> {
     const publicArea = requirePublicArea(signer.publicKey);
     const policy = signedPolicyOf(nameOf(publicArea), POLICY_REF);
-    const object = await tpm.create(derivationKeyTemplate(policy));
+    const object = await commands.create(derivationKeyTemplate(policy));
 
     return {
-        keyHandle: await tpm.load(object),
-        verifierHandle: (await tpm.loadExternal(publicArea)).handle
+        keyHandle: await commands.load(object),
+        verifierHandle: (await commands.loadExternal(publicArea)).handle
     };
 }
 
@@ -88,34 +90,37 @@ describe.each(TPM_DEVICES)('TpmCommands on $name', ({ connect }) => {
     afterAll(() => disconnect());
 
     it('finds the storage root key', async () => {
-        expect(await withTpm(device, tpm => tpm.hasStorageRootKey())).toBe(true);
+        expect(await withTpm(device, commands => commands.hasStorageRootKey())).toBe(true);
     });
 
     it('is given the name it computed for a key', async () => {
-        const loaded = await withTpm(device, tpm =>
-            tpm.loadExternal(requirePublicArea(FIXED_PUBLIC_KEY))
+        const loaded = await withTpm(device, commands =>
+            commands.loadExternal(requirePublicArea(FIXED_PUBLIC_KEY))
         );
 
         expect(loaded.name.toString('hex')).toBe(FIXED_NAME);
     });
 
     it('answers the same bytes for the same data once a signature was verified', async () => {
-        const derive = (tpm: TpmCommands, handles: { keyHandle: number; verifierHandle: number }) =>
-            tpm.startPolicySession(randomBytes(32)).then(async session => {
-                await tpm.policySigned(
+        const derive = (
+            commands: TpmCommands,
+            handles: { keyHandle: number; verifierHandle: number }
+        ) =>
+            commands.startPolicySession(randomBytes(32)).then(async session => {
+                await commands.policySigned(
                     session,
                     handles.verifierHandle,
                     POLICY_REF,
                     await signatureFor(session, POLICY_REF)
                 );
 
-                return tpm.hmac(handles.keyHandle, session.handle, DATA);
+                return commands.hmac(handles.keyHandle, session.handle, DATA);
             });
 
-        const [first, second] = await withTpm(device, async tpm => {
-            const handles = await prepare(tpm);
+        const [first, second] = await withTpm(device, async commands => {
+            const handles = await prepare(commands);
 
-            return [await derive(tpm, handles), await derive(tpm, handles)];
+            return [await derive(commands, handles), await derive(commands, handles)];
         });
 
         expect(first).toHaveLength(32);
@@ -123,38 +128,38 @@ describe.each(TPM_DEVICES)('TpmCommands on $name', ({ connect }) => {
     });
 
     it('refuses a damaged signature', async () => {
-        const refusal = await withTpm(device, async tpm => {
-            const { verifierHandle } = await prepare(tpm);
-            const session = await tpm.startPolicySession(randomBytes(32));
+        const refusal = await withTpm(device, async commands => {
+            const { verifierHandle } = await prepare(commands);
+            const session = await commands.startPolicySession(randomBytes(32));
             const signature = await signatureFor(session, POLICY_REF);
 
             signature.bytes[40] ^= 0x01;
 
-            return refusalOf(tpm.policySigned(session, verifierHandle, POLICY_REF, signature));
+            return refusalOf(commands.policySigned(session, verifierHandle, POLICY_REF, signature));
         });
 
         expect(refusal.is(TPM_REASON.signature)).toBe(true);
     });
 
     it('refuses a signature made for another session', async () => {
-        const refusal = await withTpm(device, async tpm => {
-            const { verifierHandle } = await prepare(tpm);
-            const other = await tpm.startPolicySession(randomBytes(32));
-            const session = await tpm.startPolicySession(randomBytes(32));
+        const refusal = await withTpm(device, async commands => {
+            const { verifierHandle } = await prepare(commands);
+            const other = await commands.startPolicySession(randomBytes(32));
+            const session = await commands.startPolicySession(randomBytes(32));
             const signature = await signatureFor(other, POLICY_REF);
 
-            return refusalOf(tpm.policySigned(session, verifierHandle, POLICY_REF, signature));
+            return refusalOf(commands.policySigned(session, verifierHandle, POLICY_REF, signature));
         });
 
         expect(refusal.is(TPM_REASON.signature)).toBe(true);
     });
 
     it('refuses the key to a session that verified no signature', async () => {
-        const refusal = await withTpm(device, async tpm => {
-            const { keyHandle } = await prepare(tpm);
-            const session = await tpm.startPolicySession(randomBytes(32));
+        const refusal = await withTpm(device, async commands => {
+            const { keyHandle } = await prepare(commands);
+            const session = await commands.startPolicySession(randomBytes(32));
 
-            return refusalOf(tpm.hmac(keyHandle, session.handle, DATA));
+            return refusalOf(commands.hmac(keyHandle, session.handle, DATA));
         });
 
         expect(refusal.is(TPM_REASON.policyFail)).toBe(true);
@@ -162,56 +167,56 @@ describe.each(TPM_DEVICES)('TpmCommands on $name', ({ connect }) => {
 
     it('refuses the key to a signature over another policyRef', async () => {
         const otherRef = createHash('sha256').update('another-label').digest();
-        const refusal = await withTpm(device, async tpm => {
-            const { keyHandle, verifierHandle } = await prepare(tpm);
-            const session = await tpm.startPolicySession(randomBytes(32));
+        const refusal = await withTpm(device, async commands => {
+            const { keyHandle, verifierHandle } = await prepare(commands);
+            const session = await commands.startPolicySession(randomBytes(32));
 
-            await tpm.policySigned(
+            await commands.policySigned(
                 session,
                 verifierHandle,
                 otherRef,
                 await signatureFor(session, otherRef)
             );
 
-            return refusalOf(tpm.hmac(keyHandle, session.handle, DATA));
+            return refusalOf(commands.hmac(keyHandle, session.handle, DATA));
         });
 
         expect(refusal.is(TPM_REASON.policyFail)).toBe(true);
     });
 
     it('refuses the key to the empty password', async () => {
-        const refusal = await withTpm(device, async tpm => {
-            const { keyHandle } = await prepare(tpm);
+        const refusal = await withTpm(device, async commands => {
+            const { keyHandle } = await prepare(commands);
 
-            return refusalOf(tpm.hmac(keyHandle, PASSWORD_SESSION, DATA));
+            return refusalOf(commands.hmac(keyHandle, PASSWORD_SESSION, DATA));
         });
 
         expect(refusal.isUnavailable).toBe(false);
     });
 
     it('refuses to load an object whose private area was changed', async () => {
-        const refusal = await withTpm(device, async tpm => {
+        const refusal = await withTpm(device, async commands => {
             const publicArea = requirePublicArea(signer.publicKey);
             const policy = signedPolicyOf(nameOf(publicArea), POLICY_REF);
-            const object = await tpm.create(derivationKeyTemplate(policy));
+            const object = await commands.create(derivationKeyTemplate(policy));
 
             object.privateArea[object.privateArea.length - 1] ^= 0x01;
 
-            return refusalOf(tpm.load(object));
+            return refusalOf(commands.load(object));
         });
 
         expect(refusal.is(TPM_REASON.integrity)).toBe(true);
     });
 
     it('refuses to load an object whose policy was changed', async () => {
-        const refusal = await withTpm(device, async tpm => {
+        const refusal = await withTpm(device, async commands => {
             const publicArea = requirePublicArea(signer.publicKey);
             const policy = signedPolicyOf(nameOf(publicArea), POLICY_REF);
-            const object = await tpm.create(derivationKeyTemplate(policy));
+            const object = await commands.create(derivationKeyTemplate(policy));
 
             object.publicArea[12] ^= 0x01;
 
-            return refusalOf(tpm.load(object));
+            return refusalOf(commands.load(object));
         });
 
         expect(refusal.is(TPM_REASON.integrity)).toBe(true);
@@ -278,7 +283,7 @@ describe('withTpm', () => {
 
         device.remove();
 
-        const refusal = await refusalOf(withTpm(device, tpm => tpm.hasStorageRootKey()));
+        const refusal = await refusalOf(withTpm(device, commands => commands.hasStorageRootKey()));
 
         expect(refusal.isUnavailable).toBe(true);
     });
@@ -288,7 +293,7 @@ describe('withTpm', () => {
 
         device.answerRetry(0x173);
 
-        const refusal = await refusalOf(withTpm(device, tpm => tpm.hasStorageRootKey()));
+        const refusal = await refusalOf(withTpm(device, commands => commands.hasStorageRootKey()));
 
         expect(refusal.isTransient).toBe(true);
     });
@@ -298,6 +303,6 @@ describe('withTpm', () => {
 
         device.removeStorageRootKey();
 
-        expect(await withTpm(device, tpm => tpm.hasStorageRootKey())).toBe(false);
+        expect(await withTpm(device, commands => commands.hasStorageRootKey())).toBe(false);
     });
 });

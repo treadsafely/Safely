@@ -10,7 +10,7 @@ import {
 } from './signed-policy';
 import type { TpmCommands, TpmObject, TpmPolicySession, TpmSignature } from './tpm-commands';
 import { TPM_REASON, TpmError } from './tpm-error';
-import type { HelloSignResult } from '../../../plugins/hello';
+import type { HelloSignResult } from '../../../plugins/windows-security';
 
 const DATA_KEY_LENGTH = 32;
 const NONCE_LENGTH = 32;
@@ -37,7 +37,7 @@ export class TpmDataKey {
     private readonly policyRef: Buffer;
 
     constructor(
-        private readonly tpm: TpmCommands,
+        private readonly commands: TpmCommands,
         private readonly label: Buffer
     ) {
         this.policyRef = createHash('sha256').update(label).digest();
@@ -45,11 +45,11 @@ export class TpmDataKey {
 
     public async create(sign: SignBytes): Promise<DataKeyCreation> {
         try {
-            if (!(await this.tpm.hasStorageRootKey())) {
+            if (!(await this.commands.hasStorageRootKey())) {
                 return { status: 'unsupported' };
             }
 
-            const session = await this.tpm.startPolicySession(randomBytes(NONCE_LENGTH));
+            const session = await this.commands.startPolicySession(randomBytes(NONCE_LENGTH));
             const signed = await sign(bytesToSign(session.nonce, this.policyRef));
 
             if (signed.status !== 'signed') {
@@ -64,13 +64,13 @@ export class TpmDataKey {
             }
 
             const proof = await this.proofOf(publicArea, signature);
-            const object = await this.tpm.create(derivationKeyTemplate(proof.policy));
+            const object = await this.commands.create(derivationKeyTemplate(proof.policy));
 
             if (!policyOfDerivationKey(object.publicArea)?.equals(proof.policy)) {
                 throw new Error('The TPM created an object other than the one asked for');
             }
 
-            const key = await this.derive(await this.tpm.load(object), session, proof);
+            const key = await this.derive(await this.commands.load(object), session, proof);
 
             return { status: 'created', key, object };
         } catch (error) {
@@ -96,7 +96,7 @@ export class TpmDataKey {
             return { status: 'mismatch' };
         }
 
-        const session = await this.tpm.startPolicySession(randomBytes(NONCE_LENGTH));
+        const session = await this.commands.startPolicySession(randomBytes(NONCE_LENGTH));
         const signed = await sign(bytesToSign(session.nonce, this.policyRef));
 
         if (signed.status !== 'signed') {
@@ -137,7 +137,7 @@ export class TpmDataKey {
     }
 
     private async proofOf(publicArea: Buffer, signature: TpmSignature): Promise<SignedProof> {
-        const key = await this.tpm.loadExternal(publicArea);
+        const key = await this.commands.loadExternal(publicArea);
 
         if (!key.name.equals(nameOf(publicArea))) {
             throw new Error('The TPM names the signing key differently than computed');
@@ -155,14 +155,14 @@ export class TpmDataKey {
         session: TpmPolicySession,
         proof: SignedProof
     ): Promise<Buffer> {
-        await this.tpm.policySigned(session, proof.keyHandle, this.policyRef, proof.signature);
+        await this.commands.policySigned(session, proof.keyHandle, this.policyRef, proof.signature);
 
-        const key = await this.tpm.hmac(objectHandle, session.handle, this.label);
+        const key = await this.commands.hmac(objectHandle, session.handle, this.label);
 
         try {
             /* a TPM has room for three loaded objects; a failed operation leaves its own to the closing of the context */
-            await this.tpm.flush(objectHandle);
-            await this.tpm.flush(proof.keyHandle);
+            await this.commands.flush(objectHandle);
+            await this.commands.flush(proof.keyHandle);
 
             if (key.length !== DATA_KEY_LENGTH) {
                 throw new Error('The TPM answered a data key of an unexpected length');
@@ -179,7 +179,7 @@ export class TpmDataKey {
     // null for the one refusal that is certain: the object was not made by this TPM under this parent
     private async loadOrNull(object: TpmObject): Promise<number | null> {
         try {
-            return await this.tpm.load(object);
+            return await this.commands.load(object);
         } catch (error) {
             if (error instanceof TpmError && error.is(TPM_REASON.integrity)) {
                 return null;

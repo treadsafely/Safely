@@ -1,6 +1,6 @@
 import { TPM_REASON, TpmError } from './tpm-error';
 import { TpmReader, TpmWriter } from './tpm-wire';
-import type { TpmContext, WindowsTpm } from '../../../plugins/hello';
+import type { TpmContext, WindowsTpm } from '../../../plugins/windows-security';
 
 const NO_SESSIONS = 0x8001;
 const SESSIONS = 0x8002;
@@ -246,7 +246,7 @@ export class TpmCommands {
 // closing the context is what flushes the objects and sessions of an operation, on every path
 export async function withTpm<T>(
     device: WindowsTpm,
-    run: (tpm: TpmCommands) => Promise<T>
+    run: (commands: TpmCommands) => Promise<T>
 ): Promise<T> {
     const context = device.openTpm();
 

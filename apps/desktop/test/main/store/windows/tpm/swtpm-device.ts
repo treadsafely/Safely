@@ -1,7 +1,11 @@
 import { connect } from 'node:net';
 import type { Socket } from 'node:net';
 
-import type { TpmContext, TpmReply, WindowsTpm } from '../../../../../src/main/plugins/hello';
+import type {
+    TpmContext,
+    TpmReply,
+    WindowsTpm
+} from '../../../../../src/main/plugins/windows-security';
 import { TpmWriter } from '../../../../../src/main/store/windows/tpm/tpm-wire';
 
 const CC_EVICT_CONTROL = 0x120;

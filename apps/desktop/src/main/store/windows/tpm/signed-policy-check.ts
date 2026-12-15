@@ -49,29 +49,31 @@ async function isRefused(attempt: () => Promise<Buffer>): Promise<boolean> {
     }
 }
 
-async function isOpenWithoutSignature(tpm: TpmCommands, object: TpmObject): Promise<boolean> {
-    const handle = await tpm.load(object);
-    const session = await tpm.startPolicySession(Buffer.alloc(NONCE_LENGTH));
+async function isOpenWithoutSignature(commands: TpmCommands, object: TpmObject): Promise<boolean> {
+    const handle = await commands.load(object);
+    const session = await commands.startPolicySession(Buffer.alloc(NONCE_LENGTH));
 
-    const isPasswordRefused = await isRefused(() => tpm.hmac(handle, PASSWORD_SESSION, LABEL));
-    const isBareSessionRefused = await isRefused(() => tpm.hmac(handle, session.handle, LABEL));
+    const isPasswordRefused = await isRefused(() => commands.hmac(handle, PASSWORD_SESSION, LABEL));
+    const isBareSessionRefused = await isRefused(() =>
+        commands.hmac(handle, session.handle, LABEL)
+    );
 
-    await tpm.flush(handle);
+    await commands.flush(handle);
 
     /* a policy session is spent by the command it authorised, and stays when that command was refused */
     if (isBareSessionRefused) {
-        await tpm.flush(session.handle);
+        await commands.flush(session.handle);
     }
 
     return !isPasswordRefused || !isBareSessionRefused;
 }
 
 // run with a throwaway software key before a store is created: a TPM that would not accept the scheme Hello signs in — today's or the one Windows may move to — must refuse the store at its creation, never at a later opening
-export async function checkSignedPolicy(tpm: TpmCommands): Promise<TpmPolicyCheck> {
+export async function checkSignedPolicy(commands: TpmCommands): Promise<TpmPolicyCheck> {
     const { privateKey, publicKey } = await promisify(generateKeyPair)('rsa', {
         modulusLength: 2048
     });
-    const dataKey = new TpmDataKey(tpm, LABEL);
+    const dataKey = new TpmDataKey(commands, LABEL);
 
     try {
         const created = await dataKey.create(
@@ -100,7 +102,7 @@ export async function checkSignedPolicy(tpm: TpmCommands): Promise<TpmPolicyChec
             return unsupported('the two signature schemes opened different keys');
         }
 
-        return (await isOpenWithoutSignature(tpm, created.object))
+        return (await isOpenWithoutSignature(commands, created.object))
             ? unsupported('the key opened without a signature')
             : { isSupported: true };
     } catch (error) {
