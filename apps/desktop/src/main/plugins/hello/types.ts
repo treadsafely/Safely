@@ -6,6 +6,21 @@ export type HelloSignResult =
     | { status: 'signed'; signature: Buffer; publicKey: Buffer }
     | { status: 'unsupported' | 'cancelled' | 'notFound' | 'failed' };
 
+// one TBS context, opaque to JavaScript: closing it flushes every object and session loaded through it
+export type TpmContext = { readonly tpmContext: unique symbol };
+
+// `tbsResult` is Windows refusing to pass the command on; the TPM's own answer is inside `response`
+export interface TpmReply {
+    tbsResult: number;
+    response: Buffer;
+}
+
+export interface WindowsTpm {
+    openTpm(): TpmContext;
+    submitTpmCommand(context: TpmContext, command: Buffer): Promise<TpmReply>;
+    closeTpm(context: TpmContext): void;
+}
+
 export interface WindowsHello {
     isSupported(): Promise<boolean>;
     sign(
@@ -19,3 +34,6 @@ export interface WindowsHello {
     deleteCredential(credentialName: string): Promise<void>;
     protectProcess(processId: number | null): void;
 }
+
+// the one native module carries both
+export type HelloAddon = WindowsHello & WindowsTpm;

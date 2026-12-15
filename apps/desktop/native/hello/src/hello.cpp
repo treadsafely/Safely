@@ -3,7 +3,9 @@
 // is a signature with the credential's public key, a yes/no, a status, or where Hello keeps the
 // key. Every call blocks a libuv worker thread on the platform operation; the renderer waits on a
 // promise. A sixth call, protectProcess, is not Hello at all: it narrows who may open one of our
-// processes. See .claude/rules/desktop-secret-store-windows.md.
+// processes. Three more are the TPM itself: a TBS context, and the few TPM 2.0 commands the store
+// builds in TypeScript passed through it — the addon checks which command it is and nothing of
+// what it says. See .claude/rules/desktop-secret-store-windows.md.
 
 #include <napi.h>
 
@@ -25,6 +27,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -304,11 +308,12 @@ Napi::Value IsSupported(const Napi::CallbackInfo& info) {
 }
 
 // sign(credentialName, mode, challenge, windowHandle): the credential is created on the first
-// launch and opened afterwards, and the signature is what the store derives its file key from.
+// launch and opened afterwards. The challenge is a nonce of the TPM and the signature is what the
+// TPM verifies before it answers the store's key — a proof, and no key material.
 // A first launch needs a TPM 2.0 in the machine — HasTpm2, asked before the prompt; a later launch
 // opens a credential that already passed, and a transient failure there must not lock an
-// initialised store. The public key goes with the signature, for the store to check the
-// signature's scheme before it seals anything under it.
+// initialised store. The public key goes with the signature: the store names the key to the TPM
+// by it and recomputes the policy from it, so a signature without it is of no use.
 // The window handle is accepted for parity with the consent prompt; the key credential API takes
 // none, which is why its dialog is brought forward by AwaitPrompt instead.
 Napi::Value Sign(const Napi::CallbackInfo& info) {
@@ -349,14 +354,10 @@ Napi::Value Sign(const Napi::CallbackInfo& info) {
 
         KeyCredential credential = retrieval.Credential();
 
-        // Read before a signature exists, and never the reason one is lost: without the key the
-        // store refuses to seal a new header and opens an existing one as before.
-        try {
-          outcome.publicKey = BytesOf(credential.RetrievePublicKey(
-              CryptographicPublicKeyBlobType::X509SubjectPublicKeyInfo));
-        } catch (const winrt::hresult_error&) {
-          outcome.publicKey.clear();
-        }
+        // Read before the prompt: a key that does not read fails the call here, which the store
+        // answers as a failure to retry, and nobody is asked to sign for nothing.
+        outcome.publicKey = BytesOf(credential.RetrievePublicKey(
+            CryptographicPublicKeyBlobType::X509SubjectPublicKeyInfo));
 
         IBuffer input = CryptographicBuffer::CreateFromByteArray(
             winrt::array_view<const uint8_t>(challenge.data(), challenge.data() + challenge.size()));
@@ -567,6 +568,218 @@ Napi::Value ProtectProcess(const Napi::CallbackInfo& info) {
   return env.Undefined();
 }
 
+// One TBS context. Everything loaded through it — objects, sessions — belongs to it, and closing
+// it flushes them all: the store opens one per operation and never has to flush on a failure path.
+// The context is created by the first command, on a worker thread, so a machine without a TPM
+// answers that command with the TBS code and openTpm itself never blocks or fails.
+class TpmLink {
+ public:
+  TpmLink() = default;
+  TpmLink(const TpmLink&) = delete;
+  TpmLink& operator=(const TpmLink&) = delete;
+  ~TpmLink() { Close(); }
+
+  TBS_RESULT Submit(const std::vector<uint8_t>& command, std::vector<uint8_t>& response) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (isClosed_) {
+      return TBS_E_INVALID_CONTEXT;
+    }
+
+    if (context_ == nullptr) {
+      TBS_CONTEXT_PARAMS2 params{};
+      params.version = TBS_CONTEXT_VERSION_TWO;
+      params.includeTpm20 = 1;
+      TBS_RESULT created =
+          Tbsi_Context_Create(reinterpret_cast<PCTBS_CONTEXT_PARAMS>(&params), &context_);
+      if (created != TBS_SUCCESS) {
+        context_ = nullptr;
+        return created;
+      }
+    }
+
+    UINT32 size = static_cast<UINT32>(response.size());
+    TBS_RESULT result =
+        Tbsip_Submit_Command(context_, TBS_COMMAND_LOCALITY_ZERO, TBS_COMMAND_PRIORITY_NORMAL,
+                             command.data(), static_cast<UINT32>(command.size()), response.data(),
+                             &size);
+    if (result != TBS_SUCCESS) {
+      size = 0;
+    }
+    SecureZeroMemory(response.data() + size, response.size() - size);
+    response.resize(size);
+    return result;
+  }
+
+  void Close() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (context_ != nullptr) {
+      Tbsip_Context_Close(context_);
+      context_ = nullptr;
+    }
+    isClosed_ = true;
+  }
+
+ private:
+  std::mutex mutex_;
+  TBS_HCONTEXT context_ = nullptr;
+  bool isClosed_ = false;
+};
+
+// What JavaScript holds of a TpmLink is an external value with this tag: it cannot be made in
+// JavaScript, and an external of another addon does not carry the tag.
+constexpr napi_type_tag kTpmLinkTag = {0x5afe1e11c0de7b90ULL, 0x91d3f2a4b6c8e075ULL};
+
+std::shared_ptr<TpmLink> TpmLinkOf(const Napi::Value& value) {
+  if (!value.IsExternal()) {
+    return nullptr;
+  }
+  auto external = value.As<Napi::External<std::shared_ptr<TpmLink>>>();
+  if (!external.CheckTypeTag(&kTpmLinkTag)) {
+    return nullptr;
+  }
+  return *external.Data();
+}
+
+// TPM 2.0 Library, Part 2, "TPM_CC". The store needs these eight and the addon passes no other:
+// code that reaches the addon by some other way gets no general channel to the TPM out of it.
+constexpr uint32_t kTpmCommands[] = {
+    0x00000153,  // TPM2_Create
+    0x00000155,  // TPM2_HMAC
+    0x00000157,  // TPM2_Load
+    0x00000160,  // TPM2_PolicySigned
+    0x00000165,  // TPM2_FlushContext
+    0x00000167,  // TPM2_LoadExternal
+    0x00000173,  // TPM2_ReadPublic
+    0x00000176,  // TPM2_StartAuthSession
+};
+
+constexpr size_t kTpmHeaderSize = 10;
+constexpr size_t kTpmBufferSize = 4096;
+constexpr uint16_t kTpmNoSessions = 0x8001;
+constexpr uint16_t kTpmSessions = 0x8002;
+
+uint32_t BigEndian32(const uint8_t* bytes) {
+  return (static_cast<uint32_t>(bytes[0]) << 24) | (static_cast<uint32_t>(bytes[1]) << 16) |
+         (static_cast<uint32_t>(bytes[2]) << 8) | static_cast<uint32_t>(bytes[3]);
+}
+
+// The header only: a tag, the command's own length, and a code from the list.
+bool IsAllowedTpmCommand(const uint8_t* command, size_t size) {
+  if (size < kTpmHeaderSize || size > kTpmBufferSize) {
+    return false;
+  }
+  uint16_t tag = static_cast<uint16_t>((command[0] << 8) | command[1]);
+  if (tag != kTpmNoSessions && tag != kTpmSessions) {
+    return false;
+  }
+  if (BigEndian32(command + 2) != size) {
+    return false;
+  }
+  uint32_t code = BigEndian32(command + 6);
+  for (uint32_t allowed : kTpmCommands) {
+    if (code == allowed) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A command can carry what authorises a key and a response can carry the key itself, so both
+// copies made here are wiped when the worker goes — on success, on failure and on a rejection.
+class TpmWorker : public Napi::AsyncWorker {
+ public:
+  TpmWorker(Napi::Env env, std::shared_ptr<TpmLink> link, std::vector<uint8_t> command)
+      : Napi::AsyncWorker(env),
+        deferred_(Napi::Promise::Deferred::New(env)),
+        link_(std::move(link)),
+        command_(std::move(command)),
+        response_(kTpmBufferSize) {}
+
+  ~TpmWorker() override {
+    SecureZeroMemory(command_.data(), command_.size());
+    SecureZeroMemory(response_.data(), response_.capacity());
+  }
+
+  Napi::Promise Promise() { return deferred_.Promise(); }
+
+ protected:
+  void Execute() override { result_ = link_->Submit(command_, response_); }
+
+  void OnOK() override {
+    Napi::Env env = Env();
+    Napi::HandleScope scope(env);
+    Napi::Object reply = Napi::Object::New(env);
+    reply.Set("tbsResult", Napi::Number::New(env, static_cast<uint32_t>(result_)));
+    reply.Set("response", Napi::Buffer<uint8_t>::Copy(env, response_.data(), response_.size()));
+    deferred_.Resolve(reply);
+  }
+
+  void OnError(const Napi::Error& error) override {
+    Napi::HandleScope scope(Env());
+    deferred_.Reject(error.Value());
+  }
+
+ private:
+  Napi::Promise::Deferred deferred_;
+  std::shared_ptr<TpmLink> link_;
+  std::vector<uint8_t> command_;
+  std::vector<uint8_t> response_;
+  TBS_RESULT result_ = TBS_SUCCESS;
+};
+
+// openTpm(): a context for one operation of the store; closeTpm ends it, and so does the garbage
+// collector for one that was dropped.
+Napi::Value OpenTpm(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  auto* link = new std::shared_ptr<TpmLink>(std::make_shared<TpmLink>());
+  auto external = Napi::External<std::shared_ptr<TpmLink>>::New(
+      env, link, [](Napi::Env, std::shared_ptr<TpmLink>* data) { delete data; });
+  external.TypeTag(&kTpmLinkTag);
+  return external;
+}
+
+// submitTpmCommand(context, command): { tbsResult, response }. tbsResult is Windows refusing to
+// pass the command on — no TPM, a blocked command, a closed context; the TPM's own answer, its
+// refusals included, is the response. A command that is not on the list is a programming error
+// and throws.
+Napi::Value SubmitTpmCommand(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+
+  std::shared_ptr<TpmLink> link = info.Length() < 1 ? nullptr : TpmLinkOf(info[0]);
+  if (link == nullptr || info.Length() < 2 || !info[1].IsBuffer()) {
+    Napi::TypeError::New(env, "submitTpmCommand(context, command: Buffer)")
+        .ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+
+  Napi::Buffer<uint8_t> buffer = info[1].As<Napi::Buffer<uint8_t>>();
+  if (!IsAllowedTpmCommand(buffer.Data(), buffer.Length())) {
+    Napi::Error::New(env, "submitTpmCommand: not a TPM command the store uses")
+        .ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+
+  std::vector<uint8_t> command(buffer.Data(), buffer.Data() + buffer.Length());
+  auto* worker = new TpmWorker(env, std::move(link), std::move(command));
+  worker->Queue();
+  return worker->Promise();
+}
+
+// closeTpm(context): synchronous, and safe to call twice. A command still running on the context
+// finishes first; one submitted afterwards is answered with TBS_E_INVALID_CONTEXT.
+Napi::Value CloseTpm(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+
+  std::shared_ptr<TpmLink> link = info.Length() < 1 ? nullptr : TpmLinkOf(info[0]);
+  if (link == nullptr) {
+    Napi::TypeError::New(env, "closeTpm(context)").ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+
+  link->Close();
+  return env.Undefined();
+}
+
 // WinRT needs COM on the calling thread, and a libuv worker has no apartment of its own: keeping
 // the process-wide MTA alive once makes every worker an implicit member of it. The cookie is
 // never decremented — the module lives as long as the process.
@@ -580,6 +793,9 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("verifyPresence", Napi::Function::New(env, VerifyPresence));
   exports.Set("deleteCredential", Napi::Function::New(env, DeleteCredential));
   exports.Set("protectProcess", Napi::Function::New(env, ProtectProcess));
+  exports.Set("openTpm", Napi::Function::New(env, OpenTpm));
+  exports.Set("submitTpmCommand", Napi::Function::New(env, SubmitTpmCommand));
+  exports.Set("closeTpm", Napi::Function::New(env, CloseTpm));
   return exports;
 }
 

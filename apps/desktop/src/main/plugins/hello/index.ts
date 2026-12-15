@@ -1,2 +1,11 @@
-export type { HelloCredentialMode, HelloKeyBacking, HelloSignResult, WindowsHello } from './types';
+export type {
+    HelloAddon,
+    HelloCredentialMode,
+    HelloKeyBacking,
+    HelloSignResult,
+    TpmContext,
+    TpmReply,
+    WindowsHello,
+    WindowsTpm
+} from './types';
 export { loadHello } from './hello-addon';

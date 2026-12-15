@@ -1,16 +1,16 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import type { WindowsHello } from './types';
+import type { HelloAddon } from './types';
 import { mainLogger } from '../../logger';
 
-export function loadHello(): WindowsHello {
-    let addon: WindowsHello | null = null;
+export function loadHello(): HelloAddon {
+    let addon: HelloAddon | null = null;
 
     try {
         addon = createRequire(__filename)(
             path.join(process.resourcesPath, 'hello.node')
-        ) as WindowsHello;
+        ) as HelloAddon;
     } catch {
         addon = null;
     }
