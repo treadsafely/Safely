@@ -297,13 +297,22 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   `entities/flame-mint`) answer only for a BIP-39 portfolio (signable BTC) that also has a Flame
   wallet; the plan's Flame address is that wallet's `receivingAddress`. The mint tab is registered
   with `if: useIsMintAvailable`, so today only a testnet wallet created since v8 shows it.
-  Nodes are not fetched from a public list: the user adds them by hand (`AddMintNodeModal` stack:
-  form → review), and they live in synced storage (`mintNodes`, sync-storage v8) like contacts.
-  A node's id is `mintNodeId` — sha256 over delegation key, fee address and commission, the name left
-  out — and `mintNodeFromStorage` drops an entry whose id does not match. Removing a node only sets
-  `isActive: false`, so past setups and burns still resolve its name (`useMintNodeList` returns all,
-  `useMintNodes` the active ones); adding a duplicate of a removed node flips the flag back, a
-  duplicate of an active one is a form error. There is no editing.
+  **Nodes come only from a link**, never from a form: `safely://add-mint-node?…` or
+  `https://link.safely.app/add-mint-node?…` with exactly `node_btc_address`, `allowed_flame_wallet`
+  and `name` (`parseMintNodeLinkParams` in core, a strict zod object — an extra, missing or repeated
+  key rejects the whole link). A deep link opens `AddMintNodeModal` through its `linking.path`; the
+  same URL in a QR code is the external-input scheme `mint-node` (`MINT_NODE_LINK_PREFIXES` restate
+  the ux scheme and host), and the home scanner navigates to the same modal. An invalid link, or no
+  account to write to, is an error toast and the modal closes. There is no node commission anywhere.
+  Nodes live in synced storage (`mintNodes`, sync-storage v8) like contacts; the id is
+  `mintNodeId(btcAddress)`, so a link for a known node adds its Flame wallet to that node's
+  `flameWallets` (an indexed array, so concurrent adds merge) and unarchives it, while a link that
+  changes nothing is `MintNodeAlreadyAddedError`. Settings → Flame nodes (shown when minting is
+  available) only renames and archives; archiving keeps the entry, so past setups and burns still
+  resolve its name (`useMintNodeList` returns all, `useMintNodes` the unarchived, and
+  `useAvailableMintNodes` those that list the active wallet's Flame address — the only ones the setup
+  form offers: none disables Next, one shows no picker, more open a `PopupMenu`). With no available
+  node, no minted FLM and no active mint the mint tab shows `MintNoNodes` instead of its content.
 - Core and ux tests run with a fake `flameSdk` installed by their `test/setup-crypto.ts` (creating a
   testnet BIP-39 portfolio calls `viewKey` and `address`; ux's fake tells a receiving address apart by its
   two HRP parts, for the send form); Flame-specific tests swap in their own mock.

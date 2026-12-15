@@ -1,7 +1,7 @@
 import { FlameMintBurnFormatUnspecifiedError } from './errors';
 
 export type FlameMintBurnInput = {
-    delegationKey: Uint8Array;
+    nodeBtcAddress: string;
     flameAddress: string;
     lockHeight: number;
 };

@@ -1,23 +1,21 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import type { MintNode, MintNodeInput } from '@safely/core';
-import { MintNodeAlreadyAddedError, MintNodeFormError, useAddMintNode } from '@safely/ux';
+import type { MintNodeInput } from '@safely/core';
+import { MintNodeAlreadyAddedError, useAddMintNode } from '@safely/ux';
 
-import { useMintFormat } from '@mobile/entities/flame-mint';
 import { Button, List, Screen, Text, TransactionCell } from '@mobile/shared/ui';
 
 import { styles } from './AddMintNode.styles';
 
 type AddMintNodeReviewProps = {
     input: MintNodeInput;
-    onAdded: (node: MintNode) => void;
+    onAdded: () => void;
 };
 
 export const AddMintNodeReview = (props: AddMintNodeReviewProps) => {
     const { input, onAdded } = props;
     const { t } = useTranslation();
-    const format = useMintFormat();
     const addNode = useAddMintNode();
 
     const handleConfirm = () => addNode.mutate(input, { onSuccess: onAdded });
@@ -38,23 +36,19 @@ export const AddMintNodeReview = (props: AddMintNodeReviewProps) => {
                     <List.Group style={styles.group}>
                         <TransactionCell title={t('mint.addNode.name')} value={input.name} />
                         <TransactionCell
-                            title={t('mint.addNode.delegationKey')}
-                            value={input.delegationKey}
+                            title={t('mint.addNode.btcAddress')}
+                            value={input.btcAddress}
                         />
                         <TransactionCell
-                            title={t('mint.addNode.feeAddress')}
-                            value={input.feeAddress}
-                        />
-                        <TransactionCell
-                            title={t('mint.addNode.commission')}
-                            value={format.percent(input.commissionBps / 100)}
+                            title={t('mint.addNode.flameWallet')}
+                            value={input.flameWallet}
                             showDivider={false}
                         />
                     </List.Group>
                 </List>
                 {isDuplicate && (
                     <Text textAlign="center" variant="bodyM" color="accentRed">
-                        {t(MintNodeFormError.ALREADY_ADDED)}
+                        {t('mint.addNode.alreadyAdded')}
                     </Text>
                 )}
             </Screen.Scrollable>

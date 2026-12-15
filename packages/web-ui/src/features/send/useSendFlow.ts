@@ -23,6 +23,7 @@ export function useSendFlow(props: DisclosureProps) {
         allowedSchemes: SCAN_SCHEMES,
         onResult: useCallback(
             scheme => {
+                if (scheme.name === 'mint-node') return;
                 setInitialValues({
                     recipient: scheme.parsed.address,
                     amount: scheme.parsed.amount

@@ -26,7 +26,6 @@ export const FLAME_MINT_RESERVE_ADDRESS_INDEX = 0;
 
 export const FLAME_MINT_BLOCKS_PER_PERIOD = 144;
 
-const BPS = 10_000n;
 const ZERO = BtcAssetAmount.fromWeiAmount(0n);
 // an OP_RETURN burn has no relay dust limit, but a zero burn mints nothing
 const MIN_UNSPENDABLE_BURN = BtcAssetAmount.fromWeiAmount(1n);
@@ -277,43 +276,28 @@ export class FlameMintCommitmentBuilder {
         amount: CryptoAssetAmount<BtcAsset>
     ): PsbtOutput[] | null {
         const { plan, node } = spec;
-        const nodeFee = BtcAssetAmount.fromWeiAmount(
-            (amount.weiAmount * BigInt(node.commissionBps)) / BPS
-        );
-        const burn = amount.sub(nodeFee);
         const script = this.burnScriptEncoder.encode({
-            delegationKey: node.delegationKey,
+            nodeBtcAddress: node.btcAddress,
             flameAddress: plan.flameAddress,
             lockHeight
         });
-        if (burn.lt(this.burnDustLimit(script))) {
+        if (amount.lt(this.burnDustLimit(script))) {
             return null;
         }
-        const outputs: PsbtOutput[] = [{ script, value: burn.weiAmount }];
-        if (node.commissionBps > 0) {
-            if (nodeFee.lt(BtcAddress.dustLimit(node.feeAddress))) {
-                return null;
-            }
-            outputs.push({ address: node.feeAddress, value: nodeFee.weiAmount });
-        }
-        return outputs;
+        return [{ script, value: amount.weiAmount }];
     }
 
     private validatePlan({ plan, node, startHeight }: FlameMintCommitmentSpec): void {
-        if (plan.nodeId !== node.id) {
-            throw new FlameMintInvalidPlanError(`plan targets ${plan.nodeId}, not ${node.id}`);
+        if (plan.nodeBtcAddress !== node.btcAddress) {
+            throw new FlameMintInvalidPlanError(
+                `plan targets ${plan.nodeBtcAddress}, not ${node.btcAddress}`
+            );
         }
         if (!Number.isInteger(startHeight) || startHeight < 0) {
             throw new FlameMintInvalidPlanError(`${startHeight} is not a block height`);
         }
-        const nodeFee = BtcAssetAmount.fromWeiAmount(
-            (plan.burnPerPeriod.weiAmount * BigInt(node.commissionBps)) / BPS
-        );
-        if (!plan.burnPerPeriod.sub(nodeFee).gt(ZERO)) {
+        if (!plan.burnPerPeriod.gt(ZERO)) {
             throw new FlameMintInvalidPlanError('the plan burns nothing per period');
-        }
-        if (node.commissionBps > 0 && nodeFee.lt(BtcAddress.dustLimit(node.feeAddress))) {
-            throw new FlameMintInvalidPlanError('the node fee per period is below dust');
         }
     }
 

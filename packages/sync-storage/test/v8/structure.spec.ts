@@ -16,7 +16,7 @@ import {
     sPortfolioFlameDevnet
 } from '../../src/v7';
 import { syncedStorageV7 } from '../../src/v7/structure';
-import { sMintNode, sPortfolioBip39 } from '../../src/v8';
+import { sMintNode, sMintNodeFlameWallet, sPortfolioBip39 } from '../../src/v8';
 
 const versionsV7 = defineVersionHList(
     hCons(
@@ -46,12 +46,11 @@ const contact = sContact.toJson({
 
 const node = sMintNode.toJson({
     id: 'node-id',
-    delegationKey: 'ab'.repeat(33),
     name: 'My node',
-    feeAddress: 'bc1-fee-address',
-    commissionBps: 250,
+    btcAddress: 'bc1-node-address',
+    flameWallets: [sMintNodeFlameWallet.toJson({ address: 'flame-wallet' })],
     createdAt: 2,
-    isActive: true
+    isArchived: false
 });
 
 const meta = { name: 'Portfolio', icon: { type: 'emoji' as const, value: '🙂' } };

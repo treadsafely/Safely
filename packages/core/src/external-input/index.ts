@@ -4,6 +4,7 @@ export {
     type ExternalInputScheme,
     type ExternalInputSchemeName,
     type FlameTransferScheme,
+    type MintNodeScheme,
     type SchemeByName
 } from './schemes';
 export * from './errors';

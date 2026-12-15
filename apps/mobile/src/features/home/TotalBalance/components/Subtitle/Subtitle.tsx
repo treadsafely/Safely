@@ -30,7 +30,7 @@ import {
 
 import { NetworkBadge } from '@mobile/entities/portfolio';
 import type { TextProps } from '@mobile/shared/ui';
-import { Badge, Text } from '@mobile/shared/ui';
+import { Badge, ChevronUpDown12, Icon, Text } from '@mobile/shared/ui';
 
 import { SubtitleStatus, useSubtitleStatus } from './useSubtitleStatus';
 
@@ -73,7 +73,9 @@ export const Subtitle = () => {
     const navigation = useNavigation();
     const wallets = useActivePortfolioWallets();
     const totalBalance = usePortfolioTotalBalance(wallets);
-    const address = resolvePortfolioAddresses(wallets)[0]?.address ?? '';
+    const addresses = resolvePortfolioAddresses(wallets);
+    const address = addresses[0]?.address ?? '';
+    const isMultichain = addresses.length > 1;
     const networkBadge = useActivePortfolioNetworkBadge();
     const isWatchOnly = useIsActivePortfolioWatchOnly();
     const ledgerIndex = useActivePortfolioLedgerIndex();
@@ -102,6 +104,10 @@ export const Subtitle = () => {
         onCopyAddress();
     }, [onCopyAddress, address]);
 
+    const handleOpenReceive = useCallback(() => {
+        navigation.navigate('ReceiveAssetModal');
+    }, [navigation]);
+
     const dateFormatter = useDateFormatter({
         day: 'numeric',
         month: 'short',
@@ -129,14 +135,26 @@ export const Subtitle = () => {
                             gap: 6
                         }}
                     >
-                        <Text
-                            onPress={handleCopyAddress}
-                            textAlign="center"
-                            variant="bodyL"
-                            color="secondary"
-                        >
-                            {ellipsisMiddle(address, 4)}
-                        </Text>
+                        {isMultichain ? (
+                            <Pressable
+                                onPress={handleOpenReceive}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                            >
+                                <Text textAlign="center" variant="bodyL" color="secondary">
+                                    {t('home.multichain')}
+                                </Text>
+                                <Icon icon={ChevronUpDown12} color="secondary" />
+                            </Pressable>
+                        ) : (
+                            <Text
+                                onPress={handleCopyAddress}
+                                textAlign="center"
+                                variant="bodyL"
+                                color="secondary"
+                            >
+                                {ellipsisMiddle(address, 4)}
+                            </Text>
+                        )}
                         {isWatchOnly && (
                             <Pressable onPress={handleWatchOnlyPress}>
                                 <Badge type="warning" isUppercase>
@@ -178,6 +196,8 @@ export const Subtitle = () => {
         dateFormatter,
         lastUpdatedAt,
         handleCopyAddress,
+        handleOpenReceive,
+        isMultichain,
         address,
         isWatchOnly,
         networkBadge,

@@ -1,5 +1,5 @@
 import type { FlameNetwork } from '../di/safely-flame';
-import type { BtcNetwork } from '../entities';
+import type { BtcNetwork, MintNodeInput } from '../entities';
 
 export interface BtcTransferScheme {
     name: 'btc-transfer';
@@ -21,7 +21,12 @@ export interface FlameTransferScheme {
     };
 }
 
-export type ExternalInputScheme = BtcTransferScheme | FlameTransferScheme;
+export interface MintNodeScheme {
+    name: 'mint-node';
+    parsed: MintNodeInput;
+}
+
+export type ExternalInputScheme = BtcTransferScheme | FlameTransferScheme | MintNodeScheme;
 export type ExternalInputSchemeName = ExternalInputScheme['name'];
 
 export type SchemeByName<SName extends ExternalInputSchemeName = ExternalInputSchemeName> = Extract<

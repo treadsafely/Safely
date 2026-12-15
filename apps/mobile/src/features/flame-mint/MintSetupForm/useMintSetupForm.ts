@@ -5,17 +5,12 @@ import {
     resolveAmountDecimals,
     useActiveFiat,
     useAppContext,
+    useAvailableMintNodes,
     useMainnetRate,
-    useMintNodes,
     useNumberFormatter
 } from '@safely/ux';
 
-import {
-    forecastMint,
-    mintNodeCommissionPercent,
-    useFlameMint,
-    useMintFormat
-} from '@mobile/entities/flame-mint';
+import { forecastMint, useFlameMint, useMintFormat } from '@mobile/entities/flame-mint';
 
 export type MintAmountInputType = 'crypto' | 'fiat';
 
@@ -32,7 +27,7 @@ function sliderProgressOf(amount: number, max: number): number {
 
 export function useMintSetupForm() {
     const mint = useFlameMint();
-    const nodes = useMintNodes();
+    const nodes = useAvailableMintNodes();
     const format = useMintFormat();
     const formatter = useNumberFormatter();
     const { numberFormatLocale } = useAppContext();
@@ -44,7 +39,7 @@ export function useMintSetupForm() {
 
     const [inputType, setInputType] = useState<MintAmountInputType>('crypto');
     const [amountText, setAmountText] = useState(() => format.btcNumber(initialBurnPerDay));
-    const [nodeId, setNodeId] = useState(mint.plan?.nodeId ?? null);
+    const [nodeBtcAddress, setNodeBtcAddress] = useState(mint.plan?.nodeBtcAddress ?? null);
 
     const isFiat = inputType === 'fiat' && rate !== null;
     const decimals = resolveAmountDecimals(isFiat ? 'fiat' : 'crypto', undefined);
@@ -60,7 +55,7 @@ export function useMintSetupForm() {
     const inputAmount = parseAmount(amountText, decimals);
     const burnPerDayBtc = isFiat ? inputAmount / rate : inputAmount;
 
-    const node = nodes.find(item => item.id === nodeId) ?? nodes.at(0) ?? null;
+    const node = nodes.find(item => item.btcAddress === nodeBtcAddress) ?? nodes.at(0) ?? null;
     const maxAmount = mint.availableBtc;
     const exceedsReserve = burnPerDayBtc > maxAmount;
 
@@ -70,7 +65,6 @@ export function useMintSetupForm() {
               reserveBtc: maxAmount,
               burnPerDayBtc,
               priceSats: mint.currentPriceSats,
-              commissionPercent: mintNodeCommissionPercent(node ?? undefined),
               now: Date.now()
           });
 
@@ -117,9 +111,10 @@ export function useMintSetupForm() {
         maxAmount,
         exceedsReserve,
         forecast,
+        nodes,
         node,
-        setNodeId,
+        setNodeBtcAddress,
         canSubmit: node !== null && forecast !== null && forecast.days > 0,
-        plan: node ? { burnPerDayBtc, nodeId: node.id } : null
+        plan: node ? { burnPerDayBtc, nodeBtcAddress: node.btcAddress } : null
     };
 }

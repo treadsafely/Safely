@@ -5,7 +5,7 @@ export type { MintStatus };
 
 export type MintPlan = {
     burnPerDayBtc: number;
-    nodeId: string;
+    nodeBtcAddress: string;
 };
 
 export type MintStats = {
@@ -16,7 +16,6 @@ export type MintStats = {
 
 export type MintSetupSummary = MintStats & {
     burnCount: number;
-    nodeFeeBtc: number;
 };
 
 export type MintSetup = {
@@ -37,5 +36,5 @@ export type MintHistoryEntry = {
     burnedBtc: number;
     mintedFlame: number | null;
     priceSats: number | null;
-    nodeId: string;
+    nodeBtcAddress: string;
 };

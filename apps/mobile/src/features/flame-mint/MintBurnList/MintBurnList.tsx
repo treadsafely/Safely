@@ -76,7 +76,7 @@ const MintBurnGroup = (props: MintBurnGroupProps) => {
                     <MintBurnItem
                         key={entry.id}
                         entry={entry}
-                        node={nodes.find(node => node.id === entry.nodeId)}
+                        node={nodes.find(node => node.btcAddress === entry.nodeBtcAddress)}
                     />
                 ))}
             </List.Group>

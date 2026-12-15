@@ -1,58 +1,88 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BtcNetwork } from '../../../src/entities/blockchain';
 import {
+    isMintNodeAvailableFor,
     mintNodeFromStorage,
     mintNodeId,
+    mintNodeLinkParams,
     mintNodeToStorage,
-    normalizeMintNodeDelegationKey
+    parseMintNodeLinkParams
 } from '../../../src/entities/flame-mint';
 
 // BIP-173 test vector
-const feeAddress = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+const btcAddress = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+const flameWallet = 'flame-wallet';
 
-const input = { name: 'Node', delegationKey: 'ab'.repeat(33), feeAddress, commissionBps: 250 };
+const input = { name: 'Node', btcAddress, flameWallet };
 
 describe('mint node', () => {
-    it('normalizes a delegation key and rejects what is not hex bytes', () => {
-        expect(normalizeMintNodeDelegationKey(' 0xABcd ')).toBe('abcd');
-        expect(normalizeMintNodeDelegationKey('abc')).toBeNull();
-        expect(normalizeMintNodeDelegationKey('zz')).toBeNull();
-        expect(normalizeMintNodeDelegationKey('')).toBeNull();
-    });
-
-    it('derives the id from the minting parameters but not from the name', () => {
-        const id = mintNodeId(input);
-        const renamed = { ...input, name: 'Renamed' };
+    it('derives the id from the node address alone', () => {
+        const id = mintNodeId(btcAddress);
 
         expect(id).toMatch(/^[0-9a-f]{64}$/);
-        expect(mintNodeId(renamed)).toBe(id);
-        expect(mintNodeId({ ...input, commissionBps: 251 })).not.toBe(id);
-        expect(mintNodeId({ ...input, delegationKey: 'cd'.repeat(33) })).not.toBe(id);
+        expect(mintNodeToStorage({ ...input, name: 'Renamed' }, 1).id).toBe(id);
+        expect(mintNodeToStorage({ ...input, flameWallet: 'other' }, 1).id).toBe(id);
+        expect(mintNodeId('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4')).not.toBe(id);
     });
 
-    it('restores a stored node as active, with its network taken from the fee address', () => {
+    it('restores a stored node with its network taken from the node address', () => {
         const node = mintNodeFromStorage(mintNodeToStorage(input, 7));
 
-        expect(Array.from(node!.delegationKey)).toEqual(Array(33).fill(0xab));
-        expect(node).toMatchObject({
-            id: mintNodeId(input),
+        expect(node).toEqual({
+            id: mintNodeId(btcAddress),
             name: 'Node',
-            feeAddress,
-            commissionBps: 250,
+            btcAddress,
+            flameWallets: [flameWallet],
             network: BtcNetwork.TESTNET,
             createdAt: 7,
-            isActive: true
+            isArchived: false
         });
     });
 
-    it('skips a stored node it cannot mint with or whose id does not match its parameters', () => {
-        expect(mintNodeFromStorage(mintNodeToStorage({ ...input, feeAddress: 'x' }, 1))).toBeNull();
-        expect(
-            mintNodeFromStorage(mintNodeToStorage({ ...input, commissionBps: 10_001 }, 1))
-        ).toBeNull();
-        expect(
-            mintNodeFromStorage({ ...mintNodeToStorage(input, 1), commissionBps: 0 })
-        ).toBeNull();
+    it('skips a stored node with a foreign address or an id that does not match it', () => {
+        expect(mintNodeFromStorage(mintNodeToStorage({ ...input, btcAddress: 'x' }, 1))).toBeNull();
+        expect(mintNodeFromStorage({ ...mintNodeToStorage(input, 1), id: 'forged' })).toBeNull();
+    });
+
+    it('is available only to a listed Flame wallet, and to none once archived', () => {
+        const node = mintNodeFromStorage(mintNodeToStorage(input, 1))!;
+
+        expect(isMintNodeAvailableFor(node, flameWallet)).toBe(true);
+        expect(isMintNodeAvailableFor(node, 'other')).toBe(false);
+        expect(isMintNodeAvailableFor({ ...node, isArchived: true }, flameWallet)).toBe(false);
+    });
+});
+
+describe('mint node link', () => {
+    const flameAddress = 'flame-address';
+
+    beforeEach(() => {
+        vi.spyOn(globalThis.flameSdk, 'validateReceivingAddress').mockImplementation(
+            address => address === flameAddress
+        );
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('round-trips its own params, trimming the name', () => {
+        const params = mintNodeLinkParams({ ...input, flameWallet: flameAddress });
+
+        expect(parseMintNodeLinkParams(params)).toEqual({ ...input, flameWallet: flameAddress });
+        expect(parseMintNodeLinkParams({ ...params, name: '  Node  ' })?.name).toBe('Node');
+    });
+
+    it('rejects anything outside the strict shape', () => {
+        const params = mintNodeLinkParams({ ...input, flameWallet: flameAddress });
+
+        expect(parseMintNodeLinkParams({ ...params, extra: '1' })).toBeNull();
+        expect(parseMintNodeLinkParams({ ...params, name: '   ' })).toBeNull();
+        expect(parseMintNodeLinkParams({ ...params, name: 'n'.repeat(41) })).toBeNull();
+        expect(parseMintNodeLinkParams({ ...params, node_btc_address: 'x' })).toBeNull();
+        expect(parseMintNodeLinkParams({ ...params, allowed_flame_wallet: 'x' })).toBeNull();
+        expect(parseMintNodeLinkParams({ name: 'Node' })).toBeNull();
+        expect(parseMintNodeLinkParams(undefined)).toBeNull();
     });
 });

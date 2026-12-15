@@ -1,5 +1,5 @@
 export { MINT_LEARN_MORE_URL } from './constants';
-export { forecastMint, mintNodeCommissionPercent, type MintForecast } from './mint-forecast';
+export { forecastMint, type MintForecast } from './mint-forecast';
 export { MintNodeCard } from './MintNodeCard';
 export { MintNodeLogo } from './MintNodeLogo';
 export type { MintNode } from '@safely/core';

@@ -14,6 +14,7 @@ import {
 } from '../../blockchain-api/flame/errors';
 import {
     ParserInvalidAmountError,
+    ParserInvalidMintNodeError,
     ParserUnrecognizedError,
     ParserUnsupportedMemoError,
     ParserUnsupportedSchemeError
@@ -33,6 +34,7 @@ export const customErrors = {
     LinkingFailedToOpenError,
     ReconnectFromAnotherAccountError,
     ParserInvalidAmountError,
+    ParserInvalidMintNodeError,
     ParserUnrecognizedError,
     ParserUnsupportedMemoError,
     ParserUnsupportedSchemeError

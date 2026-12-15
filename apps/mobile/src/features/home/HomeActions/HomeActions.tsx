@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/core';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { mintNodeLinkParams } from '@safely/core';
 import { useIsActivePortfolioWatchOnly, useScanQrScheme } from '@safely/ux';
 
 import { TEST_ID } from '@mobile/shared/constants';
@@ -30,6 +31,9 @@ export const HomeActions = () => {
                                 amount: scheme.parsed.amount
                             }
                         });
+                        break;
+                    case 'mint-node':
+                        navigation.navigate('AddMintNodeModal', mintNodeLinkParams(scheme.parsed));
                         break;
                 }
             },

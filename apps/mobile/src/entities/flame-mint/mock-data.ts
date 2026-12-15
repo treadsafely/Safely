@@ -44,7 +44,7 @@ export function buildMockMintBurns(setup: MintSetup, until: number): MintHistory
             burnedBtc: setup.plan.burnPerDayBtc,
             mintedFlame: Math.round((setup.plan.burnPerDayBtc * 1e8) / priceSats),
             priceSats: Number(priceSats.toFixed(2)),
-            nodeId: setup.plan.nodeId
+            nodeBtcAddress: setup.plan.nodeBtcAddress
         });
     }
     return entries.reverse();
@@ -54,7 +54,7 @@ export function buildMockPastMintSetups(now: number): MintSetup[] {
     const first: MintSetup = {
         id: 'setup-1',
         index: 1,
-        plan: { burnPerDayBtc: 0.0008, nodeId: MOCK_PAST_NODE_ID },
+        plan: { burnPerDayBtc: 0.0008, nodeBtcAddress: MOCK_PAST_NODE_ID },
         startedAt: now - 45 * DAY_MS,
         endedAt: now - 33 * DAY_MS,
         endReason: 'changed'
@@ -62,7 +62,7 @@ export function buildMockPastMintSetups(now: number): MintSetup[] {
     const second: MintSetup = {
         id: 'setup-2',
         index: 2,
-        plan: { burnPerDayBtc: 0.001, nodeId: MOCK_PAST_NODE_ID },
+        plan: { burnPerDayBtc: 0.001, nodeBtcAddress: MOCK_PAST_NODE_ID },
         startedAt: now - 33 * DAY_MS,
         endedAt: now - 15 * DAY_MS,
         endReason: 'stopped'

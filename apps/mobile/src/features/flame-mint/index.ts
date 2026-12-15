@@ -1,8 +1,7 @@
-export { AddMintNodeCell } from './AddMintNodeCell';
-export { AddMintNodeForm, AddMintNodeReview } from './AddMintNode';
+export { AddMintNodeReview } from './AddMintNode';
 export { MintConfirmationDetails } from './MintConfirmationDetails';
 export { MintHistory } from './MintHistory';
-export { MintNodeList } from './MintNodeList';
+export { MintNoNodes } from './MintNoNodes';
 export { MintSetupDetails } from './MintSetupDetails';
 export { MintSetupForm } from './MintSetupForm';
 export { MintSetupHistory } from './MintSetupHistory';

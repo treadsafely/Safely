@@ -4,13 +4,60 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { LinkingProtocol, useLinking } from '@safely/ux';
 
-import { MINT_LEARN_MORE_URL, useMintFormat, type MintPlan } from '@mobile/entities/flame-mint';
-import { AmountInput, Button, List, Screen, Slider, TableCell, Text } from '@mobile/shared/ui';
+import {
+    MINT_LEARN_MORE_URL,
+    MintNodeCard,
+    useMintFormat,
+    type MintNode,
+    type MintPlan
+} from '@mobile/entities/flame-mint';
+import {
+    AmountInput,
+    Button,
+    Cell,
+    List,
+    Screen,
+    Slider,
+    TableCell,
+    Text
+} from '@mobile/shared/ui';
 
-import { AddMintNodeCell } from '../AddMintNodeCell';
 import { MintNodeSelect } from './MintNodeSelect';
 import { styles } from './MintSetupForm.styles';
 import { useMintSetupForm } from './useMintSetupForm';
+
+type MintNodeFieldProps = {
+    nodes: MintNode[];
+    node: MintNode | null;
+    onSelect: (nodeBtcAddress: string) => void;
+};
+
+const MintNodeField = (props: MintNodeFieldProps) => {
+    const { nodes, node, onSelect } = props;
+    const { t } = useTranslation();
+
+    if (!node) {
+        return (
+            <List.Group withoutBottomMargin>
+                <Cell>
+                    <Cell.Content>
+                        <Cell.Title>{t('mint.setup.noNodes')}</Cell.Title>
+                    </Cell.Content>
+                </Cell>
+            </List.Group>
+        );
+    }
+
+    if (nodes.length === 1) {
+        return (
+            <List.Group withoutBottomMargin>
+                <MintNodeCard node={node} />
+            </List.Group>
+        );
+    }
+
+    return <MintNodeSelect nodes={nodes} selectedNode={node} onSelect={onSelect} />;
+};
 
 type MintSetupFormProps = {
     onContinue: (plan: MintPlan) => void;
@@ -114,13 +161,11 @@ export const MintSetupForm = (props: MintSetupFormProps) => {
 
                 <List>
                     <List.Title>{t('mint.setup.nodeTitle')}</List.Title>
-                    {form.node ? (
-                        <MintNodeSelect selectedNode={form.node} onSelect={form.setNodeId} />
-                    ) : (
-                        <List.Group withoutBottomMargin>
-                            <AddMintNodeCell onAdded={form.setNodeId} />
-                        </List.Group>
-                    )}
+                    <MintNodeField
+                        nodes={form.nodes}
+                        node={form.node}
+                        onSelect={form.setNodeBtcAddress}
+                    />
                     <List.Footer>
                         <Text variant="bodyM" color="tertiary">
                             <Trans

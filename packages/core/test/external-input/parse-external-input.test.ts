@@ -5,6 +5,7 @@ import {
     FlameAddress,
     FlameNetwork,
     ParserInvalidAmountError,
+    ParserInvalidMintNodeError,
     ParserUnrecognizedError,
     ParserUnsupportedMemoError,
     ParserUnsupportedSchemeError,
@@ -112,5 +113,40 @@ describe('parseExternalInput', () => {
 
     it('throws an unrecognized error for anything else', () => {
         expect(() => parseExternalInput('hello')).toThrow(ParserUnrecognizedError);
+    });
+
+    describe('mint node link', () => {
+        const query = `node_btc_address=${BTC_MAINNET_ADDRESS}&allowed_flame_wallet=${FLAME_MAINNET_ADDRESS}&name=My%20node`;
+        const parsed = {
+            name: 'My node',
+            btcAddress: BTC_MAINNET_ADDRESS,
+            flameWallet: FLAME_MAINNET_ADDRESS
+        };
+
+        it('reads the deep link and the universal link alike', () => {
+            expect(parseExternalInput(`safely://add-mint-node?${query}`)).toEqual({
+                name: 'mint-node',
+                parsed
+            });
+            expect(parseExternalInput(`https://link.safely.app/add-mint-node?${query}`)).toEqual({
+                name: 'mint-node',
+                parsed
+            });
+        });
+
+        it('rejects a link whose params break the strict shape', () => {
+            expect(() => parseExternalInput(`safely://add-mint-node?${query}&fee=1`)).toThrow(
+                ParserInvalidMintNodeError
+            );
+            expect(() => parseExternalInput('safely://add-mint-node')).toThrow(
+                ParserInvalidMintNodeError
+            );
+        });
+
+        it('does not take another path that shares the prefix', () => {
+            expect(() => parseExternalInput(`safely://add-mint-nodes?${query}`)).toThrow(
+                ParserUnrecognizedError
+            );
+        });
     });
 });

@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { DEEP_LINK_PATHS } from '@safely/ux';
 
 import { AddAccountSheet } from '@mobile/screens/AddAccountSheet';
+import { AddMintNodeModal } from '@mobile/screens/AddMintNodeModal';
 import { BiometryScreen } from '@mobile/screens/BiometryScreen';
 import { BtcTransactionScreen } from '@mobile/screens/BtcTransactionScreen';
 import { ChangePasscodeScreen } from '@mobile/screens/ChangePasscodeScreen';
@@ -17,7 +18,6 @@ import { DeviceSupportWizardModal } from '@mobile/screens/DeviceSupportWizardMod
 import { DeviceUnarchivedSheet } from '@mobile/screens/DeviceUnarchivedSheet';
 import { FlameTransactionScreen } from '@mobile/screens/FlameTransactionScreen';
 import { LinkDeviceWarningModal } from '@mobile/screens/LinkDeviceWarningModal';
-import { MintNodeSelectModal } from '@mobile/screens/MintNodeSelectModal';
 import { MintSetupScreen } from '@mobile/screens/MintSetupScreen';
 import { MintSetupsScreen } from '@mobile/screens/MintSetupsScreen';
 import { MoreOptionsSheet } from '@mobile/screens/MoreOptionsSheet';
@@ -42,7 +42,6 @@ import { StopMintSheet } from '@mobile/screens/StopMintSheet';
 import { WatchOnlySheet } from '@mobile/screens/WatchOnlySheet';
 import { WelcomeScreen } from '@mobile/screens/WelcomeScreen';
 
-import { AddMintNodeStack } from './stacks/AddMintNodeStack';
 import { AddWalletStack } from './stacks/AddWalletStack';
 import { CurrencyStack } from './stacks/CurrencyStack';
 import { MintStack } from './stacks/MintStack';
@@ -107,8 +106,12 @@ export const RootStack = createNativeStackNavigator({
                 SettingsModal: SettingsStack,
                 CurrencyModal: CurrencyStack,
                 MintSetupModal: MintStack,
-                MintNodeSelectModal: MintNodeSelectModal,
-                AddMintNodeModal: AddMintNodeStack,
+                AddMintNodeModal: {
+                    screen: AddMintNodeModal,
+                    linking: {
+                        path: DEEP_LINK_PATHS.addMintNode.segment
+                    }
+                },
                 RecoveryPhraseModal: RecoveryPhraseSheet,
                 SignInModal: SignInStack,
                 CustomizeAccountModal: CustomizeAccountModal,

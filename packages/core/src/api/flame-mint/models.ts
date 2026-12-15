@@ -19,7 +19,7 @@ export const MintPriceChartSchema = z.object({
 });
 
 export const MintPlanSchema = z.object({
-    node_id: z.string(),
+    node_btc_address: z.string(),
     flame_address: z.string(),
     burn_per_period_sats: Sats
 });
@@ -52,7 +52,6 @@ export const MintScheduleCommitmentEndReasonSchema = z.enum([
 export const MintTotalsSchema = z.object({
     burns_count: z.number().int().nonnegative(),
     burned_sats: Sats,
-    node_fee_sats: Sats,
     minted_flm: Sats
 });
 
@@ -78,7 +77,7 @@ export const MintStopResultSchema = z.object({
 export const MintBurnSchema = z.object({
     txid: Hex32,
     commitment_id: z.string(),
-    node_id: z.string(),
+    node_btc_address: z.string(),
     timestamp: TimestampMs,
     burned_sats: Sats,
     minted_flm: Sats.nullable(),

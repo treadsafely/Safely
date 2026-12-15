@@ -9,8 +9,7 @@ import {
     MintNodeLogo,
     useFlameMint,
     useMintFormat,
-    type MintStatus,
-    mintNodeCommissionPercent
+    type MintStatus
 } from '@mobile/entities/flame-mint';
 import { Badge, Button, List, TableCell, Text } from '@mobile/shared/ui';
 
@@ -108,12 +107,11 @@ const MintSchedule = () => {
 
     if (!mint.plan) return null;
 
-    const node = mint.nodes.find(item => item.id === mint.plan?.nodeId);
+    const node = mint.nodes.find(item => item.btcAddress === mint.plan?.nodeBtcAddress);
     const forecast = forecastMint({
         reserveBtc: mint.reserveBtc,
         burnPerDayBtc: mint.plan.burnPerDayBtc,
         priceSats: mint.currentPriceSats,
-        commissionPercent: mintNodeCommissionPercent(node),
         now: Date.now()
     });
 

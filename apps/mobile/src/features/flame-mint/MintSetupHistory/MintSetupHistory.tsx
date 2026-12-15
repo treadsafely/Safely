@@ -49,7 +49,7 @@ const MintSetupItem = (props: MintSetupItemProps) => {
     const format = useMintFormat();
     const periodLabel = useMintSetupPeriodLabel();
 
-    const node = nodes.find(item => item.id === setup.plan.nodeId);
+    const node = nodes.find(item => item.btcAddress === setup.plan.nodeBtcAddress);
     const { summary } = setup;
     const burnsLabel =
         summary.burnCount > 0

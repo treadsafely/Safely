@@ -3,7 +3,12 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { useAccounts, useActiveAccountMeta, useChangeAccountMeta } from '@safely/ux';
+import {
+    useAccounts,
+    useActiveAccountMeta,
+    useChangeAccountMeta,
+    useIsMintAvailable
+} from '@safely/ux';
 
 import { Button, Cell, List } from '@mobile/shared/ui';
 
@@ -18,6 +23,7 @@ export const AccountSection = () => {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     const nativeStackNavigation = useNavigation<NativeStackNavigationProp<{}>>();
     const { mutateAsync: changeAccountMeta } = useChangeAccountMeta();
+    const isMintAvailable = useIsMintAvailable();
 
     const handleEditAccount = () => {
         navigation.navigate('CustomizeAccountModal', {
@@ -85,6 +91,22 @@ export const AccountSection = () => {
                     </Cell.Content>
                     <Cell.Chevron />
                 </Cell>
+                {isMintAvailable && (
+                    <Cell
+                        onPress={() =>
+                            navigation.navigate('SettingsModal', { screen: 'MintNodesModal' })
+                        }
+                    >
+                        <Cell.Content>
+                            <Cell.Row>
+                                <Cell.Title>
+                                    {t('settings.groups.account.options.mintNodes')}
+                                </Cell.Title>
+                            </Cell.Row>
+                        </Cell.Content>
+                        <Cell.Chevron />
+                    </Cell>
+                )}
             </List.Group>
             <View style={styles.buttonsContainer}>
                 <Button type="secondary" size="small" onPress={handleAddAccount}>

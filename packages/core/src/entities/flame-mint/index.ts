@@ -6,12 +6,14 @@ export {
     signedMintScheduleCommitmentToApi
 } from './mappers';
 export {
-    isValidMintNodeCommissionBps,
+    isMintNodeAvailableFor,
     mintNodeFromStorage,
     mintNodeId,
+    mintNodeLinkParams,
     mintNodeToStorage,
-    normalizeMintNodeDelegationKey,
-    MINT_NODE_MAX_COMMISSION_BPS,
+    parseMintNodeLinkParams,
+    MINT_NODE_LINK_PATH,
+    MINT_NODE_LINK_PREFIXES,
     MINT_NODE_NAME_MAX_LENGTH
 } from './mint-node';
 export { averageSatsPerFlame, summarizeMintCommitments } from './mint-stats';

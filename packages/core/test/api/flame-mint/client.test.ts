@@ -8,7 +8,7 @@ const BASE_URL = 'http://mint.test/';
 const commitment = {
     id: 'commitment-1',
     status: 'active',
-    plan: { node_id: 'node-1', flame_address: 'flame-1', burn_per_period_sats: '10000' },
+    plan: { node_btc_address: 'bc1node', flame_address: 'flame-1', burn_per_period_sats: '10000' },
     started_at: 1,
     ended_at: null,
     end_reason: null,
@@ -16,7 +16,6 @@ const commitment = {
     totals: {
         burns_count: 1,
         burned_sats: '9800',
-        node_fee_sats: '200',
         minted_flm: '5000000000'
     }
 };

@@ -1,6 +1,13 @@
 export * from '../../v7';
 
-export { sMintNode, sMintNodes, type SMintNode, type SMintNodes } from './mint-node.schema';
+export {
+    sMintNode,
+    sMintNodeFlameWallet,
+    sMintNodes,
+    type SMintNode,
+    type SMintNodeFlameWallet,
+    type SMintNodes
+} from './mint-node.schema';
 export {
     sPortfolioType,
     sPortfolioBip39,

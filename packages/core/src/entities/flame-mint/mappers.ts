@@ -22,7 +22,7 @@ export function mintCurrentPriceFromApi(price: MintApiCurrentPrice): MintCurrent
 
 function mintPlanFromApi(plan: MintApiPlan): MintPlan {
     return {
-        nodeId: plan.node_id,
+        nodeBtcAddress: plan.node_btc_address,
         flameAddress: plan.flame_address,
         burnPerPeriod: BtcAssetAmount.fromWeiAmount(plan.burn_per_period_sats)
     };
@@ -30,7 +30,7 @@ function mintPlanFromApi(plan: MintApiPlan): MintPlan {
 
 function mintPlanToApi(plan: MintPlan): MintApiPlan {
     return {
-        node_id: plan.nodeId,
+        node_btc_address: plan.nodeBtcAddress,
         flame_address: plan.flameAddress,
         burn_per_period_sats: plan.burnPerPeriod.weiAmount.toString()
     };
@@ -40,7 +40,6 @@ function mintTotalsFromApi(totals: MintApiTotals): MintTotals {
     return {
         burnsCount: totals.burns_count,
         burned: BtcAssetAmount.fromWeiAmount(totals.burned_sats),
-        nodeFee: BtcAssetAmount.fromWeiAmount(totals.node_fee_sats),
         minted: FlameAssetAmount.fromWeiAmount(totals.minted_flm)
     };
 }
@@ -79,7 +78,7 @@ export function mintBurnFromApi(burn: MintApiBurn): MintBurn {
     return {
         txid: burn.txid,
         commitmentId: burn.commitment_id,
-        nodeId: burn.node_id,
+        nodeBtcAddress: burn.node_btc_address,
         timestamp: burn.timestamp,
         burned: BtcAssetAmount.fromWeiAmount(burn.burned_sats),
         minted: burn.minted_flm === null ? null : FlameAssetAmount.fromWeiAmount(burn.minted_flm),

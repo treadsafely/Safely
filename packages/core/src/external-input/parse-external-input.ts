@@ -1,5 +1,6 @@
 import {
     ParserInvalidAmountError,
+    ParserInvalidMintNodeError,
     ParserUnrecognizedError,
     ParserUnsupportedMemoError,
     ParserUnsupportedSchemeError
@@ -14,6 +15,7 @@ import { BtcAddress } from '../blockchain-api/btc/btc-address';
 import { FlameAddress } from '../blockchain-api/flame/flame-address';
 import { BTC_ASSET } from '../entities/asset/btc-asset';
 import { FLAME_ASSET } from '../entities/asset/flame-asset';
+import { MINT_NODE_LINK_PREFIXES, parseMintNodeLinkParams } from '../entities/flame-mint/mint-node';
 import { CANONICAL_DECIMAL_REGEX } from '../utils/format/number-formatter';
 import { toBig } from '../utils/number';
 
@@ -129,12 +131,39 @@ const parseFlameAddress: Parser = raw => {
     return target && { name: 'flame-transfer', parsed: target };
 };
 
+const parseMintNodeLink: Parser = raw => {
+    const prefix = MINT_NODE_LINK_PREFIXES.find(item => raw.toLowerCase().startsWith(item));
+    if (!prefix) {
+        return null;
+    }
+
+    const query = raw.slice(prefix.length);
+    if (query !== '' && !query.startsWith('?')) {
+        return null;
+    }
+
+    const parsed = parseMintNodeLinkParams(
+        Object.fromEntries(new URLSearchParams(query.slice(1)).entries())
+    );
+    if (!parsed) {
+        throw new ParserInvalidMintNodeError();
+    }
+
+    return { name: 'mint-node', parsed };
+};
+
 export function parseExternalInput(
     raw: string,
     allowedSchemes?: readonly ExternalInputSchemeName[]
 ) {
     const input = raw.trim();
-    const parsers: Parser[] = [parseBip21, parseFlameUri, parseBtcAddress, parseFlameAddress];
+    const parsers: Parser[] = [
+        parseMintNodeLink,
+        parseBip21,
+        parseFlameUri,
+        parseBtcAddress,
+        parseFlameAddress
+    ];
 
     for (const parser of parsers) {
         const scheme = parser(input);

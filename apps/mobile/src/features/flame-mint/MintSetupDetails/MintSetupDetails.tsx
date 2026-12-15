@@ -9,8 +9,7 @@ import {
     MintNodeLogo,
     useMintFormat,
     useMintHistory,
-    type MintSetup,
-    mintNodeCommissionPercent
+    type MintSetup
 } from '@mobile/entities/flame-mint';
 import { List, TableCell, Text } from '@mobile/shared/ui';
 
@@ -29,8 +28,7 @@ export const MintSetupDetails = (props: MintSetupDetailsProps) => {
     const format = useMintFormat();
     const burns = useMintHistory(setup.id);
 
-    const node = nodes.find(item => item.id === setup.plan.nodeId);
-    const commissionPercent = mintNodeCommissionPercent(node);
+    const node = nodes.find(item => item.btcAddress === setup.plan.nodeBtcAddress);
     const { summary } = setup;
 
     return (
@@ -68,16 +66,10 @@ export const MintSetupDetails = (props: MintSetupDetailsProps) => {
                                     <TableCell.Value>{node.name}</TableCell.Value>
                                 </View>
                             ) : (
-                                <TableCell.Value>{setup.plan.nodeId}</TableCell.Value>
+                                <TableCell.Value>{setup.plan.nodeBtcAddress}</TableCell.Value>
                             )}
                         </TableCell.Column>
                     </TableCell>
-                    <Row
-                        label={t('mint.confirm.nodeFee')}
-                        value={t('mint.confirm.nodeFeeShare', {
-                            value: format.percent(commissionPercent)
-                        })}
-                    />
                 </List.Group>
             </List>
 
@@ -91,10 +83,6 @@ export const MintSetupDetails = (props: MintSetupDetailsProps) => {
                     <Row
                         label={t('mint.setupDetails.burned')}
                         value={format.btc(summary.burnedBtc)}
-                    />
-                    <Row
-                        label={t('mint.setupDetails.nodeFeePaid')}
-                        value={format.btc(summary.nodeFeeBtc)}
                     />
                     <Row
                         label={t('mint.stats.averagePrice')}

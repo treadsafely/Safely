@@ -11,24 +11,22 @@ export type MintCurrentPrice = {
 
 export type MintNodeInput = {
     name: string;
-    delegationKey: string;
-    feeAddress: string;
-    commissionBps: number;
+    btcAddress: string;
+    flameWallet: string;
 };
 
 export type MintNode = {
     id: string;
     name: string;
-    delegationKey: Uint8Array;
-    feeAddress: string;
-    commissionBps: number;
+    btcAddress: string;
+    flameWallets: string[];
     network: BtcNetwork;
     createdAt: number;
-    isActive: boolean;
+    isArchived: boolean;
 };
 
 export type MintPlan = {
-    nodeId: string;
+    nodeBtcAddress: string;
     flameAddress: string;
     burnPerPeriod: CryptoAssetAmount<BtcAsset>;
 };
@@ -36,7 +34,6 @@ export type MintPlan = {
 export type MintTotals = {
     burnsCount: number;
     burned: CryptoAssetAmount<BtcAsset>;
-    nodeFee: CryptoAssetAmount<BtcAsset>;
     minted: CryptoAssetAmount<FlameAsset>;
 };
 
@@ -75,7 +72,7 @@ export type SignedMintScheduleCommitment = {
 export type MintBurn = {
     txid: string;
     commitmentId: string;
-    nodeId: string;
+    nodeBtcAddress: string;
     timestamp: number;
     burned: CryptoAssetAmount<BtcAsset>;
     minted: CryptoAssetAmount<FlameAsset> | null;

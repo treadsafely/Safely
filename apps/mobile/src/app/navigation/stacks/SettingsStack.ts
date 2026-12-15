@@ -10,6 +10,8 @@ import { DevToolsSyncStorageScreen } from '@mobile/screens/DevToolsSyncStorageSc
 import { DevToolsXpubScreen } from '@mobile/screens/DevToolsXpubScreen';
 import { LanguageScreen } from '@mobile/screens/LanguageScreen';
 import { LegalScreen } from '@mobile/screens/LegalScreen';
+import { MintNodeModal } from '@mobile/screens/MintNodeModal';
+import { MintNodesModal } from '@mobile/screens/MintNodesModal';
 import { NotificationsScreen } from '@mobile/screens/NotificationsScreen';
 import { NotificationsTransactionsScreen } from '@mobile/screens/NotificationsTransactionsScreen';
 import { NotificationsWalletsScreen } from '@mobile/screens/NotificationsWalletsScreen';
@@ -38,6 +40,8 @@ export const SettingsStack = createNativeStackNavigator({
                 NotificationsTransactionsModal: NotificationsTransactionsScreen,
                 NotificationsWalletsModal: NotificationsWalletsScreen,
                 AddressBookModal: AddressBookModal,
+                MintNodesModal: MintNodesModal,
+                MintNodeModal: MintNodeModal,
                 DevToolsModal: DevToolsScreen,
                 DevToolsXpubModal: DevToolsXpubScreen,
                 DevToolsLogsModal: DevToolsLogsScreen,

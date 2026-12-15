@@ -2,9 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import type { MintNode, MintNodeInput } from '@safely/core';
-import { BtcNetwork, mintNodeFromStorage, mintNodeToStorage } from '@safely/core';
+import {
+    BtcNetwork,
+    isMintNodeAvailableFor,
+    mintNodeFromStorage,
+    mintNodeId,
+    mintNodeToStorage
+} from '@safely/core';
 import type { SMintNodes } from '@safely/sync-storage';
-import { sMintNode } from '@safely/sync-storage';
+import { sMintNode, sMintNodeFlameWallet } from '@safely/sync-storage';
 
 import { useActiveAccountStoreSlot, useActiveAccountSyncStorageSlotUpdate } from '../account';
 import { useActiveMintWallet } from './api';
@@ -40,58 +46,92 @@ export function useMintNodeList(): MintNode[] {
 export function useMintNodes(): MintNode[] {
     const nodes = useMintNodeList();
 
-    return useMemo(() => nodes.filter(node => node.isActive), [nodes]);
+    return useMemo(() => nodes.filter(node => !node.isArchived), [nodes]);
 }
 
-function useSetMintNodeActive() {
-    const update = useActiveAccountSyncStorageSlotUpdate('mintNodes');
+export function useAvailableMintNodes(): MintNode[] {
+    const nodes = useMintNodeList();
+    const flameAddress = useActiveMintWallet()?.flameAddress ?? null;
+
+    return useMemo(
+        () =>
+            flameAddress === null
+                ? []
+                : nodes.filter(node => isMintNodeAvailableFor(node, flameAddress)),
+        [nodes, flameAddress]
+    );
+}
+
+function useStoredMintNode() {
     const stored = useStoredMintNodes();
 
-    return async (id: string, isActive: boolean) => {
+    return (id: string) => {
         const entry = stored.find(item => item.id === id);
         if (!entry) {
             throw new Error(`node ${id} is not in the list`);
         }
-        await update(draft =>
-            draft.update(sMintNode.jsonArrayId(entry), nodeDraft =>
-                nodeDraft.set('isActive', isActive)
-            )
-        );
+        return entry;
     };
 }
 
 export function useAddMintNode() {
     const update = useActiveAccountSyncStorageSlotUpdate('mintNodes');
     const stored = useStoredMintNodes();
-    const setActive = useSetMintNodeActive();
 
-    return useMutation<MintNode, Error, MintNodeInput>({
+    return useMutation<void, Error, MintNodeInput>({
         async mutationFn(input) {
-            const entry = mintNodeToStorage(input, Date.now());
-            const node = mintNodeFromStorage(entry);
-            if (!node) {
-                throw new Error('the node cannot be used for minting');
+            const existing = stored.find(item => item.id === mintNodeId(input.btcAddress));
+            if (!existing) {
+                const entry = mintNodeToStorage(input, Date.now());
+                await update(draft => draft.push(entry));
+                return;
             }
 
-            const existing = stored.find(item => item.id === node.id);
-            if (existing?.isActive) {
-                throw new MintNodeAlreadyAddedError(`node ${node.id} is already in the list`);
-            }
-            if (existing) {
-                await setActive(node.id, true);
-                return { ...node, name: existing.name, createdAt: existing.createdAt };
+            const hasWallet = existing.flameWallets.some(
+                wallet => wallet.address === input.flameWallet
+            );
+            if (hasWallet && !existing.isArchived) {
+                throw new MintNodeAlreadyAddedError(`node ${existing.id} is already in the list`);
             }
 
-            await update(draft => draft.push(entry));
-            return node;
+            await update(draft =>
+                draft.update(sMintNode.jsonArrayId(existing), node => {
+                    node.set('isArchived', false);
+                    if (!hasWallet) {
+                        node.at('flameWallets').push(
+                            sMintNodeFlameWallet.toJson({ address: input.flameWallet })
+                        );
+                    }
+                })
+            );
         }
     });
 }
 
-export function useRemoveMintNode() {
-    const setActive = useSetMintNodeActive();
+export function useArchiveMintNode() {
+    const update = useActiveAccountSyncStorageSlotUpdate('mintNodes');
+    const find = useStoredMintNode();
 
     return useMutation<void, Error, MintNode>({
-        mutationFn: node => setActive(node.id, false)
+        mutationFn: node =>
+            update(draft =>
+                draft.update(sMintNode.jsonArrayId(find(node.id)), nodeDraft =>
+                    nodeDraft.set('isArchived', true)
+                )
+            )
+    });
+}
+
+export function useRenameMintNode() {
+    const update = useActiveAccountSyncStorageSlotUpdate('mintNodes');
+    const find = useStoredMintNode();
+
+    return useMutation<void, Error, { node: MintNode; name: string }>({
+        mutationFn: ({ node, name }) =>
+            update(draft =>
+                draft.update(sMintNode.jsonArrayId(find(node.id)), nodeDraft =>
+                    nodeDraft.set('name', name)
+                )
+            )
     });
 }

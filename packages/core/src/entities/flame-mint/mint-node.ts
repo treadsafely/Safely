@@ -1,65 +1,82 @@
 import { sha256 } from '@noble/hashes/sha2.js';
+import { z } from 'zod';
 
-import { hex, toHex, utf8 } from '@safely/sync/buffer';
-import { sMintNode, type SMintNode } from '@safely/sync-storage';
+import { toHex, utf8 } from '@safely/sync/buffer';
+import { sMintNode, sMintNodeFlameWallet, type SMintNode } from '@safely/sync-storage';
 
 import type { MintNode, MintNodeInput } from './types';
 import { BtcAddress } from '../../blockchain-api/btc/btc-address';
+import { FlameAddress } from '../../blockchain-api/flame/flame-address';
 
 export const MINT_NODE_NAME_MAX_LENGTH = 40;
 
-export const MINT_NODE_MAX_COMMISSION_BPS = 10_000;
+export const MINT_NODE_LINK_PATH = 'add-mint-node';
 
-const HEX_BYTES = /^(?:[0-9a-f]{2})+$/;
+/* the scheme and host restate APP_URL_SCHEME and UNIVERSAL_LINK_HOST of @safely/ux deep-link.ts */
+export const MINT_NODE_LINK_PREFIXES = [
+    `safely://${MINT_NODE_LINK_PATH}`,
+    `https://link.safely.app/${MINT_NODE_LINK_PATH}`
+] as const;
 
-const MINT_NODE_ID_DOMAIN = 'safely/mint-node/v1';
+const MINT_NODE_ID_DOMAIN = 'safely/mint-node/v2';
 
-export function normalizeMintNodeDelegationKey(value: string): string | null {
-    const normalized = value.trim().toLowerCase().replace(/^0x/, '');
-    return HEX_BYTES.test(normalized) ? normalized : null;
+const sMintNodeLinkParams = z.strictObject({
+    node_btc_address: z.string().refine(value => BtcAddress.validForNetwork(value) !== null),
+    allowed_flame_wallet: z.string().refine(value => FlameAddress.validForNetwork(value) !== null),
+    name: z.string().trim().min(1).max(MINT_NODE_NAME_MAX_LENGTH)
+});
+
+export function parseMintNodeLinkParams(params: unknown): MintNodeInput | null {
+    const result = sMintNodeLinkParams.safeParse(params);
+    if (!result.success) {
+        return null;
+    }
+    return {
+        name: result.data.name,
+        btcAddress: result.data.node_btc_address,
+        flameWallet: result.data.allowed_flame_wallet
+    };
 }
 
-export function isValidMintNodeCommissionBps(bps: number): boolean {
-    return Number.isInteger(bps) && bps >= 0 && bps <= MINT_NODE_MAX_COMMISSION_BPS;
+export function mintNodeLinkParams(input: MintNodeInput): Record<string, string> {
+    return {
+        node_btc_address: input.btcAddress,
+        allowed_flame_wallet: input.flameWallet,
+        name: input.name
+    };
 }
 
-// the name is left out on purpose: the same node added under another name is the same node
-export function mintNodeId(input: Omit<MintNodeInput, 'name'>): string {
-    const payload = JSON.stringify([
-        MINT_NODE_ID_DOMAIN,
-        input.delegationKey,
-        input.feeAddress,
-        input.commissionBps
-    ]);
-    return toHex(sha256(utf8(payload)));
+export function mintNodeId(btcAddress: string): string {
+    return toHex(sha256(utf8(JSON.stringify([MINT_NODE_ID_DOMAIN, btcAddress]))));
 }
 
 export function mintNodeFromStorage(node: SMintNode): MintNode | null {
-    const network = BtcAddress.validForNetwork(node.feeAddress);
-    const delegationKey = normalizeMintNodeDelegationKey(node.delegationKey);
-    if (!network || !delegationKey || !isValidMintNodeCommissionBps(node.commissionBps)) {
-        return null;
-    }
-    const params = {
-        delegationKey,
-        feeAddress: node.feeAddress,
-        commissionBps: node.commissionBps
-    };
-    if (mintNodeId(params) !== node.id) {
+    const network = BtcAddress.validForNetwork(node.btcAddress);
+    if (!network || mintNodeId(node.btcAddress) !== node.id) {
         return null;
     }
     return {
         id: node.id,
         name: node.name,
-        delegationKey: hex(delegationKey),
-        feeAddress: node.feeAddress,
-        commissionBps: node.commissionBps,
+        btcAddress: node.btcAddress,
+        flameWallets: node.flameWallets.map(wallet => wallet.address),
         network,
         createdAt: node.createdAt,
-        isActive: node.isActive
+        isArchived: node.isArchived
     };
 }
 
 export function mintNodeToStorage(input: MintNodeInput, createdAt: number): SMintNode {
-    return sMintNode.toJson({ ...input, id: mintNodeId(input), createdAt, isActive: true });
+    return sMintNode.toJson({
+        id: mintNodeId(input.btcAddress),
+        name: input.name,
+        btcAddress: input.btcAddress,
+        flameWallets: [sMintNodeFlameWallet.toJson({ address: input.flameWallet })],
+        createdAt,
+        isArchived: false
+    });
+}
+
+export function isMintNodeAvailableFor(node: MintNode, flameAddress: string): boolean {
+    return !node.isArchived && node.flameWallets.includes(flameAddress);
 }

@@ -30,7 +30,7 @@ export function toMintSetups(commitments: MintScheduleCommitment[]): MintSetup[]
         status: commitment.status,
         plan: {
             burnPerDayBtc: amountToNumber(commitment.plan.burnPerPeriod),
-            nodeId: commitment.plan.nodeId
+            nodeBtcAddress: commitment.plan.nodeBtcAddress
         },
         startedAt: commitment.startedAt,
         endedAt: commitment.endedAt,
@@ -44,8 +44,7 @@ export function toMintSetups(commitments: MintScheduleCommitment[]): MintSetup[]
                     commitment.totals.minted
                 )
             }),
-            burnCount: commitment.totals.burnsCount,
-            nodeFeeBtc: amountToNumber(commitment.totals.nodeFee)
+            burnCount: commitment.totals.burnsCount
         }
     }));
 }
@@ -58,6 +57,6 @@ export function toMintHistoryEntry(burn: MintBurn): MintHistoryEntry {
         burnedBtc: amountToNumber(burn.burned),
         mintedFlame: burn.minted === null ? null : amountToNumber(burn.minted),
         priceSats: burn.satsPerFlame,
-        nodeId: burn.nodeId
+        nodeBtcAddress: burn.nodeBtcAddress
     };
 }

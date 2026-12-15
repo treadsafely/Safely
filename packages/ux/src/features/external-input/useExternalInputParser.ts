@@ -26,7 +26,8 @@ export function useExternalInputParser<
         ParserUnsupportedSchemeError: t('externalInput.errors.unsupportedScheme'),
         ParserUnrecognizedError: t('externalInput.errors.unrecognized'),
         ParserInvalidAmountError: t('externalInput.errors.invalidAmount'),
-        ParserUnsupportedMemoError: t('externalInput.errors.unsupportedMemo')
+        ParserUnsupportedMemoError: t('externalInput.errors.unsupportedMemo'),
+        ParserInvalidMintNodeError: t('externalInput.errors.invalidMintNode')
     });
 
     return useCallback(

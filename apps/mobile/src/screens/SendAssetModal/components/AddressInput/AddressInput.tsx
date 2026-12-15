@@ -69,6 +69,7 @@ export const AddressInput = (props: AddressInputProps) => {
         allowedSchemes: ['btc-transfer', 'flame-transfer'] as const,
         onResult: useCallback(
             scheme => {
+                if (scheme.name === 'mint-node') return;
                 onChangeText(scheme.parsed.address);
                 setScanRemountKey(key => key + 1);
             },

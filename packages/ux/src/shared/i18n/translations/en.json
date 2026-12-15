@@ -189,6 +189,7 @@
             "receive": "Receive",
             "scan": "Scan"
         },
+        "multichain": "Multichain",
         "status": {
             "lastUpdated": "Updated {{lastUpdatedAt}}",
             "addressCopied": "Address copied",
@@ -771,7 +772,8 @@
                 "options": {
                     "editAccount": "Edit account",
                     "addressBook": "Address book",
-                    "notifications": "Notifications"
+                    "notifications": "Notifications",
+                    "mintNodes": "Flame nodes"
                 }
             },
             "application": {
@@ -970,7 +972,8 @@
             "invalidAmount": "Invalid payment amount in the code",
             "unrecognized": "Unrecognized input",
             "unsupportedScheme": "Unsupported input type",
-            "unsupportedMemo": "Codes with a memo are not supported"
+            "unsupportedMemo": "Codes with a memo are not supported",
+            "invalidMintNode": "The node link is invalid"
         }
     },
     "addressBook": {
@@ -1132,10 +1135,6 @@
             "item": "Burn",
             "loadMore": "Show more"
         },
-        "node": {
-            "fee": "Fee {{value}}",
-            "feeTo": "Fee to {{address}}"
-        },
         "setup": {
             "title": {
                 "start": "Mint Flame",
@@ -1151,9 +1150,7 @@
             "nodeFooter": "The node uses your burns when it produces blocks and credits you FLM in return. <a>Learn more ›</a>",
             "perDaySuffix": "{{symbol}} / day",
             "balance": "Balance {{value}}",
-            "nodeSheetTitle": "Choose a node",
-            "addNode": "Add node",
-            "addNodeDescription": "Add the node you want to delegate your burns to"
+            "noNodes": "No nodes added"
         },
         "stop": {
             "title": "Stop minting?",
@@ -1178,16 +1175,13 @@
                 "start": "Minting started",
                 "manage": "Minting updated"
             },
-            "done": "Done",
-            "nodeFee": "Node fee",
-            "nodeFeeShare": "{{value}} of the burn"
+            "done": "Done"
         },
         "setupDetails": {
             "settings": "Settings",
             "results": "Results",
             "burnCount": "Number of burns",
             "burned": "Burned",
-            "nodeFeePaid": "Paid to the node",
             "burnsTitle": "Burns",
             "noBurns": "No burns yet. The first one will happen within a day"
         },
@@ -1202,34 +1196,45 @@
             "firstBurnSoon": "first burn within a day"
         },
         "addNode": {
-            "title": "Add node",
-            "reviewTitle": "Check the node",
-            "reviewSubtitle": "Make sure these details match the ones the node operator published. Your burns and node fees will go by them.",
+            "reviewTitle": "Add a node?",
+            "reviewSubtitle": "Check that these details match the ones the node operator gave you. Your burns will be delegated to this node.",
             "name": "Name",
-            "namePlaceholder": "Node name",
-            "delegationKey": "Delegation key",
-            "delegationKeyPlaceholder": "Hex key",
-            "feeAddress": "Fee address",
-            "feeAddressPlaceholder": "Bitcoin address",
-            "commission": "Node fee",
-            "commissionPlaceholder": "0",
-            "commissionDescription": "Share of every burn paid to the node, in percent",
-            "confirm": "Add node"
+            "btcAddress": "Node address",
+            "flameWallet": "Flame wallet",
+            "confirm": "Add node",
+            "alreadyAdded": "This node is already added for this wallet",
+            "added": "Node added",
+            "errors": {
+                "invalidLink": "The node link is invalid",
+                "noAccount": "Create or sign in to an account to add a node"
+            }
         },
         "errors": {
             "insufficientFunds": "Not enough BTC to fund the burns",
             "rejected": "The mint service declined this setup. Check the node details and try again.",
             "unavailable": "Minting is not available right now"
         },
-        "removeNode": {
-            "title": "Remove {{name}}?",
-            "message": "The node disappears from the list. Your past setups keep showing it, and adding it again brings it back.",
+        "nodes": {
+            "title": "Flame nodes",
+            "editTitle": "Node",
+            "namePlaceholder": "Node name",
+            "empty": "No nodes added",
+            "hint": "Nodes are added from a link or a QR code given by the node operator"
+        },
+        "archiveNode": {
+            "title": "Archive {{name}}?",
+            "message": "The node can no longer be chosen for minting. Your past setups keep showing it, and adding it again from a link brings it back.",
             "slider": {
-                "label": "Remove",
+                "label": "Archive",
                 "description": "slide right to confirm"
             },
             "cancel": "Cancel",
-            "hint": "Press and hold a node to remove it"
+            "action": "Archive node"
+        },
+        "noNodes": {
+            "title": "Add a node to start minting",
+            "description": "Minting delegates your burns to a node. Get a link or a QR code from a node operator to add one.",
+            "docs": "Read the docs"
         }
     },
     "mintNodeForm": {

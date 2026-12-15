@@ -14,10 +14,12 @@ export {
 export {
     MintNodeAlreadyAddedError,
     useAddMintNode,
+    useArchiveMintNode,
+    useAvailableMintNodes,
     useMintNodeList,
     useMintNodes,
     useMintNodesNetwork,
-    useRemoveMintNode
+    useRenameMintNode
 } from './nodes';
 export {
     resolveActiveMintCommitment,
