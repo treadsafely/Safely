@@ -5,12 +5,13 @@ import type { Logger } from '@safely/sync';
 
 import { CachedJsonStore } from '../cached-json-store';
 import { EncryptedKeySession } from './encrypted-key-session';
+import { HelloSealedKey } from './hello-sealed-key';
 import { JsonStore } from '../json-store';
 import { SealedCodec } from './sealed-codec';
 import { SealedHeaderFile } from './sealed-header-file';
 import { SecureEncryptedKeySession } from './secure-encrypted-key-session';
 import type { SecureEncryptedOpenOutcome, EncryptedOpenOutcome } from '../../../shared/ipc';
-import type { WindowsHello } from '../../plugins/hello';
+import type { WindowsSecurity } from '../../plugins/windows-security';
 import type { SecretBackend, SecretScope } from '../types';
 
 const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
@@ -35,7 +36,7 @@ export class SealedBackend implements SecretBackend {
     private readonly secureEncryptedHeaderPath: string;
 
     constructor(
-        private readonly hello: WindowsHello,
+        private readonly windowsSecurity: WindowsSecurity,
         directory: string,
         private readonly logger: Logger
     ) {
@@ -48,13 +49,14 @@ export class SealedBackend implements SecretBackend {
         };
 
         this.encryptedSession = new EncryptedKeySession(
-            hello,
+            windowsSecurity,
+            new HelloSealedKey(windowsSecurity, 'encrypted', logger),
             new SealedHeaderFile(this.encryptedHeaderPath),
             [...Object.values(scopePaths), this.secureEncryptedHeaderPath],
             logger
         );
         this.secureEncryptedSession = new SecureEncryptedKeySession(
-            hello,
+            new HelloSealedKey(windowsSecurity, 'secureEncrypted', logger),
             this.encryptedSession,
             new SealedHeaderFile(this.secureEncryptedHeaderPath),
             scopePaths.secureEncrypted,
@@ -93,7 +95,7 @@ export class SealedBackend implements SecretBackend {
     // best-effort: a process that could not be narrowed still runs, exactly as exposed as before
     public protectProcess(processId: number | null): void {
         try {
-            this.hello.protectProcess(processId);
+            this.windowsSecurity.protectProcess(processId);
         } catch (error) {
             this.logger.warn('a process was left open to the other processes of the user', error);
         }
@@ -119,7 +121,7 @@ export class SealedBackend implements SecretBackend {
     // both answer false on a platform failure, as the keychain backend does: the caller's next move is the passcode
     public async isPresenceCheckAvailable(): Promise<boolean> {
         try {
-            return await this.hello.isSupported();
+            return await this.windowsSecurity.isSupported();
         } catch (error) {
             this.logger.warn('Windows Hello did not answer whether it is available', error);
 
@@ -129,7 +131,7 @@ export class SealedBackend implements SecretBackend {
 
     public async verifyPresence(windowHandle: Buffer | null, message: string): Promise<boolean> {
         try {
-            return await this.hello.verifyPresence(windowHandle, message);
+            return await this.windowsSecurity.verifyPresence(windowHandle, message);
         } catch (error) {
             this.logger.warn('Windows Hello did not verify the presence', error);
 

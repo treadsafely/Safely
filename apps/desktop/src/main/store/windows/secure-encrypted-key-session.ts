@@ -2,17 +2,13 @@ import fs from 'node:fs/promises';
 
 import type { Logger } from '@safely/sync';
 
-import { credentialNameOf } from './encrypted-key-session';
 import type { EncryptedKeySession } from './encrypted-key-session';
-import { SealedHeaderFile } from './sealed-header-file';
-import type { SealedHeader, SealedHeaderDraft } from './sealed-header-file';
-import { openDataKey, sealNewDataKey } from './sealed-key-crypto';
+import type { HelloSealedKey } from './hello-sealed-key';
+import type { SealedHeader, SealedHeaderFile } from './sealed-header-file';
 import type { SecureEncryptedOpenOutcome } from '../../../shared/ipc';
-import type { HelloSignResult, WindowsHello } from '../../plugins/hello';
+import type { HelloSignResult } from '../../plugins/windows-security';
 import { isMissingFile } from '../../utils/missing-file';
 import { SecretStoreError } from '../secret-store-error';
-
-const KEY_INFO = 'safely-desktop-hello-secure-encrypted-v1';
 
 // the data key of the `secureEncrypted` scope: opened by a Hello signature per action, wiped on close — see .claude/rules/desktop-secret-store-windows.md
 export class SecureEncryptedKeySession {
@@ -23,7 +19,7 @@ export class SecureEncryptedKeySession {
     private closeCount = 0;
 
     constructor(
-        private readonly hello: WindowsHello,
+        private readonly sealedKey: HelloSealedKey<'secureEncrypted'>,
         private readonly primary: EncryptedKeySession,
         private readonly headerFile: SealedHeaderFile,
         private readonly scopePath: string,
@@ -118,7 +114,7 @@ export class SecureEncryptedKeySession {
             return this.createScope(installId, windowHandle, closeCount);
         }
 
-        const key = await this.unwrapKey(read.header, windowHandle);
+        const key = await this.openKey(read.header, windowHandle);
 
         if (!Buffer.isBuffer(key)) {
             return { state: key };
@@ -135,25 +131,19 @@ export class SecureEncryptedKeySession {
         return { state: 'opened' };
     }
 
-    private async unwrapKey(
+    private async openKey(
         header: SealedHeader,
         windowHandle: Buffer | null
     ): Promise<Buffer | SecureEncryptedOpenFailure> {
-        const signed = await this.sign(header, windowHandle);
+        const opening = await this.sealedKey.open(header, windowHandle);
 
-        if (signed.status !== 'signed') {
-            return failureOf(signed.status);
-        }
-
-        const key = openDataKey(signed.signature, header, KEY_INFO);
-
-        if (!key) {
-            this.logger.warn('the secure scope header does not open with this signature');
+        if (opening.status === 'mismatch') {
+            this.logger.warn('the secure scope header is not of this TPM and this credential');
 
             return 'mismatch';
         }
 
-        return key;
+        return opening.status === 'opened' ? opening.key : failureOf(opening.status);
     }
 
     // the header never stays without its file: a later open would read that pair as a loss
@@ -162,22 +152,14 @@ export class SecureEncryptedKeySession {
         windowHandle: Buffer | null,
         closeCount: number
     ): Promise<SecureEncryptedOpenOutcome> {
-        const draft = SealedHeaderFile.draft(installId);
-        const signed = await this.sign(draft, windowHandle);
+        /* `open`: the credential is the launch-time one, this session never creates its own */
+        const creation = await this.sealedKey.create(installId, windowHandle);
 
-        if (signed.status !== 'signed') {
-            return { state: failureOf(signed.status) };
+        if (creation.status !== 'created') {
+            return { state: failureOf(creation.status) };
         }
 
-        const sealed = sealNewDataKey(signed.signature, signed.publicKey, draft, KEY_INFO);
-
-        if (!sealed) {
-            this.logger.warn('Windows Hello signs in a scheme the secure scope cannot rely on');
-
-            return { state: 'unsupported' };
-        }
-
-        const { key, header } = sealed;
+        const { key, header } = creation;
 
         if (closeCount !== this.closeCount) {
             key.fill(0);
@@ -185,7 +167,7 @@ export class SecureEncryptedKeySession {
             return { state: 'failed' };
         }
 
-        // held before the writes: a close that lands during them wipes it, and the scope write then fails
+        // set before the writes: a close that lands during them wipes it, and the scope write then fails
         this.key = key;
 
         try {
@@ -200,16 +182,6 @@ export class SecureEncryptedKeySession {
         }
 
         return { state: 'opened' };
-    }
-
-    // always `open`: the credential is the launch-time one, this session never creates its own
-    private sign(draft: SealedHeaderDraft, windowHandle: Buffer | null): Promise<HelloSignResult> {
-        return this.hello.sign(
-            credentialNameOf(draft.installId),
-            'open',
-            Buffer.from(draft.challenge, 'base64'),
-            windowHandle
-        );
     }
 
     private async hasScopeData(): Promise<boolean> {
