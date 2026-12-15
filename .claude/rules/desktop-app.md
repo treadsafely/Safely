@@ -506,7 +506,7 @@ build.
 `electron-forge` (7.x) + `vite` (6.x) — `pnpm --filter @safely/desktop start | package | make`.
 
 - **Each native addon is built by one script**: `build:native:mas` is `node-gyp rebuild -C
-  native/keychain`, `build:native:win32` is the same over `native/hello`. `package:<target>` and
+  native/keychain`, `build:native:win32` is the same over `native/windows-security`. `package:<target>` and
   `make:<target>` run theirs first; `start` needs neither, because development is aliased to the
   stub. The build tooling belongs to the app:
   `node-gyp` and `node-addon-api` are its devDependencies, and `binding.gyp` still resolves the
