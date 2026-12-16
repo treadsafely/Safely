@@ -13,8 +13,8 @@ const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';
 
 /* part of what the TPM seals a key for: changing one abandons every store sealed under it */
 const KEY_INFO: Record<SecretScope, string> = {
-    encrypted: 'safely-desktop-hello-encrypted-v2',
-    secureEncrypted: 'safely-desktop-hello-secure-encrypted-v2'
+    encrypted: 'safely-desktop-hello-encrypted',
+    secureEncrypted: 'safely-desktop-hello-secure-encrypted'
 };
 
 /* the launch scope makes the install's credential, the other seals a second key under the one that exists */

@@ -88,7 +88,7 @@ the length of a sensitive action and wiped after it ("Two keys" below).
   (`derivation-key.ts` is the template and the check against it);
 - the **data key** of a scope is `TPM2_HMAC(that key, label)`, used as the AES-256-GCM key as it
   comes. The label is `keyInfo ‖ 0x00 ‖ installId` with a `keyInfo` per scope
-  (`safely-desktop-hello-encrypted-v2`, `safely-desktop-hello-secure-encrypted-v2`), and
+  (`safely-desktop-hello-encrypted`, `safely-desktop-hello-secure-encrypted`), and
   `policyRef` is its SHA-256. Both headers are under the one credential, and the label is what
   keeps them apart: a signature asked for one scope satisfies no policy of the other, and a
   header moved under the other name answers `mismatch`;
@@ -577,8 +577,11 @@ falls on the first two:
    then checked on the Huawei laptop: created, and opened with its wallets after a relaunch and
    after a reboot. These runs were made with a temporary diagnostic in the app, removed since:
    it ran the creation, an opening and the swaps with a Hello credential of its own.
-   **Not measured:** Intel PTT and a discrete Infineon, ST or Nuvoton, and a sensitive action
-   (the secure scope) after a reboot on hardware;
+   Three changes came after those runs and were run only against the model and swtpm, not in a
+   package on hardware: the addon was renamed to `windows-security`, the `HMAC` no longer asks
+   to continue its policy session, and the labels lost their `-v2`.
+   **Not measured:** a package built after those three changes; Intel PTT and a discrete
+   Infineon, ST or Nuvoton; a sensitive action (the secure scope) after a reboot on hardware;
 2. `RequestSignAsync` from Electron's main process raises the prompt over our window — partly
    measured 2026-11-16: the first prompt of a launch opens over the window, one after a cancel and
    "try again" opens behind it and only flashes in the taskbar, and a wrong PIN sends an open one
