@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import { derivationKeyTemplate, policyOfDerivationKey } from './derivation-key';
 import {
     bytesToSign,
+    digestOf,
     nameOf,
     signedPolicyOf,
     tpmSignatureOf,
@@ -40,7 +41,7 @@ export class TpmDataKey {
         private readonly commands: TpmCommands,
         private readonly label: Buffer
     ) {
-        this.policyRef = createHash('sha256').update(label).digest();
+        this.policyRef = digestOf(label);
     }
 
     public async create(sign: SignBytes): Promise<DataKeyCreation> {

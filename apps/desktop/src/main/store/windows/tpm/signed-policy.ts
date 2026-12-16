@@ -17,7 +17,7 @@ const DEFAULT_EXPONENT = 65537;
 
 const DIGEST_LENGTH = 32;
 
-const digestOf = (...parts: Buffer[]): Buffer =>
+export const digestOf = (...parts: Buffer[]): Buffer =>
     createHash('sha256').update(Buffer.concat(parts)).digest();
 
 function rsaKeyOf(spki: Buffer): KeyObject | null {
