@@ -17,7 +17,7 @@ const DEFAULT_EXPONENT = 65537;
 
 const DIGEST_LENGTH = 32;
 
-const sha256 = (...parts: Buffer[]): Buffer =>
+const digestOf = (...parts: Buffer[]): Buffer =>
     createHash('sha256').update(Buffer.concat(parts)).digest();
 
 function rsaKeyOf(spki: Buffer): KeyObject | null {
@@ -59,13 +59,13 @@ export function verifyingKeyPublicArea(spki: Buffer): Buffer | null {
 }
 
 export const nameOf = (publicArea: Buffer): Buffer =>
-    Buffer.concat([new TpmWriter().u16(ALG_SHA256).bytes(), sha256(publicArea)]);
+    Buffer.concat([new TpmWriter().u16(ALG_SHA256).bytes(), digestOf(publicArea)]);
 
 // TPM 2.0 Library, Part 3, TPM2_PolicySigned: the digest of a session that saw a signature of that key over that policyRef
 export function signedPolicyOf(keyName: Buffer, policyRef: Buffer): Buffer {
     const command = new TpmWriter().u32(TPM_CC_POLICY_SIGNED).bytes();
 
-    return sha256(sha256(Buffer.alloc(DIGEST_LENGTH), command, keyName), policyRef);
+    return digestOf(digestOf(Buffer.alloc(DIGEST_LENGTH), command, keyName), policyRef);
 }
 
 // what the TPM expects signed: its nonce, no expiration, no command binding, then policyRef
