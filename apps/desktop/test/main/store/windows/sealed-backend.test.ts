@@ -8,7 +8,13 @@ import type { Logger } from '@safely/sync';
 
 import type { FakeHello } from './fake-hello';
 import { createFakeHello } from './fake-hello';
-import { credentialNameOf } from '../../../../src/main/store/windows/encrypted-key-session';
+import { fakeWindowsSecurityOf } from './fake-windows-security';
+import type { FakeTpm } from './tpm/fake-tpm';
+import { createFakeTpm } from './tpm/fake-tpm';
+import {
+    credentialNameOf,
+    HelloSealedKey
+} from '../../../../src/main/store/windows/hello-sealed-key';
 import { SealedBackend } from '../../../../src/main/store/windows/sealed-backend';
 
 const ENCRYPTED_HEADER_FILE = 'sealed-encrypted-key.json';
@@ -20,11 +26,12 @@ const warn = vi.fn();
 const error = vi.fn();
 const logger = { warn, info: vi.fn(), error } as unknown as Logger;
 
-type Header = { version: number; installId: string; challenge: string; wrappedDataKey: string };
+type Header = { version: number; installId: string; privateArea: string; publicArea: string };
 
 describe('SealedBackend', () => {
     let directory: string;
     let hello: FakeHello;
+    let tpm: FakeTpm;
     let backend: SealedBackend;
 
     const readHeader = async (): Promise<Header> =>
@@ -35,11 +42,13 @@ describe('SealedBackend', () => {
     const writeHeader = (header: Header): Promise<void> =>
         fs.writeFile(path.join(directory, ENCRYPTED_HEADER_FILE), JSON.stringify(header));
 
-    const reopen = (): SealedBackend => new SealedBackend(hello, directory, logger);
+    const reopen = (): SealedBackend =>
+        new SealedBackend(fakeWindowsSecurityOf(hello, tpm), directory, logger);
 
     beforeEach(async () => {
         directory = await fs.mkdtemp(path.join(os.tmpdir(), 'safely-sealed-'));
         hello = createFakeHello();
+        tpm = createFakeTpm();
         backend = reopen();
         vi.clearAllMocks();
     });
@@ -51,12 +60,14 @@ describe('SealedBackend', () => {
     it('creates the credential and the header on the first open, after a prompt', async () => {
         await expect(backend.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: true
+            isPresenceVerified: true,
+            hasKeyWarning: false
         });
 
         const header = await readHeader();
 
         expect(header.version).toBe(1);
+        expect(tpm.openContextCount).toBe(0);
         expect(hello.signCalls).toEqual([
             { credentialName: credentialNameOf(header.installId), mode: 'create' }
         ]);
@@ -72,7 +83,8 @@ describe('SealedBackend', () => {
 
         await expect(next.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: true
+            isPresenceVerified: true,
+            hasKeyWarning: false
         });
         expect(hello.signCalls.at(-1)?.mode).toBe('open');
         expect(await next.encryptedStore.get('sync/sync_key')).toBe('a1b2');
@@ -81,14 +93,141 @@ describe('SealedBackend', () => {
         expect(await next.secureEncryptedStore.get('sync/master_key')).toBe('c3d4');
     });
 
-    it('answers opened without a prompt once the key is held', async () => {
+    it('answers opened without a prompt once the key is open', async () => {
         await backend.openEncrypted(null);
 
         await expect(backend.openEncrypted(null)).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: false
+            isPresenceVerified: false,
+            hasKeyWarning: false
         });
         expect(hello.signCalls).toHaveLength(1);
+    });
+
+    it('answers opened with the key warning on a software key, only in the call that creates the store', async () => {
+        const readKeyBacking = vi.spyOn(hello, 'readKeyBacking');
+
+        hello.setKeyBacking('software');
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: false,
+            hasKeyWarning: false
+        });
+        await expect(reopen().openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: false
+        });
+        expect(readKeyBacking).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers opened with the key warning when the key backing is unknown', async () => {
+        hello.setKeyBacking('unknown');
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+    });
+
+    it('answers opened with the key warning and keeps the store when the key backing cannot be read', async () => {
+        vi.spyOn(hello, 'readKeyBacking').mockRejectedValue(new Error('readKeyBacking failed'));
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({
+            state: 'opened',
+            isPresenceVerified: true,
+            hasKeyWarning: true
+        });
+        expect(hello.credentials.size).toBe(1);
+        await expect(backend.areSecretStoresInitialised()).resolves.toBe(true);
+    });
+
+    it('opens after Windows Hello moves from PKCS1-v1_5 to PSS', async () => {
+        await backend.openEncrypted(null);
+        await backend.encryptedStore.set('sync/sync_key', 'a1b2');
+        hello.signWithPss();
+
+        const next = reopen();
+
+        await expect(next.openEncrypted(null)).resolves.toMatchObject({ state: 'opened' });
+        expect(await next.encryptedStore.get('sync/sync_key')).toBe('a1b2');
+    });
+
+    it('creates the store when Windows Hello signs with PSS', async () => {
+        hello.signWithPss();
+
+        await expect(backend.openEncrypted(null)).resolves.toMatchObject({ state: 'opened' });
+        await expect(reopen().openEncrypted(null)).resolves.toMatchObject({ state: 'opened' });
+    });
+
+    it('answers unsupported without a prompt when the TPM does not verify one of the schemes', async () => {
+        tpm.refusePss();
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({ state: 'unsupported' });
+        expect(hello.signCalls).toHaveLength(0);
+        expect(await fs.readdir(directory)).toEqual([]);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('the TPM cannot seal the store'));
+    });
+
+    it.each([
+        ['there is no TPM', (): void => tpm.remove()],
+        ['the TPM has no storage root key', (): void => tpm.removeStorageRootKey()],
+        ['Windows blocks a command', (): void => tpm.block(0x160)]
+    ])('answers unsupported without a prompt when %s', async (_name, arrange) => {
+        arrange();
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({ state: 'unsupported' });
+        expect(hello.signCalls).toHaveLength(0);
+        expect(await fs.readdir(directory)).toEqual([]);
+    });
+
+    it('answers failed, not unsupported, and keeps no credential when the TPM asks to retry at creation', async () => {
+        tpm.answerRetry(0x153);
+
+        await expect(backend.openEncrypted(null)).resolves.toEqual({ state: 'failed' });
+        expect(hello.credentials.size).toBe(0);
+        expect(await fs.readdir(directory)).toEqual([]);
+    });
+
+    it('answers failed, not mismatch, when the TPM does not answer at an opening', async () => {
+        await backend.openEncrypted(null);
+        tpm.remove();
+
+        await expect(reopen().openEncrypted(null)).resolves.toEqual({ state: 'failed' });
+        expect(error).toHaveBeenCalledOnce();
+    });
+
+    it('answers failed, not mismatch, when Windows blocks a command at an opening', async () => {
+        await backend.openEncrypted(null);
+        tpm.block(0x157);
+
+        await expect(reopen().openEncrypted(null)).resolves.toEqual({ state: 'failed' });
+    });
+
+    it('answers mismatch without a prompt for a header of another TPM', async () => {
+        await backend.openEncrypted(null);
+        tpm = createFakeTpm();
+
+        await expect(reopen().openEncrypted(null)).resolves.toEqual({ state: 'mismatch' });
+        expect(hello.signCalls).toHaveLength(1);
+    });
+
+    it('closes every TPM context, whatever the outcome', async () => {
+        await backend.openEncrypted(null);
+        hello.answerWith('cancelled');
+        await reopen().openEncrypted(null);
+        hello.answerWith(null);
+        hello.rotateKey();
+        await reopen().openEncrypted(null);
+
+        expect(tpm.openContextCount).toBe(0);
     });
 
     it('raises one prompt for concurrent open calls', async () => {
@@ -330,6 +469,69 @@ describe('SealedBackend', () => {
             await backend.openEncrypted(null);
         });
 
+        it('opens after Windows Hello moves from PKCS1-v1_5 to PSS', async () => {
+            await backend.openSecureEncrypted(null, true);
+            await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
+            backend.closeSecureEncrypted();
+            hello.signWithPss();
+
+            await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
+                state: 'opened'
+            });
+            expect(await backend.secureEncryptedStore.get('sync/master_key')).toBe('c3d4');
+        });
+
+        it('creates its key without checking the TPM a second time', async () => {
+            const commandCount = tpm.commands.length;
+
+            await backend.openSecureEncrypted(null, true);
+
+            expect(tpm.commands.slice(commandCount).filter(code => code === 0x153)).toHaveLength(1);
+        });
+
+        it('answers mismatch when the launch header is put in place of its own', async () => {
+            await backend.openSecureEncrypted(null, true);
+            await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
+            backend.closeSecureEncrypted();
+            await fs.copyFile(
+                path.join(directory, ENCRYPTED_HEADER_FILE),
+                path.join(directory, SECURE_ENCRYPTED_HEADER_FILE)
+            );
+
+            await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
+                state: 'mismatch'
+            });
+        });
+
+        it('reads nothing with a key sealed by someone else under the same credential', async () => {
+            await backend.openSecureEncrypted(null, true);
+            await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
+            backend.closeSecureEncrypted();
+
+            const { installId } = await readHeader();
+            const forged = await new HelloSealedKey(
+                fakeWindowsSecurityOf(hello, tpm),
+                'secureEncrypted',
+                logger
+            ).create(installId, null);
+
+            if (forged.status !== 'created') {
+                throw new Error(`the forged key was ${forged.status}`);
+            }
+
+            await fs.writeFile(
+                path.join(directory, SECURE_ENCRYPTED_HEADER_FILE),
+                JSON.stringify(forged.header)
+            );
+
+            await expect(backend.openSecureEncrypted(null, false)).resolves.toEqual({
+                state: 'opened'
+            });
+            await expect(backend.secureEncryptedStore.get('sync/master_key')).rejects.toMatchObject(
+                { code: 'CORRUPT' }
+            );
+        });
+
         it('stays closed after the launch open', async () => {
             await expect(backend.secureEncryptedStore.get('sync/master_key')).rejects.toMatchObject(
                 {
@@ -385,11 +587,11 @@ describe('SealedBackend', () => {
             ) as Header;
 
             expect(secure.installId).toBe(launch.installId);
-            expect(secure.challenge).not.toBe(launch.challenge);
-            expect(secure.wrappedDataKey).not.toBe(launch.wrappedDataKey);
+            expect(secure.privateArea).not.toBe(launch.privateArea);
+            expect(secure.publicArea).not.toBe(launch.publicArea);
         });
 
-        it('raises one prompt while it is held and another after a close', async () => {
+        it('raises one prompt while it is open and another after a close', async () => {
             await backend.openSecureEncrypted(null, true);
             await backend.secureEncryptedStore.set('sync/master_key', 'c3d4');
             await backend.openSecureEncrypted(null, false);

@@ -50,7 +50,8 @@ describe('KeychainBackend', () => {
 
         await expect(backend.openEncrypted()).resolves.toEqual({
             state: 'opened',
-            isPresenceVerified: false
+            isPresenceVerified: false,
+            hasKeyWarning: false
         });
     });
 

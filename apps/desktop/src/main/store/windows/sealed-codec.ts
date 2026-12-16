@@ -10,13 +10,13 @@ const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
 const HEADER_LENGTH = 1 + NONCE_LENGTH;
 
-export interface DataKeyHolder {
+export interface DataKeySource {
     getDataKey(): Buffer;
 }
 
 export class SealedCodec<Scope extends SecretScope> implements ScopedCodec<Scope> {
     constructor(
-        private readonly session: DataKeyHolder,
+        private readonly session: DataKeySource,
         public readonly scope: Scope
     ) {}
 
