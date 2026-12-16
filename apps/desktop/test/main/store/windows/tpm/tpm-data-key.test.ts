@@ -5,7 +5,7 @@ import { createFakeTpm } from './fake-tpm';
 import { answering, softwareSigner } from './software-signer';
 import { TPM_DEVICES } from './tpm-devices';
 import type { WindowsTpm } from '../../../../../src/main/plugins/windows-security';
-import { withTpm } from '../../../../../src/main/store/windows/tpm/tpm-commands';
+import { TpmCommands } from '../../../../../src/main/store/windows/tpm/tpm-commands';
 import type { TpmObject } from '../../../../../src/main/store/windows/tpm/tpm-commands';
 import { TpmDataKey } from '../../../../../src/main/store/windows/tpm/tpm-data-key';
 import type {
@@ -22,16 +22,26 @@ const CC_CREATE = 0x153;
 const signer = softwareSigner(0);
 const otherSigner = softwareSigner(1);
 
-const createWith = (device: WindowsTpm, sign: SignBytes, label = LABEL): Promise<DataKeyCreation> =>
-    withTpm(device, commands => new TpmDataKey(commands, label).create(sign));
+async function createWith(
+    device: WindowsTpm,
+    sign: SignBytes,
+    label = LABEL
+): Promise<DataKeyCreation> {
+    using commands = TpmCommands.open(device);
 
-const openWith = (
+    return await new TpmDataKey(commands, label).create(sign);
+}
+
+async function openWith(
     device: WindowsTpm,
     object: TpmObject,
     sign: SignBytes,
     label = LABEL
-): Promise<DataKeyOpening> =>
-    withTpm(device, commands => new TpmDataKey(commands, label).open(object, sign));
+): Promise<DataKeyOpening> {
+    using commands = TpmCommands.open(device);
+
+    return await new TpmDataKey(commands, label).open(object, sign);
+}
 
 async function created(
     device: WindowsTpm,

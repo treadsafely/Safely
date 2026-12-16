@@ -4,7 +4,7 @@ import { createFakeTpm } from './fake-tpm';
 import { TPM_DEVICES } from './tpm-devices';
 import type { WindowsTpm } from '../../../../../src/main/plugins/windows-security';
 import { checkSignedPolicy } from '../../../../../src/main/store/windows/tpm/signed-policy-check';
-import { withTpm } from '../../../../../src/main/store/windows/tpm/tpm-commands';
+import { TpmCommands } from '../../../../../src/main/store/windows/tpm/tpm-commands';
 
 describe.each(TPM_DEVICES)('checkSignedPolicy on $name', ({ connect }) => {
     let device: WindowsTpm;
@@ -17,7 +17,9 @@ describe.each(TPM_DEVICES)('checkSignedPolicy on $name', ({ connect }) => {
     afterAll(() => disconnect());
 
     it('passes', async () => {
-        expect(await withTpm(device, checkSignedPolicy)).toEqual({ isSupported: true });
+        using commands = TpmCommands.open(device);
+
+        expect(await checkSignedPolicy(commands)).toEqual({ isSupported: true });
     });
 });
 
@@ -27,7 +29,9 @@ describe('checkSignedPolicy', () => {
 
         device.refusePss();
 
-        expect(await withTpm(device, checkSignedPolicy)).toMatchObject({ isSupported: false });
+        using commands = TpmCommands.open(device);
+
+        expect(await checkSignedPolicy(commands)).toMatchObject({ isSupported: false });
     });
 
     it('fails for a TPM without a storage root key', async () => {
@@ -35,7 +39,9 @@ describe('checkSignedPolicy', () => {
 
         device.removeStorageRootKey();
 
-        expect(await withTpm(device, checkSignedPolicy)).toMatchObject({ isSupported: false });
+        using commands = TpmCommands.open(device);
+
+        expect(await checkSignedPolicy(commands)).toMatchObject({ isSupported: false });
     });
 
     it('throws, and calls no TPM unsupported, when the TPM asks to retry', async () => {
@@ -43,7 +49,9 @@ describe('checkSignedPolicy', () => {
 
         device.answerRetry(0x155);
 
-        await expect(withTpm(device, checkSignedPolicy)).rejects.toMatchObject({
+        using commands = TpmCommands.open(device);
+
+        await expect(checkSignedPolicy(commands)).rejects.toMatchObject({
             isTransient: true
         });
     });
@@ -53,6 +61,8 @@ describe('checkSignedPolicy', () => {
 
         device.block(0x160);
 
-        expect(await withTpm(device, checkSignedPolicy)).toMatchObject({ isSupported: false });
+        using commands = TpmCommands.open(device);
+
+        expect(await checkSignedPolicy(commands)).toMatchObject({ isSupported: false });
     });
 });

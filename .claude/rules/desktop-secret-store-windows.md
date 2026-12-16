@@ -129,7 +129,8 @@ and `closeTpm`. Those are a TBS context and a pass-through: the commands are bui
 `store/windows/tpm/` (`tpm-commands.ts`), and the addon checks only that a command is one of the
 eight the store uses — `ReadPublic`, `LoadExternal`, `Create`, `Load`, `StartAuthSession`,
 `PolicySigned`, `HMAC`, `FlushContext` — so code that reaches the addon some other way gets no
-general channel to the TPM. A context is opened per operation (`withTpm`) and closing it flushes
+general channel to the TPM. A context is opened per operation (`using commands = TpmCommands.open(…)`, the only way to get
+a `TpmCommands`) and leaving the block closes it, which flushes
 whatever the operation loaded, on every path; the context is an opaque tagged value JavaScript
 cannot forge. A policy session is not continued: the TPM flushes it with the `HMAC` it authorised,
 so an operation has one loaded at a time, of the three a TPM has to have room for. Nothing of it crosses IPC. A data key in main's JavaScript heap is exactly as

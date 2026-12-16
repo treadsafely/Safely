@@ -60,12 +60,20 @@ const SIGNATURE_ALG: Record<TpmSignatureScheme, number> = {
 const emptyPasswordAuth = (writer: TpmWriter): TpmWriter =>
     writer.u32(9).u32(PASSWORD_SESSION).u16(0).u8(0).u16(0);
 
-// the TPM 2.0 commands the sealed store needs, over one TBS context
+// the TPM 2.0 commands the sealed store needs, over one TBS context: opened with `using`, and leaving the block closes it — which is what flushes the objects and sessions of an operation, on every path
 export class TpmCommands {
-    constructor(
+    private constructor(
         private readonly device: WindowsTpm,
         private readonly context: TpmContext
     ) {}
+
+    public static open(device: WindowsTpm): TpmCommands {
+        return new TpmCommands(device, device.openTpm());
+    }
+
+    public [Symbol.dispose](): void {
+        this.device.closeTpm(this.context);
+    }
 
     public async hasStorageRootKey(): Promise<boolean> {
         try {
@@ -239,19 +247,5 @@ export class TpmCommands {
         }
 
         return reply.response;
-    }
-}
-
-// closing the context is what flushes the objects and sessions of an operation, on every path
-export async function withTpm<T>(
-    device: WindowsTpm,
-    run: (commands: TpmCommands) => Promise<T>
-): Promise<T> {
-    const context = device.openTpm();
-
-    try {
-        return await run(new TpmCommands(device, context));
-    } finally {
-        device.closeTpm(context);
     }
 }

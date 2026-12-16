@@ -3,7 +3,7 @@ import type { Logger } from '@safely/sync';
 import { HEADER_VERSION } from './sealed-header-file';
 import type { SealedHeader } from './sealed-header-file';
 import { checkSignedPolicy } from './tpm/signed-policy-check';
-import { withTpm } from './tpm/tpm-commands';
+import { TpmCommands } from './tpm/tpm-commands';
 import { TpmDataKey } from './tpm/tpm-data-key';
 import type { DataKeyOpening, SignBytes, SignFailure } from './tpm/tpm-data-key';
 import type { HelloCredentialMode, WindowsHello, WindowsTpm } from '../../plugins/windows-security';
@@ -41,52 +41,58 @@ export class HelloSealedKey<Scope extends SecretScope> {
     ) {}
 
     // the scope that makes the credential first checks that this TPM can seal under one
-    public create(installId: string, windowHandle: Buffer | null): Promise<SealedKeyCreation> {
+    public async create(
+        installId: string,
+        windowHandle: Buffer | null
+    ): Promise<SealedKeyCreation> {
+        using commands = TpmCommands.open(this.windowsSecurity);
+
         const mode = CREDENTIAL_MODE[this.scope];
 
-        return withTpm(this.windowsSecurity, async commands => {
-            if (mode === 'create') {
-                const check = await checkSignedPolicy(commands);
+        if (mode === 'create') {
+            const check = await checkSignedPolicy(commands);
 
-                if (!check.isSupported) {
-                    this.logger.warn(`the TPM cannot seal the store: ${check.reason}`);
+            if (!check.isSupported) {
+                this.logger.warn(`the TPM cannot seal the store: ${check.reason}`);
 
-                    return { status: 'unsupported' };
-                }
+                return { status: 'unsupported' };
             }
+        }
 
-            const creation = await new TpmDataKey(commands, this.labelOf(installId)).create(
-                this.signerOf(installId, mode, windowHandle)
-            );
+        const creation = await new TpmDataKey(commands, this.labelOf(installId)).create(
+            this.signerOf(installId, mode, windowHandle)
+        );
 
-            if (creation.status !== 'created') {
-                return creation;
+        if (creation.status !== 'created') {
+            return creation;
+        }
+
+        return {
+            status: 'created',
+            key: creation.key,
+            header: {
+                version: HEADER_VERSION,
+                installId,
+                privateArea: creation.object.privateArea.toString('base64'),
+                publicArea: creation.object.publicArea.toString('base64')
             }
-
-            return {
-                status: 'created',
-                key: creation.key,
-                header: {
-                    version: HEADER_VERSION,
-                    installId,
-                    privateArea: creation.object.privateArea.toString('base64'),
-                    publicArea: creation.object.publicArea.toString('base64')
-                }
-            };
-        });
+        };
     }
 
-    public open(header: SealedHeader, windowHandle: Buffer | null): Promise<SealedKeyOpening> {
+    public async open(
+        header: SealedHeader,
+        windowHandle: Buffer | null
+    ): Promise<SealedKeyOpening> {
+        using commands = TpmCommands.open(this.windowsSecurity);
+
         const object = {
             privateArea: Buffer.from(header.privateArea, 'base64'),
             publicArea: Buffer.from(header.publicArea, 'base64')
         };
 
-        return withTpm(this.windowsSecurity, commands =>
-            new TpmDataKey(commands, this.labelOf(header.installId)).open(
-                object,
-                this.signerOf(header.installId, 'open', windowHandle)
-            )
+        return await new TpmDataKey(commands, this.labelOf(header.installId)).open(
+            object,
+            this.signerOf(header.installId, 'open', windowHandle)
         );
     }
 
