@@ -3,20 +3,15 @@ import fs from 'node:fs/promises';
 
 import type { Logger } from '@safely/sync';
 
-import { SealedHeaderFile } from './sealed-header-file';
-import type { SealedHeader, SealedHeaderRead } from './sealed-header-file';
-import { openDataKey, sealNewDataKey } from './sealed-key-crypto';
-import type { EncryptedOpenOutcome } from '../../../shared/ipc';
-import type { HelloSignResult, WindowsHello } from '../../plugins/hello';
+import { credentialNameOf } from './hello-sealed-key';
+import type { HelloSealedKey, SealedKeyCreation, SealedKeyFailure } from './hello-sealed-key';
+import type { SealedHeader, SealedHeaderFile, SealedHeaderRead } from './sealed-header-file';
+import type { EncryptedOpenFailure, EncryptedOpenOutcome } from '../../../shared/ipc';
+import type { HelloKeyBacking, WindowsHello } from '../../plugins/windows-security';
 import { isMissingFile } from '../../utils/missing-file';
 import { SecretStoreError } from '../secret-store-error';
 
-const KEY_INFO = 'safely-desktop-hello-encrypted-v1';
-const CREDENTIAL_PREFIX = 'com.safely.wallet-desktop.';
-
-export const credentialNameOf = (installId: string): string => CREDENTIAL_PREFIX + installId;
-
-// the data key of the `encrypted` scope: unwrapped once per launch, held until quit — see .claude/rules/desktop-secret-store-windows.md
+// the data key of the `encrypted` scope: opened once per launch, open until quit — see .claude/rules/desktop-secret-store-windows.md
 export class EncryptedKeySession {
     private key: Buffer | null = null;
 
@@ -24,6 +19,7 @@ export class EncryptedKeySession {
 
     constructor(
         private readonly hello: WindowsHello,
+        private readonly sealedKey: HelloSealedKey<'encrypted'>,
         private readonly headerFile: SealedHeaderFile,
         private readonly scopePaths: readonly string[],
         private readonly logger: Logger
@@ -40,7 +36,11 @@ export class EncryptedKeySession {
     // single-flight: a reload or a second retry while the prompt is up must not raise another
     public open(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
         if (this.key) {
-            return Promise.resolve({ state: 'opened', isPresenceVerified: false });
+            return Promise.resolve({
+                state: 'opened',
+                isPresenceVerified: false,
+                hasKeyWarning: false
+            });
         }
 
         if (!this.pendingOpen) {
@@ -110,70 +110,81 @@ export class EncryptedKeySession {
         }
 
         if (read.kind === 'present') {
-            return this.unwrapKey(read.header, windowHandle);
+            return this.openKey(read.header, windowHandle);
         }
 
         return this.createKey(windowHandle);
     }
 
-    private async unwrapKey(
+    private async openKey(
         header: SealedHeader,
         windowHandle: Buffer | null
     ): Promise<EncryptedOpenOutcome> {
-        const signed = await this.hello.sign(
-            credentialNameOf(header.installId),
-            'open',
-            Buffer.from(header.challenge, 'base64'),
-            windowHandle
-        );
+        const opening = await this.sealedKey.open(header, windowHandle);
 
-        if (signed.status !== 'signed') {
-            return { state: outcomeOf(signed.status, 'present') };
-        }
-
-        const key = openDataKey(signed.signature, header, KEY_INFO);
-
-        if (!key) {
-            this.logger.warn('the sealed store header does not open with this signature');
+        if (opening.status === 'mismatch') {
+            this.logger.warn('the sealed store header is not of this TPM and this credential');
 
             return { state: 'mismatch' };
         }
 
-        this.key = key;
+        if (opening.status !== 'opened') {
+            return { state: failureOf(opening.status, 'present') };
+        }
 
-        return { state: 'opened', isPresenceVerified: true };
+        this.key = opening.key;
+
+        return { state: 'opened', isPresenceVerified: true, hasKeyWarning: false };
     }
 
     // a first launch that stops after the credential exists deletes it, or every retry leaves one behind
     private async createKey(windowHandle: Buffer | null): Promise<EncryptedOpenOutcome> {
-        const draft = SealedHeaderFile.draft(randomBytes(16).toString('hex'));
-        const credentialName = credentialNameOf(draft.installId);
+        const installId = randomBytes(16).toString('hex');
+        const credentialName = credentialNameOf(installId);
+
+        let creation: SealedKeyCreation | null = null;
 
         try {
-            const signed = await this.hello.sign(
-                credentialName,
-                'create',
-                Buffer.from(draft.challenge, 'base64'),
-                windowHandle
-            );
+            creation = await this.sealedKey.create(installId, windowHandle);
 
-            if (signed.status !== 'signed') {
+            if (creation.status !== 'created') {
                 await this.discardCredential(credentialName);
 
-                return { state: outcomeOf(signed.status, 'absent') };
+                return { state: failureOf(creation.status, 'absent') };
             }
 
-            const sealed = sealNewDataKey(signed.signature, draft, KEY_INFO);
-
-            await this.headerFile.write(sealed.header);
-            this.key = sealed.key;
+            await this.headerFile.write(creation.header);
         } catch (error) {
+            if (creation?.status === 'created') {
+                creation.key.fill(0);
+            }
+
             await this.discardCredential(credentialName);
 
             throw error;
         }
 
-        return { state: 'opened', isPresenceVerified: true };
+        const keyBacking = await this.readKeyBacking(credentialName);
+        const hasKeyWarning = keyBacking !== 'hardware';
+
+        if (hasKeyWarning) {
+            this.logger.warn(`the Windows Hello key of the sealed store: ${keyBacking}`);
+        }
+
+        this.key = creation.key;
+
+        return { state: 'opened', isPresenceVerified: true, hasKeyWarning };
+    }
+
+    // asked once the header is written, and never the reason a store is not created: the answer only warns
+    private async readKeyBacking(credentialName: string): Promise<HelloKeyBacking> {
+        try {
+            return await this.hello.readKeyBacking(credentialName);
+        } catch (error) {
+            this.logger.warn('the backing of the Windows Hello key was not read', error);
+
+            return 'unknown';
+        }
     }
 
     // a stat failure that is not an absent file must surface, or a new header goes over data
@@ -194,10 +205,10 @@ export class EncryptedKeySession {
     }
 }
 
-function outcomeOf(
-    status: Exclude<HelloSignResult['status'], 'signed'>,
+function failureOf(
+    status: SealedKeyFailure,
     headerKind: SealedHeaderRead['kind']
-): Exclude<EncryptedOpenOutcome['state'], 'opened'> {
+): EncryptedOpenFailure {
     if (status === 'notFound') {
         return headerKind === 'present' ? 'lost' : 'failed';
     }

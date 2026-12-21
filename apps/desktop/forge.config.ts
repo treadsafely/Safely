@@ -61,7 +61,7 @@ const signing = identity
 
 const NATIVE_ADDON: Record<'mas' | 'win32', string> = {
     mas: 'native/keychain/build/Release/keychain.node',
-    win32: 'native/hello/build/Release/hello.node'
+    win32: 'native/windows-security/build/Release/windows-security.node'
 };
 
 const MANIFEST_TEMPLATE = path.join(__dirname, 'windows', 'AppxManifest.xml');

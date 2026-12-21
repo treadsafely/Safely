@@ -2,8 +2,8 @@ import { KeychainBackend } from './macos/keychain-backend';
 import type { SecretBackend, SecretScope } from './types';
 import { mainLogger } from '../logger';
 import { SealedBackend } from './windows/sealed-backend';
-import { loadHello } from '../plugins/hello';
 import { loadKeychain } from '../plugins/keychain';
+import { loadWindowsSecurity } from '../plugins/windows-security';
 
 /* tied to the bundle id: changing a service or the bundle id abandons everything stored under it */
 const KEYCHAIN_SERVICE: Record<SecretScope, string> = {
@@ -15,7 +15,7 @@ const KEYCHAIN_SERVICE: Record<SecretScope, string> = {
 export function createSecretBackend(directory: string): SecretBackend {
     switch (process.platform) {
         case 'win32':
-            return new SealedBackend(loadHello(), directory, mainLogger);
+            return new SealedBackend(loadWindowsSecurity(), directory, mainLogger);
         case 'darwin':
             return new KeychainBackend(loadKeychain(), KEYCHAIN_SERVICE, mainLogger);
         default:

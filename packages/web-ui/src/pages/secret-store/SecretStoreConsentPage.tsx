@@ -1,10 +1,11 @@
 import type { FC } from 'react';
 import { useState } from 'react';
 
-import { useBootConfig, useLinking, useTranslate } from '@safely/ux';
+import { useTranslate } from '@safely/ux';
 import Lock56 from '@safely/ux/assets/icons/56/lock-56.svg?react';
 
-import { acknowledgementStyles, learnMoreStyles } from './SecretStoreConsentPage.styles';
+import { acknowledgementStyles } from './SecretStoreConsentPage.styles';
+import { SecretStoreLearnMore } from './SecretStoreLearnMore';
 import { Button, Checkbox, NoticeScreen, Text } from '../../shared';
 
 export type SecretStoreConsentPageProps = {
@@ -13,8 +14,6 @@ export type SecretStoreConsentPageProps = {
 
 export const SecretStoreConsentPage: FC<SecretStoreConsentPageProps> = ({ onContinue }) => {
     const t = useTranslate();
-    const { openURL } = useLinking();
-    const learnMoreUrl = useBootConfig().references.windows_hello_learn_more_url;
     const [isAcknowledged, setIsAcknowledged] = useState(false);
 
     return (
@@ -24,18 +23,7 @@ export const SecretStoreConsentPage: FC<SecretStoreConsentPageProps> = ({ onCont
             description={
                 <>
                     {t('secretStore.consent.description')}
-                    {learnMoreUrl !== undefined && (
-                        <>
-                            {' '}
-                            <button
-                                type="button"
-                                className={learnMoreStyles}
-                                onClick={() => void openURL(learnMoreUrl)}
-                            >
-                                {t('secretStore.consent.learnMore')}
-                            </button>
-                        </>
-                    )}
+                    <SecretStoreLearnMore />
                 </>
             }
             notice={

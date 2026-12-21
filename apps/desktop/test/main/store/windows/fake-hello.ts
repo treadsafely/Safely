@@ -1,24 +1,40 @@
-import { createHash } from 'node:crypto';
+import { constants, generateKeyPairSync, sign } from 'node:crypto';
+import type { KeyObject } from 'node:crypto';
 
 import type {
     HelloCredentialMode,
+    HelloKeyBacking,
     HelloSignResult,
+    ProcessProtection,
     WindowsHello
-} from '../../../../src/main/plugins/hello';
+} from '../../../../src/main/plugins/windows-security';
 
 export type FakeHelloAnswer = Exclude<HelloSignResult['status'], 'signed'>;
 
-export interface FakeHello extends WindowsHello {
+type KeyPair = { privateKey: KeyObject; publicKey: KeyObject };
+
+export interface FakeHello extends WindowsHello, ProcessProtection {
     readonly credentials: Set<string>;
     readonly signCalls: Array<{ credentialName: string; mode: HelloCredentialMode }>;
     readonly protectedProcesses: Array<number | null>;
     failProtection(): void;
     answerWith(answer: FakeHelloAnswer | null): void;
     setSupported(isSupported: boolean): void;
+    setKeyBacking(keyBacking: HelloKeyBacking): void;
+    signWithPss(): void;
     rotateKey(): void;
 }
 
-/* a deterministic "signature": the same credential and challenge always sign to the same bytes */
+// shared by every fake of the run: a pair per credential of every test would cost more than the tests
+const KEY_PAIRS: KeyPair[] = [];
+
+function keyPairAt(index: number): KeyPair {
+    KEY_PAIRS[index] ??= generateKeyPairSync('rsa', { modulusLength: 2048 });
+
+    return KEY_PAIRS[index];
+}
+
+// real RSASSA-PKCS1-v1_5 signatures: one key per credential and generation
 export function createFakeHello(): FakeHello {
     const credentials = new Set<string>();
     const signCalls: FakeHello['signCalls'] = [];
@@ -28,6 +44,18 @@ export function createFakeHello(): FakeHello {
     let answer: FakeHelloAnswer | null = null;
     let isSupported = true;
     let keyGeneration = 0;
+    let keyBacking: HelloKeyBacking = 'hardware';
+    let padding: number = constants.RSA_PKCS1_PADDING;
+    const keyPairs = new Map<string, KeyPair>();
+
+    const keyPairOf = (credentialName: string): KeyPair => {
+        const id = `${credentialName}:${keyGeneration}`;
+        const keyPair = keyPairs.get(id) ?? keyPairAt(keyPairs.size);
+
+        keyPairs.set(id, keyPair);
+
+        return keyPair;
+    };
 
     return {
         credentials,
@@ -54,6 +82,14 @@ export function createFakeHello(): FakeHello {
             isSupported = value;
         },
 
+        setKeyBacking: value => {
+            keyBacking = value;
+        },
+
+        signWithPss: () => {
+            padding = constants.RSA_PKCS1_PSS_PADDING;
+        },
+
         rotateKey: () => {
             keyGeneration += 1;
         },
@@ -78,16 +114,16 @@ export function createFakeHello(): FakeHello {
                 return Promise.resolve({ status: answer });
             }
 
-            const signature = createHash('sha256')
-                .update(`${credentialName}:${keyGeneration}:`)
-                .update(challenge)
-                .digest();
+            const { privateKey, publicKey } = keyPairOf(credentialName);
 
             return Promise.resolve({
                 status: 'signed',
-                signature: Buffer.concat([signature, signature])
+                signature: sign('sha256', challenge, { key: privateKey, padding }),
+                publicKey: publicKey.export({ format: 'der', type: 'spki' })
             });
         },
+
+        readKeyBacking: () => Promise.resolve(keyBacking),
 
         verifyPresence: () => Promise.resolve(true),
 
