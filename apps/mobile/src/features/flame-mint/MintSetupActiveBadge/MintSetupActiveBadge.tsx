@@ -12,5 +12,9 @@ export const MintSetupActiveBadge = (props: MintSetupActiveBadgeProps) => {
 
     if (props.setup.endedAt !== null) return null;
 
+    if (props.setup.status === 'stalled') {
+        return <Badge type="warning">{t('mint.status.stalled').toLocaleUpperCase()}</Badge>;
+    }
+
     return <Badge type="success">{t('mint.setups.active').toLocaleUpperCase()}</Badge>;
 };

@@ -45,7 +45,6 @@ const contact = sContact.toJson({
 });
 
 const node = sMintNode.toJson({
-    id: 'node-id',
     name: 'My node',
     btcAddress: 'bc1-node-address',
     flameWallets: [sMintNodeFlameWallet.toJson({ address: 'flame-wallet' })],

@@ -25,12 +25,12 @@ export const MintNodesModal = () => {
                     <List.Group withoutBottomMargin variant="divided">
                         {nodes.map(node => (
                             <MintNodeCard
-                                key={node.id}
+                                key={node.btcAddress}
                                 node={node}
                                 onPress={() =>
                                     navigation.navigate('SettingsModal', {
                                         screen: 'MintNodeModal',
-                                        params: { nodeId: node.id }
+                                        params: { nodeBtcAddress: node.btcAddress }
                                     })
                                 }
                                 trailing={<Icon icon={ChevronRight16} color="tertiary" />}

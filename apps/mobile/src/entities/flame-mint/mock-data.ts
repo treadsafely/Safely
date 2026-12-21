@@ -6,7 +6,7 @@ export const MOCK_RESERVE_BTC = 0.0842;
 
 export const MOCK_CURRENT_PRICE_SATS = 118.4;
 
-const MOCK_PAST_NODE_ID = 'mock-node';
+const MOCK_PAST_NODE_ADDRESS = 'mock-node';
 
 function seededRandom(seed: number) {
     let state = seed;
@@ -54,7 +54,11 @@ export function buildMockPastMintSetups(now: number): MintSetup[] {
     const first: MintSetup = {
         id: 'setup-1',
         index: 1,
-        plan: { burnPerDayBtc: 0.0008, nodeBtcAddress: MOCK_PAST_NODE_ID },
+        plan: {
+            burnPerDayBtc: 0.0008,
+            durationBlocks: 144,
+            nodeBtcAddress: MOCK_PAST_NODE_ADDRESS
+        },
         startedAt: now - 45 * DAY_MS,
         endedAt: now - 33 * DAY_MS,
         endReason: 'changed'
@@ -62,7 +66,7 @@ export function buildMockPastMintSetups(now: number): MintSetup[] {
     const second: MintSetup = {
         id: 'setup-2',
         index: 2,
-        plan: { burnPerDayBtc: 0.001, nodeBtcAddress: MOCK_PAST_NODE_ID },
+        plan: { burnPerDayBtc: 0.001, durationBlocks: 144, nodeBtcAddress: MOCK_PAST_NODE_ADDRESS },
         startedAt: now - 33 * DAY_MS,
         endedAt: now - 15 * DAY_MS,
         endReason: 'stopped'

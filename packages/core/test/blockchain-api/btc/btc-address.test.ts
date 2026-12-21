@@ -4,6 +4,28 @@ import { describe, expect, it } from 'vitest';
 import { BtcAddress } from '../../../src/blockchain-api/btc/btc-address';
 
 describe('BtcAddress', () => {
+    describe('normalize()', () => {
+        it('lowers the case of a bech32 address', () => {
+            const address = 'bc1qcleg3jtmvlar6cgm24vpq6n8ew3d0hame0av83';
+            expect(BtcAddress.normalize(address.toUpperCase())).toBe(address);
+            expect(BtcAddress.normalize(address)).toBe(address);
+        });
+
+        it('keeps a base58 address, whose case matters', () => {
+            const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+            expect(BtcAddress.normalize(address)).toBe(address);
+            expect(BtcAddress.normalize(address.toLowerCase())).toBeNull();
+        });
+
+        // BIP-350 test vectors, witness versions 16 and 2
+        it.each(['BC1SW50QGDZ25J', 'bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs', 'x', ''])(
+            'returns null for %j',
+            address => {
+                expect(BtcAddress.normalize(address)).toBeNull();
+            }
+        );
+    });
+
     describe('type()', () => {
         it('classifies mainnet bech32 P2WPKH (bc1q…)', () => {
             const address = 'bc1qcleg3jtmvlar6cgm24vpq6n8ew3d0hame0av83';

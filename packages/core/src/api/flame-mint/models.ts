@@ -14,6 +14,16 @@ export const MintCurrentPriceSchema = z.object({
     price_sats_per_flm: z.number().nonnegative().nullable()
 });
 
+// signed into every burn of a chain, so a broken answer must not drain the wallet
+const MAX_FEE_RATE_SAT_VB = 1000;
+
+const FeeRate = z.number().min(1).max(MAX_FEE_RATE_SAT_VB);
+
+export const MintFeeRatesSchema = z.object({
+    burn_tx_sat_vb: FeeRate,
+    node_output_sat_vb: FeeRate
+});
+
 export const MintPriceChartSchema = z.object({
     prices: z.array(z.tuple([TimestampMs, z.number().nonnegative()]))
 });
@@ -21,7 +31,8 @@ export const MintPriceChartSchema = z.object({
 export const MintPlanSchema = z.object({
     node_btc_address: z.string(),
     flame_address: z.string(),
-    burn_per_period_sats: Sats
+    burn_per_period_sats: Sats,
+    burn_duration_blocks: z.number().int().positive()
 });
 
 export const MintSignedTxSchema = z.object({
@@ -40,7 +51,12 @@ export const MintScheduleCommitmentRequestSchema = z.object({
     txs: z.array(MintCommitmentTxSchema).min(1)
 });
 
-export const MintScheduleCommitmentStatusSchema = z.enum(['awaiting_funding', 'active', 'ended']);
+export const MintScheduleCommitmentStatusSchema = z.enum([
+    'awaiting_funding',
+    'active',
+    'stalled',
+    'ended'
+]);
 
 export const MintScheduleCommitmentEndReasonSchema = z.enum([
     'changed',
@@ -106,6 +122,7 @@ export interface GetMintBurnsParams {
 }
 
 export type MintApiCurrentPrice = z.infer<typeof MintCurrentPriceSchema>;
+export type MintApiFeeRates = z.infer<typeof MintFeeRatesSchema>;
 export type MintApiPriceChart = z.infer<typeof MintPriceChartSchema>;
 export type MintApiPlan = z.infer<typeof MintPlanSchema>;
 export type MintApiSignedTx = z.infer<typeof MintSignedTxSchema>;

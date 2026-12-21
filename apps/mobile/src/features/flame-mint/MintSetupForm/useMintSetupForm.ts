@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { BTC_ASSET } from '@safely/core';
+import { BTC_ASSET, FLAME_MINT_DEFAULT_DURATION_BLOCKS } from '@safely/core';
 import {
     resolveAmountDecimals,
     useActiveFiat,
@@ -10,19 +10,39 @@ import {
     useNumberFormatter
 } from '@safely/ux';
 
-import { forecastMint, useFlameMint, useMintFormat } from '@mobile/entities/flame-mint';
+import {
+    forecastMint,
+    MIN_BURN_PER_DAY_SATS,
+    type MintPlan,
+    useFlameMint,
+    useMintFormat
+} from '@mobile/entities/flame-mint';
 
 export type MintAmountInputType = 'crypto' | 'fiat';
 
 const SLIDER_STEP_BTC = 0.00001;
 const DEFAULT_RESERVE_SHARE = 1 / 60;
+const SATS_PER_BTC = 100_000_000;
+const MIN_BURN_PER_DAY_BTC = MIN_BURN_PER_DAY_SATS / SATS_PER_BTC;
 
 function roundToStep(value: number): number {
     return Math.round(value / SLIDER_STEP_BTC) * SLIDER_STEP_BTC;
 }
 
+function suggestedBurn(amount: number, max: number): number {
+    return Math.min(Math.max(roundToStep(amount), MIN_BURN_PER_DAY_BTC), max);
+}
+
+function isBelowMinimumBurn(amount: number): boolean {
+    return amount > 0 && Math.round(amount * SATS_PER_BTC) < MIN_BURN_PER_DAY_SATS;
+}
+
 function sliderProgressOf(amount: number, max: number): number {
     return max > 0 ? Math.sqrt(Math.min(amount / max, 1)) : 0;
+}
+
+function durationOf(currentPlan: MintPlan | null): number {
+    return currentPlan?.durationBlocks ?? FLAME_MINT_DEFAULT_DURATION_BLOCKS;
 }
 
 export function useMintSetupForm() {
@@ -34,8 +54,10 @@ export function useMintSetupForm() {
     const fiat = useActiveFiat();
     const rate = useMainnetRate(BTC_ASSET).data?.value.toNumber() ?? null;
 
+    const durationBlocks = durationOf(mint.plan);
     const initialBurnPerDay =
-        mint.plan?.burnPerDayBtc ?? roundToStep(mint.availableBtc * DEFAULT_RESERVE_SHARE);
+        mint.plan?.burnPerDayBtc ??
+        suggestedBurn(mint.availableBtc * DEFAULT_RESERVE_SHARE, mint.availableBtc);
 
     const [inputType, setInputType] = useState<MintAmountInputType>('crypto');
     const [amountText, setAmountText] = useState(() => format.btcNumber(initialBurnPerDay));
@@ -58,13 +80,16 @@ export function useMintSetupForm() {
     const node = nodes.find(item => item.btcAddress === nodeBtcAddress) ?? nodes.at(0) ?? null;
     const maxAmount = mint.availableBtc;
     const exceedsReserve = burnPerDayBtc > maxAmount;
+    const isBelowMinimum = isBelowMinimumBurn(burnPerDayBtc);
 
     const forecast = exceedsReserve
         ? null
         : forecastMint({
               reserveBtc: maxAmount,
               burnPerDayBtc,
+              durationBlocks,
               priceSats: mint.currentPriceSats,
+              feeRates: mint.feeRates,
               now: Date.now()
           });
 
@@ -90,7 +115,7 @@ export function useMintSetupForm() {
     };
 
     return {
-        mode: mint.status === 'active' ? ('manage' as const) : ('start' as const),
+        mode: mint.activeCommitment ? ('manage' as const) : ('start' as const),
         amountText,
         changeAmountText: setAmountText,
         decimals,
@@ -107,14 +132,18 @@ export function useMintSetupForm() {
                   },
         sliderProgress: sliderProgressOf(burnPerDayBtc, maxAmount),
         setSliderProgress: (progress: number) =>
-            setAmountText(textFor(roundToStep(maxAmount * progress * progress), inputType)),
+            setAmountText(
+                textFor(suggestedBurn(maxAmount * progress * progress, maxAmount), inputType)
+            ),
         maxAmount,
         exceedsReserve,
+        isBelowMinimum,
+        minAmount: MIN_BURN_PER_DAY_BTC,
         forecast,
         nodes,
         node,
         setNodeBtcAddress,
-        canSubmit: node !== null && forecast !== null && forecast.days > 0,
-        plan: node ? { burnPerDayBtc, nodeBtcAddress: node.btcAddress } : null
+        canSubmit: node !== null && !isBelowMinimum && forecast !== null && forecast.days > 0,
+        plan: node ? { burnPerDayBtc, durationBlocks, nodeBtcAddress: node.btcAddress } : null
     };
 }

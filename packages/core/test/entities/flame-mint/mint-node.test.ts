@@ -4,7 +4,6 @@ import { BtcNetwork } from '../../../src/entities/blockchain';
 import {
     isMintNodeAvailableFor,
     mintNodeFromStorage,
-    mintNodeId,
     mintNodeLinkParams,
     mintNodeToStorage,
     parseMintNodeLinkParams
@@ -17,20 +16,19 @@ const flameWallet = 'flame-wallet';
 const input = { name: 'Node', btcAddress, flameWallet };
 
 describe('mint node', () => {
-    it('derives the id from the node address alone', () => {
-        const id = mintNodeId(btcAddress);
+    it('is stored under its address', () => {
+        const key = mintNodeToStorage(input, 1).__setId;
 
-        expect(id).toMatch(/^[0-9a-f]{64}$/);
-        expect(mintNodeToStorage({ ...input, name: 'Renamed' }, 1).id).toBe(id);
-        expect(mintNodeToStorage({ ...input, flameWallet: 'other' }, 1).id).toBe(id);
-        expect(mintNodeId('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4')).not.toBe(id);
+        expect(mintNodeToStorage({ ...input, name: 'Renamed', flameWallet: 'x' }, 2).__setId).toBe(
+            key
+        );
+        expect(mintNodeToStorage({ ...input, btcAddress: 'other' }, 1).__setId).not.toBe(key);
     });
 
     it('restores a stored node with its network taken from the node address', () => {
         const node = mintNodeFromStorage(mintNodeToStorage(input, 7));
 
         expect(node).toEqual({
-            id: mintNodeId(btcAddress),
             name: 'Node',
             btcAddress,
             flameWallets: [flameWallet],
@@ -40,9 +38,13 @@ describe('mint node', () => {
         });
     });
 
-    it('skips a stored node with a foreign address or an id that does not match it', () => {
+    it('skips a stored node whose address is invalid or not normalized', () => {
         expect(mintNodeFromStorage(mintNodeToStorage({ ...input, btcAddress: 'x' }, 1))).toBeNull();
-        expect(mintNodeFromStorage({ ...mintNodeToStorage(input, 1), id: 'forged' })).toBeNull();
+        expect(
+            mintNodeFromStorage(
+                mintNodeToStorage({ ...input, btcAddress: btcAddress.toUpperCase() }, 1)
+            )
+        ).toBeNull();
     });
 
     it('is available only to a listed Flame wallet, and to none once archived', () => {
@@ -72,6 +74,15 @@ describe('mint node link', () => {
 
         expect(parseMintNodeLinkParams(params)).toEqual({ ...input, flameWallet: flameAddress });
         expect(parseMintNodeLinkParams({ ...params, name: '  Node  ' })?.name).toBe('Node');
+    });
+
+    it('reads an upper case address as the same node', () => {
+        const params = mintNodeLinkParams({ ...input, flameWallet: flameAddress });
+
+        expect(
+            parseMintNodeLinkParams({ ...params, node_btc_address: btcAddress.toUpperCase() })
+                ?.btcAddress
+        ).toBe(btcAddress);
     });
 
     it('rejects anything outside the strict shape', () => {

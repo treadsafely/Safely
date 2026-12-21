@@ -22,8 +22,13 @@ export type Flags = z.infer<typeof flagsSchema>;
 export type FlagKey = keyof typeof flagsSchema.shape;
 
 const flameMintConfigSchema = z.looseObject({
-    api_url: sHttpsUrl
+    api_url: sHttpsUrl,
+    // both are signed into the burn: no defaults, since too short a notice costs it voting blocks
+    burn_notice_blocks: z.number().int().min(0).max(144),
+    burn_gap_blocks: z.number().int().min(0).max(20)
 });
+
+export type FlameMintConfig = z.infer<typeof flameMintConfigSchema>;
 
 const flameChainConfigSchema = z.looseObject({
     rpc_url: sHttpsUrl,

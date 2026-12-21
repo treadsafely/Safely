@@ -34,8 +34,8 @@ export const MintConfirmationScreen = (props: StaticScreenProps<MintConfirmation
     const mint = useFlameMint();
     const confirmMint = useConfirmMint();
     const toast = useToast();
-    // frozen on mount: the submit flips the status to active before the success title renders
-    const [mode] = useState(mint.status === 'active' ? 'manage' : 'start');
+    // frozen on mount: the submit makes a commitment active before the success title renders
+    const [mode] = useState(mint.activeCommitment ? 'manage' : 'start');
     const [state, setState] = useState<MintConfirmationState>('idle');
 
     usePreventRemove(state === 'confirming', () => {});

@@ -3,7 +3,6 @@ import { ApiError } from '../../utils/fetch';
 
 export const FLAME_MINT_API_ERROR_CODE = {
     CHAIN_INVALID: 'chain_invalid',
-    NODE_UNAVAILABLE: 'node_unavailable',
     NETWORK_NOT_LIVE: 'network_not_live',
     COMMITMENT_CONFLICT: 'commitment_conflict',
     COMMITMENT_NOT_FOUND: 'commitment_not_found'

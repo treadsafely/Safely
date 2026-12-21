@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 
-import type { MintNode, MintScheduleCommitment } from '@safely/core';
+import type { MintFeeRates, MintNode, MintScheduleCommitment } from '@safely/core';
 import {
     useActiveMintWallet,
     useBtcBalance,
     useFlameMintOverview,
     useMintCurrentPriceQuery,
+    useMintFeeRatesQuery,
     useMintNodeList,
     useMintReserveBalanceQuery,
     type MintStatus
@@ -24,6 +25,7 @@ type FlameMint = {
     reserveBtc: number;
     availableBtc: number;
     currentPriceSats: number | null;
+    feeRates: MintFeeRates | null;
     nodes: MintNode[];
 };
 
@@ -31,6 +33,7 @@ export function useFlameMint(): FlameMint {
     const overview = useFlameMintOverview();
     const mintWallet = useActiveMintWallet();
     const price = useMintCurrentPriceQuery().data;
+    const feeRates = useMintFeeRatesQuery().data ?? null;
     const reserve = useMintReserveBalanceQuery().data;
     const walletBalance = useBtcBalance(mintWallet?.wallet ?? null).data;
     const nodes = useMintNodeList();
@@ -51,7 +54,8 @@ export function useFlameMint(): FlameMint {
             reserveBtc,
             availableBtc: reserveBtc + walletBtc,
             currentPriceSats: price?.satsPerFlame ?? null,
+            feeRates,
             nodes
         };
-    }, [overview, reserve, walletBalance, price, nodes]);
+    }, [overview, reserve, walletBalance, price, feeRates, nodes]);
 }

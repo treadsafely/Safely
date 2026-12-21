@@ -6,7 +6,7 @@ import { summarizeMintCommitments } from '@safely/core';
 import { useActiveMintWallet } from './api';
 import { useMintCommitmentsQuery } from './queries';
 
-export type MintStatus = 'unavailable' | 'none' | 'active' | 'stopped';
+export type MintStatus = 'unavailable' | 'none' | 'active' | 'stalled' | 'stopped';
 
 export type FlameMintOverview = {
     status: MintStatus;
@@ -23,8 +23,9 @@ export function resolveActiveMintCommitment(
 }
 
 export function resolveMintStatus(commitments: MintScheduleCommitment[]): MintStatus {
-    if (resolveActiveMintCommitment(commitments)) {
-        return 'active';
+    const active = resolveActiveMintCommitment(commitments);
+    if (active) {
+        return active.status === 'stalled' ? 'stalled' : 'active';
     }
     return commitments.length > 0 ? 'stopped' : 'none';
 }

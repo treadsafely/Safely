@@ -1,4 +1,4 @@
-import type Big from 'big.js';
+import Big from 'big.js';
 
 import {
     FlameMintInsufficientFundsError,
@@ -6,12 +6,21 @@ import {
     FlameMintNothingToRefundError,
     FlameMintUnsupportedWalletError
 } from './errors';
-import type { IFlameMintBurnScriptEncoder } from './flame-mint-burn-script';
+import {
+    assertFlameMintDuration,
+    type IFlameMintBurnScriptEncoder
+} from './flame-mint-burn-script';
 import type { BtcApiUtxo } from '../../api/btc';
 import type { BtcAsset, CryptoAssetAmount, SignableBtcWallet } from '../../entities';
 import { BtcAssetAmount } from '../../entities/asset';
 import { btcNetworkConfig } from '../../entities/blockchain';
-import type { MintCommitmentTx, MintNode, MintPlan, MintSignedTx } from '../../entities/flame-mint';
+import type {
+    MintCommitmentTx,
+    MintFeeRates,
+    MintNode,
+    MintPlan,
+    MintSignedTx
+} from '../../entities/flame-mint';
 import { BtcAddress } from '../btc/btc-address';
 import type { PsbtInput, PsbtOutput } from '../btc/btc-psbt-builder';
 import { BtcPsbtBuilder } from '../btc/btc-psbt-builder';
@@ -24,11 +33,38 @@ export const FLAME_MINT_RESERVE_CHAIN = 2;
 
 export const FLAME_MINT_RESERVE_ADDRESS_INDEX = 0;
 
-export const FLAME_MINT_BLOCKS_PER_PERIOD = 144;
+// a burn with one input, a P2WPKH node and change; signing measures the real size
+export const FLAME_MINT_BURN_TX_VBYTES = 218;
+
+// what a P2WPKH node pays for to spend its output and so pick the burn up
+export const FLAME_MINT_NODE_INPUT_VBYTES = 68;
+
+// relayed whatever the type of the node's address
+const MIN_NODE_OUTPUT = BtcAddress.typeDustLimit('P2PKH');
+
+// a remainder at or below this goes back to the wallet instead of into a last partial burn
+const PARTIAL_BURN_FLOOR = BtcAddress.typeDustLimit('P2WPKH');
 
 const ZERO = BtcAssetAmount.fromWeiAmount(0n);
-// an OP_RETURN burn has no relay dust limit, but a zero burn mints nothing
-const MIN_UNSPENDABLE_BURN = BtcAssetAmount.fromWeiAmount(1n);
+
+// Flame ignores a burn of less than 1 sat per block, yet Bitcoin still destroys it
+function minBurn(durationBlocks: number): BtcAssetAmount {
+    return BtcAssetAmount.fromWeiAmount(BigInt(durationBlocks));
+}
+
+export function isFlameMintPartialBurn(
+    amount: CryptoAssetAmount<BtcAsset>,
+    durationBlocks: number
+): boolean {
+    return amount.gt(PARTIAL_BURN_FLOOR) && amount.gte(minBurn(durationBlocks));
+}
+
+export function flameMintNodeOutput(nodeOutputRateSatVb: Big): BtcAssetAmount {
+    const spendCost = BtcAssetAmount.fromWeiAmount(
+        nodeOutputRateSatVb.mul(FLAME_MINT_NODE_INPUT_VBYTES).round(0, Big.roundUp)
+    );
+    return spendCost.gt(MIN_NODE_OUTPUT) ? spendCost : MIN_NODE_OUTPUT;
+}
 
 export function deriveFlameMintReserveAddress(wallet: SignableBtcWallet): string {
     return BtcXpub.deriveAddressAt(wallet.xpub, wallet.network, wallet.type, {
@@ -41,7 +77,7 @@ export type FlameMintCommitmentSpec = {
     plan: MintPlan;
     node: MintNode;
     startHeight: number;
-    feeRateSatVb: Big;
+    feeRates: MintFeeRates;
 };
 
 export type MintReserveConsolidation = MintSignedTx & {
@@ -81,16 +117,12 @@ export class FlameMintCommitmentBuilder {
     ): Promise<MintCommitmentTx[]> {
         this.validatePlan(spec);
 
-        let funding = this.funding(walletUtxos, reserveUtxos, spec.feeRateSatVb);
+        let funding = this.funding(walletUtxos, reserveUtxos, spec.feeRates.burnTxSatVb);
 
         const txs: MintCommitmentTx[] = [];
         for (let period = 0; ; period++) {
-            const lockTime = spec.startHeight + period * FLAME_MINT_BLOCKS_PER_PERIOD;
-            const full = this.periodOutputsAboveDust(spec, lockTime, spec.plan.burnPerPeriod);
-            if (!full) {
-                throw new FlameMintInvalidPlanError('a full period burn is below dust');
-            }
-
+            const lockTime = spec.startHeight + period * spec.plan.durationBlocks;
+            const full = this.periodOutputs(spec, lockTime, spec.plan.burnPerPeriod);
             const reserveChange = this.reserveChangeForNextPeriod(spec, funding, full, lockTime);
             if (reserveChange) {
                 const outputs = [
@@ -114,13 +146,20 @@ export class FlameMintCommitmentBuilder {
                 continue;
             }
 
-            const outputs = this.finalOutputs(spec, funding, full, lockTime);
-            if (!outputs) {
+            const lastBurn = this.affordableBurn(spec, funding, lockTime);
+            if (!lastBurn) {
                 throw new FlameMintInsufficientFundsError(
                     `${funding.total.weiAmount} sat does not fund a single burn`
                 );
             }
-            txs.push(await this.signTx(funding, outputs, lockTime));
+            const last = this.periodOutputs(spec, lockTime, lastBurn);
+            const change = this.walletChange(
+                funding.inputs,
+                last,
+                lockTime,
+                spec.feeRates.burnTxSatVb
+            );
+            txs.push(await this.signTx(funding, [...last, ...change], lockTime));
             return txs;
         }
     }
@@ -225,7 +264,7 @@ export class FlameMintCommitmentBuilder {
             lockTime,
             spec
         );
-        const spent = spec.plan.burnPerPeriod.add(fee);
+        const spent = spec.plan.burnPerPeriod.add(this.nodeOutput(spec)).add(fee);
         if (funding.total.lt(spent.add(BtcAddress.dustLimit(this.reserveAddress)))) {
             return null;
         }
@@ -242,49 +281,49 @@ export class FlameMintCommitmentBuilder {
             paths: [this.reservePath],
             total: change
         };
-        const nextLockTime = lockTime + FLAME_MINT_BLOCKS_PER_PERIOD;
-        const nextFull = this.periodOutputsAboveDust(spec, nextLockTime, spec.plan.burnPerPeriod);
-        if (!nextFull || !this.finalOutputs(spec, next, nextFull, nextLockTime)) {
-            return null;
-        }
-        return change;
+        const nextLockTime = lockTime + spec.plan.durationBlocks;
+        return this.affordableBurn(spec, next, nextLockTime) ? change : null;
     }
 
-    private finalOutputs(
+    private affordableBurn(
         spec: FlameMintCommitmentSpec,
         funding: Funding,
-        full: PsbtOutput[],
         lockTime: number
-    ): PsbtOutput[] | null {
-        const fee = this.fee(funding.inputs, full, lockTime, spec);
-        if (funding.total.lt(fee)) {
+    ): CryptoAssetAmount<BtcAsset> | null {
+        const { burnPerPeriod, durationBlocks } = spec.plan;
+        const outputs = this.periodOutputs(spec, lockTime, burnPerPeriod);
+        const overhead = this.nodeOutput(spec).add(
+            this.fee(funding.inputs, outputs, lockTime, spec)
+        );
+        if (funding.total.lte(overhead)) {
             return null;
         }
-        const available = funding.total.sub(fee);
-        if (available.gte(spec.plan.burnPerPeriod)) {
-            return [
-                ...full,
-                ...this.walletChange(funding.inputs, full, lockTime, spec.feeRateSatVb)
-            ];
+        const available = funding.total.sub(overhead);
+        if (available.gte(burnPerPeriod)) {
+            return burnPerPeriod;
         }
-        return this.periodOutputsAboveDust(spec, lockTime, available);
+        return isFlameMintPartialBurn(available, durationBlocks) ? available : null;
     }
 
-    private periodOutputsAboveDust(
+    private periodOutputs(
         spec: FlameMintCommitmentSpec,
         lockHeight: number,
-        amount: CryptoAssetAmount<BtcAsset>
-    ): PsbtOutput[] | null {
-        const { plan, node } = spec;
+        burn: CryptoAssetAmount<BtcAsset>
+    ): PsbtOutput[] {
         const script = this.burnScriptEncoder.encode({
-            nodeBtcAddress: node.btcAddress,
-            flameAddress: plan.flameAddress,
-            lockHeight
+            flameAddress: spec.plan.flameAddress,
+            lockHeight,
+            durationBlocks: spec.plan.durationBlocks
         });
-        if (amount.lt(this.burnDustLimit(script))) {
-            return null;
-        }
-        return [{ script, value: amount.weiAmount }];
+        return [
+            { script, value: burn.weiAmount },
+            // the first output that is not OP_RETURN carries the voting rights of the burn
+            { address: spec.plan.nodeBtcAddress, value: this.nodeOutput(spec).weiAmount }
+        ];
+    }
+
+    private nodeOutput({ feeRates }: FlameMintCommitmentSpec): BtcAssetAmount {
+        return flameMintNodeOutput(feeRates.nodeOutputSatVb);
     }
 
     private validatePlan({ plan, node, startHeight }: FlameMintCommitmentSpec): void {
@@ -296,14 +335,10 @@ export class FlameMintCommitmentBuilder {
         if (!Number.isInteger(startHeight) || startHeight < 0) {
             throw new FlameMintInvalidPlanError(`${startHeight} is not a block height`);
         }
-        if (!plan.burnPerPeriod.gt(ZERO)) {
-            throw new FlameMintInvalidPlanError('the plan burns nothing per period');
+        assertFlameMintDuration(plan.durationBlocks);
+        if (plan.burnPerPeriod.lt(minBurn(plan.durationBlocks))) {
+            throw new FlameMintInvalidPlanError('the plan burns less than 1 sat per block');
         }
-    }
-
-    private burnDustLimit(script: Uint8Array): CryptoAssetAmount<BtcAsset> {
-        const type = BtcAddress.scriptType(script);
-        return type ? BtcAddress.typeDustLimit(type) : MIN_UNSPENDABLE_BURN;
     }
 
     private async signTx(
@@ -332,7 +367,7 @@ export class FlameMintCommitmentBuilder {
     ): CryptoAssetAmount<BtcAsset> {
         return this.psbtBuilder.calculateFee(
             { inputs, outputs, lockTime, allowUnknownOutputs: true },
-            spec.feeRateSatVb
+            spec.feeRates.burnTxSatVb
         );
     }
 

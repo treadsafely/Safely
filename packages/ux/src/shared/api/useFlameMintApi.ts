@@ -3,17 +3,16 @@ import { useMemo } from 'react';
 import type { BtcNetwork, RequestSigner } from '@safely/core';
 import { FlameMintApi } from '@safely/core';
 
-import { useBootConfig } from './useBootConfig';
+import { useFlameMintConfig } from './useFlameMintConfig';
 import { useAppContext } from '../providers';
 
 export function useFlameMintApi(
     network: BtcNetwork | undefined,
     signer: RequestSigner | null
 ): FlameMintApi | null {
-    const { blockchains } = useBootConfig();
     const { logger } = useAppContext();
 
-    const baseUrl = network ? blockchains.flame?.[network]?.mint?.api_url : undefined;
+    const baseUrl = useFlameMintConfig(network)?.api_url;
 
     return useMemo(
         () => (baseUrl && signer ? new FlameMintApi({ baseUrl, logger, signer }) : null),

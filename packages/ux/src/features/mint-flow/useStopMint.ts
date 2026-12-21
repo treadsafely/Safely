@@ -3,16 +3,19 @@ import { useMutation } from '@tanstack/react-query';
 import type { FlameMintCommitmentBuilder, MintSignedTx } from '@safely/core';
 import { FlameMintNothingToRefundError, toBig } from '@safely/core';
 
+import { MintUnconfirmedError } from './errors';
+import { sendMintCancellation } from './mint-commitment-registrar';
+import { MINT_MUTATION_SCOPE } from './mutation-scope';
 import type { MintFlowContext } from './useMintFlowContext';
 import { useMintFlowContext } from './useMintFlowContext';
 
 export type StopMintInput = {
     commitmentId: string;
-    refundReserve: boolean;
 };
 
 export type StopMintResult = {
     refundTxid: string | null;
+    isConfirmed: boolean;
 };
 
 async function signRefund(
@@ -37,17 +40,22 @@ export function useStopMint() {
     const resolveContext = useMintFlowContext();
 
     return useMutation<StopMintResult, Error, StopMintInput>({
-        async mutationFn({ commitmentId, refundReserve }) {
+        scope: MINT_MUTATION_SCOPE,
+        async mutationFn({ commitmentId }) {
             const context = resolveContext();
-            const { api, btcApi, builder } = context;
+            const { btcApi, builder, registrar } = context;
 
-            await api.stopCommitment(commitmentId);
-
-            const refund = refundReserve ? await signRefund(context, builder) : null;
-            const refundTxid = refund ? (await btcApi.sendTransaction(refund.rawTx)).txid : null;
-
+            const refund = await signRefund(context, builder);
+            if (refund) {
+                await sendMintCancellation(btcApi, refund);
+            }
+            const isConfirmed = await registrar.stop(commitmentId);
             await context.invalidate();
-            return { refundTxid };
+            // without a refund only the server can stop the chain
+            if (!refund && !isConfirmed) {
+                throw new MintUnconfirmedError(`the stop of ${commitmentId} was not confirmed`);
+            }
+            return { refundTxid: refund?.txid ?? null, isConfirmed };
         }
     });
 }

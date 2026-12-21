@@ -6,6 +6,7 @@ import type {
     GetMintPriceChartParams,
     MintApiBurnsPage,
     MintApiCurrentPrice,
+    MintApiFeeRates,
     MintApiPriceChart,
     MintApiScheduleCommitment,
     MintApiScheduleCommitmentRequest,
@@ -15,6 +16,7 @@ import type {
 import {
     MintBurnsPageSchema,
     MintCurrentPriceSchema,
+    MintFeeRatesSchema,
     MintPriceChartSchema,
     MintScheduleCommitmentSchema,
     MintScheduleCommitmentsSchema,
@@ -42,6 +44,10 @@ export class FlameMintApi extends ApiClient implements IIdentifiable {
 
     public getCurrentPrice(): Promise<MintApiCurrentPrice> {
         return this.getJson('/v1/mint/price/current', MintCurrentPriceSchema);
+    }
+
+    public getFeeRates(): Promise<MintApiFeeRates> {
+        return this.getJson('/v1/mint/fee-rates', MintFeeRatesSchema);
     }
 
     public getPriceChart(params: GetMintPriceChartParams): Promise<MintApiPriceChart> {

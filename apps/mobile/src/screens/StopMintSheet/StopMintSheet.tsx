@@ -17,8 +17,11 @@ const StopMintContent = () => {
 
     const handleStop = async () => {
         try {
-            await stop();
+            const result = await stop();
             close();
+            if (result && !result.isConfirmed) {
+                toast({ message: t('mint.stop.unconfirmed') });
+            }
         } catch (error) {
             toast({ message: t(resolveMintErrorKey(error)) });
         }

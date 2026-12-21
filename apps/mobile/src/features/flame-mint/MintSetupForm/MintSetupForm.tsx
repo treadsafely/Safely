@@ -107,7 +107,7 @@ export const MintSetupForm = (props: MintSetupFormProps) => {
                         value={form.amountText}
                         onChangeText={form.changeAmountText}
                         placeholder="0"
-                        errored={form.exceedsReserve}
+                        errored={form.exceedsReserve || form.isBelowMinimum}
                         currencySymbol={t('mint.setup.perDaySuffix', {
                             symbol: form.currencySymbol
                         })}
@@ -117,6 +117,11 @@ export const MintSetupForm = (props: MintSetupFormProps) => {
                     {form.exceedsReserve && (
                         <Text style={styles.reserve} variant="bodyM" color="accentRed">
                             {t('mint.setup.exceedsReserve', { value: format.btc(form.maxAmount) })}
+                        </Text>
+                    )}
+                    {form.isBelowMinimum && !form.exceedsReserve && (
+                        <Text style={styles.reserve} variant="bodyM" color="accentRed">
+                            {t('mint.setup.belowMinimum', { value: format.btc(form.minAmount) })}
                         </Text>
                     )}
                     <View style={styles.sliderBox}>

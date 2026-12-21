@@ -11,14 +11,13 @@ export const sMintNodeFlameWallet = zIndexedObject(
 
 export const sMintNode = zIndexedObject(
     {
-        id: z.string(),
         name: z.string(),
         btcAddress: z.string(),
         flameWallets: zIndexedArray(sMintNodeFlameWallet),
         createdAt: z.number(),
         isArchived: z.boolean()
     },
-    value => value.id
+    value => value.btcAddress
 );
 
 export type SMintNode = z.infer<typeof sMintNode>;

@@ -9,6 +9,7 @@ export {
     useMintBurnsQuery,
     useMintCommitmentsQuery,
     useMintCurrentPriceQuery,
+    useMintFeeRatesQuery,
     useMintPriceChartQuery
 } from './queries';
 export {

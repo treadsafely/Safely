@@ -6,7 +6,6 @@ import {
     BtcNetwork,
     isMintNodeAvailableFor,
     mintNodeFromStorage,
-    mintNodeId,
     mintNodeToStorage
 } from '@safely/core';
 import type { SMintNodes } from '@safely/sync-storage';
@@ -65,10 +64,10 @@ export function useAvailableMintNodes(): MintNode[] {
 function useStoredMintNode() {
     const stored = useStoredMintNodes();
 
-    return (id: string) => {
-        const entry = stored.find(item => item.id === id);
+    return (btcAddress: string) => {
+        const entry = stored.find(item => item.btcAddress === btcAddress);
         if (!entry) {
-            throw new Error(`node ${id} is not in the list`);
+            throw new Error(`node ${btcAddress} is not in the list`);
         }
         return entry;
     };
@@ -80,7 +79,7 @@ export function useAddMintNode() {
 
     return useMutation<void, Error, MintNodeInput>({
         async mutationFn(input) {
-            const existing = stored.find(item => item.id === mintNodeId(input.btcAddress));
+            const existing = stored.find(item => item.btcAddress === input.btcAddress);
             if (!existing) {
                 const entry = mintNodeToStorage(input, Date.now());
                 await update(draft => draft.push(entry));
@@ -91,7 +90,9 @@ export function useAddMintNode() {
                 wallet => wallet.address === input.flameWallet
             );
             if (hasWallet && !existing.isArchived) {
-                throw new MintNodeAlreadyAddedError(`node ${existing.id} is already in the list`);
+                throw new MintNodeAlreadyAddedError(
+                    `node ${existing.btcAddress} is already in the list`
+                );
             }
 
             await update(draft =>
@@ -115,7 +116,7 @@ export function useArchiveMintNode() {
     return useMutation<void, Error, MintNode>({
         mutationFn: node =>
             update(draft =>
-                draft.update(sMintNode.jsonArrayId(find(node.id)), nodeDraft =>
+                draft.update(sMintNode.jsonArrayId(find(node.btcAddress)), nodeDraft =>
                     nodeDraft.set('isArchived', true)
                 )
             )
@@ -129,7 +130,7 @@ export function useRenameMintNode() {
     return useMutation<void, Error, { node: MintNode; name: string }>({
         mutationFn: ({ node, name }) =>
             update(draft =>
-                draft.update(sMintNode.jsonArrayId(find(node.id)), nodeDraft =>
+                draft.update(sMintNode.jsonArrayId(find(node.btcAddress)), nodeDraft =>
                     nodeDraft.set('name', name)
                 )
             )

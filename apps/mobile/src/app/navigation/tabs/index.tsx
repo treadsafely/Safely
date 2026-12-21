@@ -3,7 +3,7 @@ import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom
 import i18next from 'i18next';
 import { useEffect, useState } from 'react';
 
-import { useHasPortfolio, useIsMintAvailable } from '@safely/ux';
+import { DEEP_LINK_PATHS, useHasPortfolio, useIsMintAvailable } from '@safely/ux';
 
 import { MintFlameScreen } from '@mobile/screens/MintFlameScreen';
 import { SafetyScreen } from '@mobile/screens/SafetyScreen';
@@ -39,6 +39,7 @@ export const TabsNavigator = createBottomTabNavigator({
         MintFlameScreen: {
             screen: MintFlameScreen,
             if: useIsMintAvailable,
+            linking: { path: DEEP_LINK_PATHS.tabs.mint.segment },
             options: () => ({
                 title: i18next.t('tabs.mint'),
                 tabBarIcon: ({ color }) => (

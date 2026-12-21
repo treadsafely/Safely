@@ -2,13 +2,13 @@ export type * from './types';
 export {
     mintBurnFromApi,
     mintCurrentPriceFromApi,
+    mintFeeRatesFromApi,
     mintScheduleCommitmentFromApi,
     signedMintScheduleCommitmentToApi
 } from './mappers';
 export {
     isMintNodeAvailableFor,
     mintNodeFromStorage,
-    mintNodeId,
     mintNodeLinkParams,
     mintNodeToStorage,
     parseMintNodeLinkParams,

@@ -1,12 +1,10 @@
 import { useCallback } from 'react';
 
-import { BTC_ASSET, BtcAssetAmount, toBig } from '@safely/core';
 import { useActiveMintWallet, useMintNodes, useSubmitMint } from '@safely/ux';
 
-import { useFlameMint, type MintPlan } from '@mobile/entities/flame-mint';
+import { burnPerPeriodOf, type MintPlan } from '@mobile/entities/flame-mint';
 
 export function useConfirmMint() {
-    const mint = useFlameMint();
     const mintWallet = useActiveMintWallet();
     const nodes = useMintNodes();
     const { mutateAsync: submit } = useSubmitMint();
@@ -17,18 +15,16 @@ export function useConfirmMint() {
             if (!mintWallet || !node) {
                 throw new Error('the mint wallet or the node is gone');
             }
-            await submit({
+            return await submit({
                 plan: {
                     nodeBtcAddress: node.btcAddress,
                     flameAddress: mintWallet.flameAddress,
-                    burnPerPeriod: BtcAssetAmount.fromRelativeAmount(
-                        toBig(plan.burnPerDayBtc).round(BTC_ASSET.decimals, 0)
-                    )
+                    burnPerPeriod: burnPerPeriodOf(plan),
+                    durationBlocks: plan.durationBlocks
                 },
-                node,
-                replaces: mint.activeCommitment
+                node
             });
         },
-        [mint.activeCommitment, mintWallet, nodes, submit]
+        [mintWallet, nodes, submit]
     );
 }

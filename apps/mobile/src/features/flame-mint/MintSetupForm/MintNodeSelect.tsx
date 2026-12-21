@@ -56,7 +56,7 @@ export const MintNodeSelect = (props: MintNodeSelectProps) => {
             <List.Group withoutBottomMargin variant="divided">
                 {nodes.map(node => (
                     <MintNodeCard
-                        key={node.id}
+                        key={node.btcAddress}
                         node={node}
                         onPress={() => handleSelect(node.btcAddress)}
                         trailing={

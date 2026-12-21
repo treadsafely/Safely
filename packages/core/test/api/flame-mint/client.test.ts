@@ -8,7 +8,12 @@ const BASE_URL = 'http://mint.test/';
 const commitment = {
     id: 'commitment-1',
     status: 'active',
-    plan: { node_btc_address: 'bc1node', flame_address: 'flame-1', burn_per_period_sats: '10000' },
+    plan: {
+        node_btc_address: 'bc1node',
+        flame_address: 'flame-1',
+        burn_per_period_sats: '10000',
+        burn_duration_blocks: 144
+    },
     started_at: 1,
     ended_at: null,
     end_reason: null,
@@ -59,6 +64,21 @@ describe('FlameMintApi', () => {
         const [url, init] = fetchMock.mock.calls[0]!;
         expect(url).toBe('http://mint.test/v1/mint/price/current');
         expect(init!.headers).not.toHaveProperty('Authorization');
+    });
+
+    it('reads the fee rates and refuses one that would drain the wallet', async () => {
+        const api = new FlameMintApi({ baseUrl: BASE_URL, signer });
+        const rates = { burn_tx_sat_vb: 12.5, node_output_sat_vb: 20 };
+        const fetchMock = respond(rates);
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(api.getFeeRates()).resolves.toEqual(rates);
+        expect(fetchMock.mock.calls[0]![0]).toBe('http://mint.test/v1/mint/fee-rates');
+
+        for (const broken of [0, 1001]) {
+            vi.stubGlobal('fetch', respond({ ...rates, node_output_sat_vb: broken }));
+            await expect(api.getFeeRates()).rejects.toThrow();
+        }
     });
 
     it('submits a commitment with an idempotent signed PUT', async () => {

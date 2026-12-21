@@ -34,7 +34,9 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
     const forecast = forecastMint({
         reserveBtc: mint.availableBtc,
         burnPerDayBtc: plan.burnPerDayBtc,
+        durationBlocks: plan.durationBlocks,
         priceSats: mint.currentPriceSats,
+        feeRates: mint.feeRates,
         now: Date.now()
     });
 

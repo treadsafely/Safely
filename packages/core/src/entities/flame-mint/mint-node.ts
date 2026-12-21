@@ -1,7 +1,5 @@
-import { sha256 } from '@noble/hashes/sha2.js';
 import { z } from 'zod';
 
-import { toHex, utf8 } from '@safely/sync/buffer';
 import { sMintNode, sMintNodeFlameWallet, type SMintNode } from '@safely/sync-storage';
 
 import type { MintNode, MintNodeInput } from './types';
@@ -18,10 +16,15 @@ export const MINT_NODE_LINK_PREFIXES = [
     `https://link.safely.app/${MINT_NODE_LINK_PATH}`
 ] as const;
 
-const MINT_NODE_ID_DOMAIN = 'safely/mint-node/v2';
-
 const sMintNodeLinkParams = z.strictObject({
-    node_btc_address: z.string().refine(value => BtcAddress.validForNetwork(value) !== null),
+    node_btc_address: z.string().transform((value, ctx) => {
+        const address = BtcAddress.normalize(value);
+        if (address === null) {
+            ctx.addIssue({ code: 'custom', message: 'invalid BTC address' });
+            return z.NEVER;
+        }
+        return address;
+    }),
     allowed_flame_wallet: z.string().refine(value => FlameAddress.validForNetwork(value) !== null),
     name: z.string().trim().min(1).max(MINT_NODE_NAME_MAX_LENGTH)
 });
@@ -46,17 +49,12 @@ export function mintNodeLinkParams(input: MintNodeInput): Record<string, string>
     };
 }
 
-export function mintNodeId(btcAddress: string): string {
-    return toHex(sha256(utf8(JSON.stringify([MINT_NODE_ID_DOMAIN, btcAddress]))));
-}
-
 export function mintNodeFromStorage(node: SMintNode): MintNode | null {
     const network = BtcAddress.validForNetwork(node.btcAddress);
-    if (!network || mintNodeId(node.btcAddress) !== node.id) {
+    if (!network || BtcAddress.normalize(node.btcAddress) !== node.btcAddress) {
         return null;
     }
     return {
-        id: node.id,
         name: node.name,
         btcAddress: node.btcAddress,
         flameWallets: node.flameWallets.map(wallet => wallet.address),
@@ -68,7 +66,6 @@ export function mintNodeFromStorage(node: SMintNode): MintNode | null {
 
 export function mintNodeToStorage(input: MintNodeInput, createdAt: number): SMintNode {
     return sMintNode.toJson({
-        id: mintNodeId(input.btcAddress),
         name: input.name,
         btcAddress: input.btcAddress,
         flameWallets: [sMintNodeFlameWallet.toJson({ address: input.flameWallet })],

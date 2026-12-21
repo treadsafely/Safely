@@ -8,27 +8,34 @@ import type {
     MintScheduleCommitment,
     SignedMintScheduleCommitment
 } from '@safely/core';
-import { FlameMintApiError, signedMintScheduleCommitmentToApi, toBig } from '@safely/core';
+import {
+    mintFeeRatesFromApi,
+    mintScheduleCommitmentFromApi,
+    signedMintScheduleCommitmentToApi,
+    toBig
+} from '@safely/core';
 
 import { useSendChains } from '../blockchain-send';
-import { MintRejectedError, MintUnavailableError } from './errors';
+import { MintUnavailableError } from './errors';
+import { sendMintCancellation } from './mint-commitment-registrar';
+import { MINT_MUTATION_SCOPE } from './mutation-scope';
 import { useMintFlowContext } from './useMintFlowContext';
+import { resolveActiveMintCommitment } from '../../entities';
 
 export type SubmitMintInput = {
     plan: MintPlan;
     node: MintNode;
-    replaces: MintScheduleCommitment | null;
 };
 
-// TODO: read the next lock height from the locally persisted commitment once it lands in sync storage
 function resolveStartHeight(replaces: MintScheduleCommitment | null, tipHeight: number): number {
     if (!replaces) {
         return tipHeight;
     }
     if (replaces.nextLockHeight === null) {
-        throw new MintUnavailableError(`commitment ${replaces.id} has no scheduled burn left`);
+        throw new MintUnavailableError(`commitment ${replaces.id} has no next lock height`);
     }
-    return replaces.nextLockHeight;
+    // a burn that is already due would use up its late confirmation slack
+    return Math.max(replaces.nextLockHeight, tipHeight);
 }
 
 export function useSubmitMint() {
@@ -36,28 +43,37 @@ export function useSubmitMint() {
     const btcChain = useSendChains().btc;
 
     return useMutation<SignedMintScheduleCommitment, Error, SubmitMintInput>({
-        async mutationFn({ plan, node, replaces }) {
+        scope: MINT_MUTATION_SCOPE,
+        async mutationFn({ plan, node }) {
             if (!btcChain?.utxos || btcChain.isLocked) {
                 throw new MintUnavailableError('wallet balance is not ready to fund the mint');
             }
             const context = resolveContext();
-            const { api, btcApi, builder } = context;
+            const { api, btcApi, builder, registrar } = context;
 
-            const [tipHeight, fees, reserveUtxos] = await Promise.all([
+            const [tipHeight, fees, feeRates, reserveUtxos, { commitments }] = await Promise.all([
                 btcApi.getBlockTipHeight(),
                 btcApi.getFeePrice(),
-                context.getReserveUtxos()
+                api.getFeeRates(),
+                context.getReserveUtxos(),
+                api.getCommitments()
             ]);
-            const feeRateSatVb = toBig(fees.fast_send.fee);
+            const replaces = resolveActiveMintCommitment(
+                commitments.map(mintScheduleCommitmentFromApi)
+            );
             const spec: FlameMintCommitmentSpec = {
                 plan,
                 node,
                 startHeight: resolveStartHeight(replaces, tipHeight),
-                feeRateSatVb
+                feeRates: mintFeeRatesFromApi(feeRates)
             };
 
             const consolidation = replaces
-                ? await builder.signReserveConsolidation(btcChain.utxos, reserveUtxos, feeRateSatVb)
+                ? await builder.signReserveConsolidation(
+                      btcChain.utxos,
+                      reserveUtxos,
+                      toBig(fees.fast_send.fee)
+                  )
                 : null;
             const txs = consolidation
                 ? await builder.sign(spec, [], [consolidation.reserveUtxo])
@@ -70,28 +86,25 @@ export function useSubmitMint() {
                 txs
             };
 
-            // broadcast only once the new chain is signed: this tx is what invalidates the old one
-            if (consolidation) {
-                await btcApi.sendTransaction(consolidation.rawTx);
-            }
+            const request = signedMintScheduleCommitmentToApi(commitment);
 
-            // TODO: persist the signed commitment in sync storage before submitting, so any device can cancel a refused one
             try {
-                await api.submitCommitment(
-                    commitment.id,
-                    signedMintScheduleCommitmentToApi(commitment)
-                );
-            } catch (error) {
-                if (error instanceof FlameMintApiError && error.isRejection) {
-                    throw new MintRejectedError(error.code, error.message);
+                if (consolidation && replaces) {
+                    await sendMintCancellation(btcApi, consolidation);
+                    try {
+                        await registrar.submit(commitment.id, request);
+                    } catch (error) {
+                        // the transfer has already killed the old chain
+                        await registrar.stop(replaces.id);
+                        throw error;
+                    }
+                } else {
+                    await registrar.submit(commitment.id, request);
+                    await btcApi.sendTransaction(txs[0].rawTx);
                 }
-                throw error;
+            } finally {
+                await context.invalidate();
             }
-
-            if (!consolidation) {
-                await btcApi.sendTransaction(txs[0].rawTx);
-            }
-            await context.invalidate();
             return commitment;
         }
     });

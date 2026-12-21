@@ -1,7 +1,3 @@
-export class FlameMintBurnFormatUnspecifiedError extends Error {
-    public override readonly name = 'FlameMintBurnFormatUnspecifiedError';
-}
-
 export class FlameMintInvalidPlanError extends Error {
     public override readonly name = 'FlameMintInvalidPlanError';
 }

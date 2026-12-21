@@ -1110,6 +1110,8 @@
             "title": "Minting",
             "none": "Not started",
             "active": "Active",
+            "stalled": "Needs attention",
+            "stalledDescription": "The next burn was not sent in time, most likely because network fees were too high. The BTC left in your balance is not burned. Update the settings to continue, or stop minting.",
             "stopped": "Stopped",
             "description": "Burn a set amount of BTC every day and receive FLM automatically through a node you choose. You can change or stop it at any time.",
             "unavailable": "Unavailable",
@@ -1143,6 +1145,7 @@
             "subtitle": "A set amount of BTC is burned every day, and FLM is credited automatically",
             "amountTitle": "Burn amount",
             "exceedsReserve": "Exceeds your balance of {{value}}",
+            "belowMinimum": "The minimum is {{value}} a day",
             "forecastTitle": "Forecast",
             "duration": "Balance lasts",
             "expected": "You'll receive",
@@ -1153,6 +1156,7 @@
             "noNodes": "No nodes added"
         },
         "stop": {
+            "unconfirmed": "Your BTC is back in the wallet and no more will be burned. The mint service isn't responding, so the status will update later.",
             "title": "Stop minting?",
             "message": "No more BTC will be burned. The FLM you've already received stays in your wallet.",
             "cancel": "Cancel",
@@ -1212,7 +1216,8 @@
         "errors": {
             "insufficientFunds": "Not enough BTC to fund the burns",
             "rejected": "The mint service declined this setup. Check the node details and try again.",
-            "unavailable": "Minting is not available right now"
+            "unavailable": "Minting is not available right now",
+            "unconfirmed": "The mint service didn't respond. Check the minting status and try again."
         },
         "nodes": {
             "title": "Flame nodes",

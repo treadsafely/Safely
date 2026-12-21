@@ -5,11 +5,13 @@ import type {
     MintApiScheduleCommitments,
     MintBurn,
     MintCurrentPrice,
+    MintFeeRates,
     MintScheduleCommitment
 } from '@safely/core';
 import {
     mintBurnFromApi,
     mintCurrentPriceFromApi,
+    mintFeeRatesFromApi,
     mintScheduleCommitmentFromApi
 } from '@safely/core';
 
@@ -25,6 +27,17 @@ export function useMintCurrentPriceQuery() {
     return useQuery<MintCurrentPrice>({
         queryKey: flameMintKeys.currentPrice(api?.id ?? '').toKey(),
         queryFn: api ? async () => mintCurrentPriceFromApi(await api.getCurrentPrice()) : skipToken,
+        staleTime: QUERIES_STALE_TIME.ACTIVITY,
+        refetchInterval: QUERIES_REFETCH_INTERVAL.TRANSACTION
+    });
+}
+
+export function useMintFeeRatesQuery() {
+    const api = useActiveFlameMintApi();
+
+    return useQuery<MintFeeRates>({
+        queryKey: flameMintKeys.feeRates(api?.id ?? '').toKey(),
+        queryFn: api ? async () => mintFeeRatesFromApi(await api.getFeeRates()) : skipToken,
         staleTime: QUERIES_STALE_TIME.ACTIVITY,
         refetchInterval: QUERIES_REFETCH_INTERVAL.TRANSACTION
     });

@@ -13,15 +13,15 @@ import { useCopy } from '@mobile/shared/utils/copy';
 
 import { styles } from './MintNodeModal.styles';
 
-type MintNodeModalProps = StaticScreenProps<{ nodeId: string }>;
+type MintNodeModalProps = StaticScreenProps<{ nodeBtcAddress: string }>;
 
 export const MintNodeModal = (props: MintNodeModalProps) => {
-    const { nodeId } = props.route.params;
+    const { nodeBtcAddress } = props.route.params;
     const { t } = useTranslation();
     const navigation = useNavigation();
     const copy = useCopy();
     const rootNavigation = useNavigation<NativeStackNavigationProp<{ SettingsModal: undefined }>>();
-    const node = useMintNodes().find(item => item.id === nodeId);
+    const node = useMintNodes().find(item => item.btcAddress === nodeBtcAddress);
     const renameNode = useRenameMintNode();
     const { mutateAsync: archiveNode } = useArchiveMintNode();
     const [name, setName] = useState(node?.name ?? '');

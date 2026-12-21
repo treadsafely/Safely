@@ -1,9 +1,5 @@
-import {
-    BtcTxChainInsufficientFundsError,
-    FlameMintBurnFormatUnspecifiedError,
-    FlameMintInsufficientFundsError
-} from '@safely/core';
-import { MintRejectedError, MintUnavailableError } from '@safely/ux';
+import { BtcTxChainInsufficientFundsError, FlameMintInsufficientFundsError } from '@safely/core';
+import { MintRejectedError, MintUnavailableError, MintUnconfirmedError } from '@safely/ux';
 
 export function resolveMintErrorKey(error: unknown): string {
     if (
@@ -12,13 +8,13 @@ export function resolveMintErrorKey(error: unknown): string {
     ) {
         return 'mint.errors.insufficientFunds';
     }
+    if (error instanceof MintUnconfirmedError) {
+        return 'mint.errors.unconfirmed';
+    }
     if (error instanceof MintRejectedError) {
         return 'mint.errors.rejected';
     }
-    if (
-        error instanceof MintUnavailableError ||
-        error instanceof FlameMintBurnFormatUnspecifiedError
-    ) {
+    if (error instanceof MintUnavailableError) {
         return 'mint.errors.unavailable';
     }
     return 'common.errors.unknown';

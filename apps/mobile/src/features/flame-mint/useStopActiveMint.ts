@@ -10,9 +10,9 @@ export function useStopActiveMint() {
 
     const stop = useCallback(async () => {
         if (!activeCommitment) {
-            return;
+            return null;
         }
-        await stopMint({ commitmentId: activeCommitment.id, refundReserve: true });
+        return await stopMint({ commitmentId: activeCommitment.id });
     }, [activeCommitment, stopMint]);
 
     return { stop, isPending };

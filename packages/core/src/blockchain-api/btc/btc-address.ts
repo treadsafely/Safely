@@ -46,6 +46,16 @@ export class BtcAddress {
         }
     }
 
+    // BIP-173 lets a bech32 address come in upper case, as QR codes often do.
+    public static normalize(address: string): string | null {
+        const network = this.validForNetwork(address);
+        if (!network) {
+            return null;
+        }
+        const lowerCased = address.toLowerCase();
+        return lowerCased.startsWith(`${btcNetworkConfig[network].bech32}1`) ? lowerCased : address;
+    }
+
     public static type(address: string): BitcoinAddressType {
         const network = this.validForNetwork(address);
         const decoded = network && Address(btcNetworkConfig[network]).decode(address);

@@ -8,6 +8,7 @@ import type {
 } from '@safely/core';
 import { averageSatsPerFlame } from '@safely/core';
 
+import { burnPerDayOf } from './burn-rate';
 import type { MintHistoryEntry, MintSetup, MintStats } from './types';
 
 export function amountToNumber(amount: CryptoAssetAmount<BtcAsset | FlameAsset>): number {
@@ -29,7 +30,8 @@ export function toMintSetups(commitments: MintScheduleCommitment[]): MintSetup[]
         index: commitments.length - position,
         status: commitment.status,
         plan: {
-            burnPerDayBtc: amountToNumber(commitment.plan.burnPerPeriod),
+            burnPerDayBtc: burnPerDayOf(commitment.plan),
+            durationBlocks: commitment.plan.durationBlocks,
             nodeBtcAddress: commitment.plan.nodeBtcAddress
         },
         startedAt: commitment.startedAt,

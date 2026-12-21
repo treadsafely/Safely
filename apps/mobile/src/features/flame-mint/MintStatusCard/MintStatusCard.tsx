@@ -28,6 +28,7 @@ const STATUS_BADGE: Record<
     unavailable: { key: 'mint.status.unavailable', type: 'neutral' },
     none: { key: 'mint.status.none', type: 'neutral' },
     active: { key: 'mint.status.active', type: 'success' },
+    stalled: { key: 'mint.status.stalled', type: 'warning' },
     stopped: { key: 'mint.status.stopped', type: 'warning' }
 };
 
@@ -57,13 +58,18 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
                     {t('mint.status.description')}
                 </Text>
             )}
+            {mint.status === 'stalled' && (
+                <Text variant="bodyM" color="secondary" style={styles.description}>
+                    {t('mint.status.stalledDescription')}
+                </Text>
+            )}
             {mint.status === 'unavailable' && (
                 <Text variant="bodyM" color="secondary" style={styles.description}>
                     {t('mint.status.unavailableDescription')}
                 </Text>
             )}
             <List.Group withoutBottomMargin>
-                <TableCell columnDivider rowDivider={mint.status === 'active'}>
+                <TableCell columnDivider rowDivider={mint.activeCommitment !== null}>
                     <TableCell.Column>
                         <TableCell.Label>{t('mint.stats.minted')}</TableCell.Label>
                         <Text variant="labelL" monospace numberOfLines={1}>
@@ -86,7 +92,7 @@ export const MintStatusCard = (props: MintStatusCardProps) => {
                         </TableCell.Column>
                     )}
                 </TableCell>
-                {mint.status === 'active' && <MintSchedule />}
+                {mint.activeCommitment && <MintSchedule />}
             </List.Group>
             <MintActions
                 status={mint.status}
@@ -111,7 +117,9 @@ const MintSchedule = () => {
     const forecast = forecastMint({
         reserveBtc: mint.reserveBtc,
         burnPerDayBtc: mint.plan.burnPerDayBtc,
+        durationBlocks: mint.plan.durationBlocks,
         priceSats: mint.currentPriceSats,
+        feeRates: mint.feeRates,
         now: Date.now()
     });
 
@@ -129,7 +137,7 @@ const MintSchedule = () => {
                     <TableCell.Value monospace>{format.btc(mint.reserveBtc)}</TableCell.Value>
                 </TableCell.Column>
             </TableCell>
-            {forecast && (
+            {forecast && mint.status === 'active' && (
                 <TableCell>
                     <TableCell.Column leading>
                         <TableCell.Label>{t('mint.stats.lasts')}</TableCell.Label>
@@ -170,7 +178,7 @@ const MintActions = (props: MintActionsProps) => {
 
     if (status === 'unavailable' || isLoading) return null;
 
-    if (status !== 'active') {
+    if (status !== 'active' && status !== 'stalled') {
         return (
             <View style={styles.actions}>
                 <Button type="primary" style={styles.action} onPress={onStart}>

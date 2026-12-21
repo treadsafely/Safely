@@ -32,7 +32,7 @@ export const MintFlameScreen = () => {
     const needsNode =
         !mint.isLoading &&
         nodes.length === 0 &&
-        mint.status !== 'active' &&
+        !mint.activeCommitment &&
         mint.stats.mintedFlame === 0;
 
     if (needsNode) {

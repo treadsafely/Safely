@@ -2,13 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import type { BtcApi, BtcApiUtxo, FlameMintApi } from '@safely/core';
-import {
-    BtcNetwork,
-    FlameMintCommitmentBuilder,
-    UnspecifiedFlameMintBurnScriptEncoder
-} from '@safely/core';
+import { BtcNetwork, FlameMintBurnScriptEncoder, FlameMintCommitmentBuilder } from '@safely/core';
 
 import { MintUnavailableError } from './errors';
+import { MintCommitmentRegistrar } from './mint-commitment-registrar';
 import type { ActiveMintWallet } from '../../entities';
 import {
     btcUtxoKeys,
@@ -17,15 +14,14 @@ import {
     useActiveFlameMintApi,
     useActiveMintWallet
 } from '../../entities';
-import { useBtcApi } from '../../shared';
-
-const burnScriptEncoder = new UnspecifiedFlameMintBurnScriptEncoder();
+import { useBtcApi, useFlameMintConfig, useLogger } from '../../shared';
 
 export type MintFlowContext = {
     api: FlameMintApi;
     btcApi: BtcApi;
     mintWallet: ActiveMintWallet;
     builder: FlameMintCommitmentBuilder;
+    registrar: MintCommitmentRegistrar;
     getReserveUtxos(): Promise<BtcApiUtxo[]>;
     invalidate(): Promise<void>;
 };
@@ -35,11 +31,22 @@ export function useMintFlowContext(): () => MintFlowContext {
     const mintWallet = useActiveMintWallet();
     const btcApi = useBtcApi(mintWallet?.wallet.network ?? BtcNetwork.MAINNET);
     const queryClient = useQueryClient();
+    const logger = useLogger('mint-registrar');
 
-    const builder = useMemo(
-        () => mintWallet && new FlameMintCommitmentBuilder(mintWallet.wallet, burnScriptEncoder),
-        [mintWallet]
-    );
+    const mintConfig = useFlameMintConfig(mintWallet?.wallet.network);
+    const noticeBlocks = mintConfig?.burn_notice_blocks;
+    const gapBlocks = mintConfig?.burn_gap_blocks;
+
+    const builder = useMemo(() => {
+        if (!mintWallet || noticeBlocks === undefined || gapBlocks === undefined) {
+            return null;
+        }
+        const { wallet } = mintWallet;
+        return new FlameMintCommitmentBuilder(
+            wallet,
+            new FlameMintBurnScriptEncoder(wallet.network, { noticeBlocks, gapBlocks })
+        );
+    }, [mintWallet, noticeBlocks, gapBlocks]);
 
     return useCallback(() => {
         if (!api || !mintWallet || !builder) {
@@ -62,6 +69,8 @@ export function useMintFlowContext(): () => MintFlowContext {
                 staleTime: 0
             });
 
-        return { api, btcApi, mintWallet, builder, getReserveUtxos, invalidate };
-    }, [api, btcApi, mintWallet, builder, queryClient]);
+        const registrar = new MintCommitmentRegistrar(api, logger);
+
+        return { api, btcApi, mintWallet, builder, registrar, getReserveUtxos, invalidate };
+    }, [api, btcApi, mintWallet, builder, queryClient, logger]);
 }

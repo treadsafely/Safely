@@ -1,3 +1,5 @@
+import type Big from 'big.js';
+
 import type {
     MintApiScheduleCommitmentEndReason,
     MintApiScheduleCommitmentStatus
@@ -9,6 +11,11 @@ export type MintCurrentPrice = {
     satsPerFlame: number | null;
 };
 
+export type MintFeeRates = {
+    burnTxSatVb: Big;
+    nodeOutputSatVb: Big;
+};
+
 export type MintNodeInput = {
     name: string;
     btcAddress: string;
@@ -16,7 +23,6 @@ export type MintNodeInput = {
 };
 
 export type MintNode = {
-    id: string;
     name: string;
     btcAddress: string;
     flameWallets: string[];
@@ -29,6 +35,7 @@ export type MintPlan = {
     nodeBtcAddress: string;
     flameAddress: string;
     burnPerPeriod: CryptoAssetAmount<BtcAsset>;
+    durationBlocks: number;
 };
 
 export type MintTotals = {

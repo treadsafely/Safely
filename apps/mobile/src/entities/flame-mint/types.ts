@@ -5,6 +5,7 @@ export type { MintStatus };
 
 export type MintPlan = {
     burnPerDayBtc: number;
+    durationBlocks: number;
     nodeBtcAddress: string;
 };
 
