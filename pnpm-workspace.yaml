@@ -39,9 +39,11 @@ catalog:
   vite-plugin-svgr: '^5.2.0'
 
 minimumReleaseAge: 5760
-# Temporary, exact versions only: the cross-spawn fix for GHSA-ghv9-86vm-4v8m clears the age on 2026-12-03 — drop then.
+# Temporary, exact versions only: flame-lib's decaf448 release (our own package, published by its CI
+# through npm trusted publishing) clears the age on 2026-12-26 — drop then.
 minimumReleaseAgeExclude:
-  - 'cross-spawn@6.0.10 || 7.1.2'
+  - '@runflame/wallet-rn@0.0.1-rc.57'
+  - '@runflame/wallet-wasm@0.0.1-rc.57'
 
 # Already pnpm's default — stated explicitly because electron-forge refuses to
 # package unless `hoist-pattern` or `public-hoist-pattern` is set (or node-linker is

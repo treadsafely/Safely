@@ -38,6 +38,7 @@ function amountFromOpening(opening: FlameNoteOpening): FlameOutputAmount {
         case 'unknownVersion':
         case 'undecryptable':
         case 'notConfidential':
+        case 'notClear':
         case 'error':
             return { status: 'unreadable' };
         default:

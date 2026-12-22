@@ -292,8 +292,11 @@ Seventeen `tar` 7.5.22 advisories (2026-12-02, expiring 2027-01-04) are `build` 
 overrides: every fix but one is only in tar 8.x, a major @electron/rebuild and @electron/node-gyp
 were not written against, and their only tar calls unpack archives during a rebuild that
 `onlyModules: []` never starts. Replace them with a `tar@6`/`tar@7` override to 8.x once `make:mas`
-is verified on it. The `cross-spawn` fix went in as an override the day it was still too young, through
-an exact-version `minimumReleaseAgeExclude` entry — drop that entry once 2026-12-03 has passed.
+is verified on it.
+
+`minimumReleaseAgeExclude` takes exact versions only, each with the date it clears the age, and the
+entry goes once that date has passed: today `@runflame/wallet-rn` / `@runflame/wallet-wasm`
+`0.0.1-rc.57`, our own flame-lib release published by its CI, which clears on 2026-12-26.
 
 ## Dependabot
 

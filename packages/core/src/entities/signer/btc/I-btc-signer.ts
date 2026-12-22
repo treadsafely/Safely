@@ -10,6 +10,11 @@ export interface BtcSigningRequest {
     }>;
 }
 
+export interface IBtcSigningResource extends Disposable {
+    sign(tx: BtcSigningRequest): Promise<Buffer>;
+}
+
 export interface IBtcSigner {
     sign(tx: BtcSigningRequest): Promise<Buffer>;
+    unlock(): Promise<IBtcSigningResource>;
 }

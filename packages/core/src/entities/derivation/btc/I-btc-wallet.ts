@@ -1,6 +1,6 @@
 import type { BtcWalletId } from './btc-wallet-id';
 import type { BtcNetwork, BtcWalletType } from '../../blockchain';
-import type { BtcSigningRequest } from '../../signer';
+import type { BtcSigningRequest, IBtcSigningResource } from '../../signer';
 import type { Derivation } from '../derivation';
 
 export interface BtcWalletReadOnly {
@@ -19,6 +19,8 @@ export interface SignableBtcWallet extends BtcWalletReadOnly {
     isPrevTxsRequired: boolean;
 
     sign(tx: BtcSigningRequest): Promise<Buffer>;
+
+    unlockSigning(): Promise<IBtcSigningResource>;
 }
 
 export type BtcWallet = BtcWalletReadOnly | SignableBtcWallet;

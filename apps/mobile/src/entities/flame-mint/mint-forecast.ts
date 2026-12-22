@@ -23,6 +23,14 @@ function partialBurnSats(remainderSats: number, durationBlocks: number): number 
     return isFlameMintPartialBurn(remainder, durationBlocks) ? remainderSats : 0;
 }
 
+function burnTxFeeSats(feeRates: MintFeeRates): number {
+    return Math.ceil(feeRates.burnTxSatVb.toNumber() * FLAME_MINT_BURN_TX_VBYTES);
+}
+
+export function networkFeePerDayBtc(feeRates: MintFeeRates, durationBlocks: number): number {
+    return (burnTxFeeSats(feeRates) * BLOCKS_PER_DAY) / durationBlocks / SATS_PER_BTC;
+}
+
 export function forecastMint(params: {
     reserveBtc: number;
     burnPerDayBtc: number;
@@ -37,8 +45,7 @@ export function forecastMint(params: {
     const reserveSats = Math.round(reserveBtc * SATS_PER_BTC);
     const burnSats = Number(burnPerPeriodOf({ burnPerDayBtc, durationBlocks }).weiAmount);
     const overheadSats =
-        Number(flameMintNodeOutput(feeRates.nodeOutputSatVb).weiAmount) +
-        Math.ceil(feeRates.burnTxSatVb.toNumber() * FLAME_MINT_BURN_TX_VBYTES);
+        Number(flameMintNodeOutput(feeRates.nodeOutputSatVb).weiAmount) + burnTxFeeSats(feeRates);
     const costSats = burnSats + overheadSats;
     const fullBurns = Math.floor(reserveSats / costSats);
     const lastBurnSats = partialBurnSats(

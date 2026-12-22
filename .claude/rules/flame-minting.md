@@ -25,17 +25,16 @@ number.
 FLM is minted by burning BTC in favour of a Flame node: the burn gives the node voting weight, and
 the reward goes straight to the Flame address written into the burn. The wallet signs the whole
 chain of burns in advance, one tx per period (`D` blocks, today 144), each spending the reserve
-output of the previous one. The mint service stores the chain and broadcasts each tx when its lock
-height comes. It has no keys: it can be on time, late or silent, but cannot change an amount or an
-address.
+output of the previous one. The mint service stores the chain and broadcasts each tx, the first one
+included, when its lock height comes; the client never broadcasts a tx of the chain. It has no keys:
+it can be on time, late or silent, but cannot change an amount or an address.
 
 ```
 Wallet                        Mint service                    Bitcoin
   | signs tx0..txN                 |                              |
   | PUT /commitments/{id} -------> | validates, stores            |
-  | tx0 --------------------------------------------------------> |
   |                                | every 30 s: lock <= tip?     |
-  |                                | tx1, tx2, ... -------------> |
+  |                                | tx0, tx1, ... -------------> |
   | GET /commitments, /burns ----> | history                      |
   | reserve refund ---------------------------------------------> |
   | DELETE /commitments/{id} ----> | stops broadcasting           |
@@ -64,20 +63,20 @@ so money there is not part of the balance the user sees.
 The script is exactly `6a 42` and one 66-byte push. Flame reads the first direct push only: a record
 split over several pushes burns the BTC for nothing.
 
-| Bytes | Field          | Value                                                             |
-| ----- | -------------- | ----------------------------------------------------------------- |
-| 0–3   | selector       | `BURN`                                                            |
-| 4–59  | reward address | the wallet's 56-byte decaf448 public key; today a stub, see below |
-| 60–63 | start          | u32 LE                                                            |
-| 64–65 | duration       | u16 LE, `D` from the plan                                         |
+| Bytes | Field          | Value                                                 |
+| ----- | -------------- | ----------------------------------------------------- |
+| 0–3   | selector       | `BURN`                                                |
+| 4–59  | reward address | the wallet's spend key, a 56-byte decaf448 public key |
+| 60–63 | start          | u32 LE                                                |
+| 64–65 | duration       | u16 LE, `D` from the plan                             |
 
-**Key size.** The reward address is the public key of the Flame wallet on decaf448: 56 bytes, hence
-the 66-byte record. The wallet still has ristretto255 keys of 32 bytes, so
-`FlameMintBurnScriptEncoder` writes the spend key and 24 zeros. That is a stub for testing the
-format: nobody can claim a reward sent to it, so do not enable minting on mainnet with it. Keys of
-the two curves do not convert. The real key needs a new derivation from the seed, address format and
-wallet SDK, none of which `flame448` had on 2026-12-06; then the encoder reads 56 bytes and drops
-the zeros, the record layout stays, and chains signed with the stub have to be signed again.
+**Key.** Flame keys are on decaf448 since `@runflame/wallet-*` `0.0.1-rc.57` (flame-lib PR #80).
+`FlameMintBurnScriptEncoder` takes the plan's receiving address (`t1…` + `i1…`, 98 characters each,
+bech32m of one 56-byte key, so longer than bech32m's default limit of 90), checks both halves and
+writes the first, which equals the wallet's `predicate`. The mint service checks the same:
+`flame_address` must be a Flame tracking or receiving address of 56-byte keys, or
+`422 chain_invalid`. Wallets created before rc.57 hold ristretto255 keys and addresses of 32 bytes
+that the SDK, the node and the service all refuse; nothing migrates them.
 
 ### Timing
 
@@ -165,6 +164,12 @@ address is that wallet's `receivingAddress`. The mint tab is registered with
     all address types. The transfer before a change and the refund are sent at once, so they take
     the rate from the BTC API instead: fast for the transfer, normal for the refund.
 
+- **One unlock per submit.** Each tx of the chain is signed on its own, since the next one spends
+  its reserve output and its fee depends on the signed size. So the flow takes a signing resource
+  once (`builder.unlockSigning()` → `SignableBtcWallet.unlockSigning()`, an `IBtcSigningResource`
+  held with `using`) and hands it to `sign`, `signReserveConsolidation` and `signRefund`: the key is
+  unlocked when the resource is taken and wiped when it is disposed. A stop takes it before it knows
+  whether there is anything to refund.
 - **Every tx is `BURN`, the node, then change.** The node's output must be the first one that is not
   `OP_RETURN`: that output carries the burn's voting rights, so without it they stay with our own
   reserve and earn nothing.
@@ -193,9 +198,9 @@ address is that wallet's `receivingAddress`. The mint tab is registered with
 
 ## Start, change, stop
 
-- **Start**: the first lock height is the tip. The chain is submitted first, then the client
-  broadcasts its first tx. A start right after a stop still overlaps the period already paid for. ❓
-  Q7
+- **Start**: the first lock height is the tip, so the service sends tx 0 on its next pass after the
+  PUT, like every other tx of the chain. A start right after a stop still overlaps the period
+  already paid for. ❓ Q7
 - **Change**: the new chain starts when the period already paid for ends (`next_lock_height` of the
   active commitment, or the tip if that has passed). It is therefore locked to a future height and
   cannot cancel the old one itself, so a separate tx (`signReserveConsolidation`) first moves the
@@ -234,6 +239,8 @@ Not questions, just not done:
 - If the service loses a commitment, the app shows minting as not started and does not warn.
 - After a failed change the money waits in the reserve with no active commitment, and the UI can
   only start again, not return it to the wallet.
+- A tx 0 the network refuses is not visible: the service keeps the reason in its `last_error`, which
+  the API does not return, so the tab shows the chain as awaiting funding until it stalls.
 - The push about a stalled chain opens the mint tab of the active wallet, which may be another one.
 - Next stays disabled while the price or the fee rates are unknown. The mint tab is shown even when
   the boot config has no mint service.
@@ -429,8 +436,8 @@ subscribes to nothing new.
 
 ### Tests
 
-- Vector shared with the client. Spend key 32 × `0x11`, lock 1000, D 144, F 6, G 10, the whole
-  script: `6a42` `4255524e` + `11`×32 + `00`×24 + `f9030000` + `9000`.
+- Vector shared with the client. Spend key 56 × `0x11`, lock 1000, D 144, F 6, G 10, the whole
+  script: `6a42` `4255524e` + `11`×56 + `f9030000` + `9000`.
 - F 6: G 10 and 20 pass; G 21, a G too small for the service's cutoff and a `start` step other than
   `D` fail.
 - `D` 144, 1008 and 65535 pass, 143 and 65536 fail, and so does a record whose `duration` differs

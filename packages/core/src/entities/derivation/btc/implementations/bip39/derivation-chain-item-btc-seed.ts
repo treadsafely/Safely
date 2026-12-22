@@ -127,6 +127,9 @@ export class DerivationChainItemBtcSeed implements IDerivationChainItemBtc {
                 isPrevTxsRequired: false,
                 sign(tx: BtcSigningRequest) {
                     return signer.sign(tx);
+                },
+                unlockSigning() {
+                    return signer.unlock();
                 }
             }
         ];

@@ -231,8 +231,12 @@ All logic sits in `SafelyFlameModule.swift` / `.kt`, and what can be tested live
   screens pop to the top when their chain disappears. The network badge is decided once in
   `resolvePortfolioNetworkBadge` (`testnet`) and drawn by `NetworkBadge`.
 - **Sending FLM.** A receiving address is a Bech32f tracking address (`t1…` / `f1…`, the spending key)
-  followed by the encryption key (`i1…` / `e1…`); `FlameAddress.validate` asks the SDK's synchronous
-  `validateReceivingAddress`, so the form stays synchronous and the app encodes no address itself.
+  followed by the encryption key (`i1…` / `e1…`), each a 56-byte decaf448 key since
+  `@runflame/wallet-*` `0.0.1-rc.57` — so a predicate is 112 hex characters in the node's schemas,
+  while contract ids and txids stay 32-byte hashes. Portfolios created on an earlier SDK hold
+  ristretto255 keys that the SDK and the node refuse, and are not migrated. `FlameAddress.validate`
+  asks the SDK's synchronous `validateReceivingAddress`, so the form stays synchronous and the app
+  encodes no address itself.
   **The send flow is one, not one per
   chain**, because a portfolio may hold BTC and Flame together. `useSendChains()` (ux)
   returns a BTC part only when the portfolio has a signable BTC wallet and a Flame part only when it

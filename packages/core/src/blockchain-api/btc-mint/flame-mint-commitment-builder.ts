@@ -11,7 +11,12 @@ import {
     type IFlameMintBurnScriptEncoder
 } from './flame-mint-burn-script';
 import type { BtcApiUtxo } from '../../api/btc';
-import type { BtcAsset, CryptoAssetAmount, SignableBtcWallet } from '../../entities';
+import type {
+    BtcAsset,
+    CryptoAssetAmount,
+    IBtcSigningResource,
+    SignableBtcWallet
+} from '../../entities';
 import { BtcAssetAmount } from '../../entities/asset';
 import { btcNetworkConfig } from '../../entities/blockchain';
 import type {
@@ -110,7 +115,12 @@ export class FlameMintCommitmentBuilder {
         this.psbtBuilder = new BtcPsbtBuilder(btcNetworkConfig[wallet.network]);
     }
 
+    public unlockSigning(): Promise<IBtcSigningResource> {
+        return this.wallet.unlockSigning();
+    }
+
     public async sign(
+        signer: IBtcSigningResource,
         spec: FlameMintCommitmentSpec,
         walletUtxos: BtcApiUtxo[],
         reserveUtxos: BtcApiUtxo[]
@@ -129,7 +139,7 @@ export class FlameMintCommitmentBuilder {
                     ...full,
                     { address: this.reserveAddress, value: reserveChange.weiAmount }
                 ];
-                const tx = await this.signTx(funding, outputs, lockTime);
+                const tx = await this.signTx(signer, funding, outputs, lockTime);
                 txs.push(tx);
                 funding = {
                     inputs: [
@@ -159,12 +169,13 @@ export class FlameMintCommitmentBuilder {
                 lockTime,
                 spec.feeRates.burnTxSatVb
             );
-            txs.push(await this.signTx(funding, [...last, ...change], lockTime));
+            txs.push(await this.signTx(signer, funding, [...last, ...change], lockTime));
             return txs;
         }
     }
 
     public async signReserveConsolidation(
+        signer: IBtcSigningResource,
         walletUtxos: BtcApiUtxo[],
         reserveUtxos: BtcApiUtxo[],
         feeRateSatVb: Big
@@ -191,7 +202,7 @@ export class FlameMintCommitmentBuilder {
             inputs: funding.inputs,
             outputs: [{ address: this.reserveAddress, value: value.weiAmount }]
         });
-        const raw = await this.wallet.sign({
+        const raw = await signer.sign({
             psbt,
             utxos: funding.paths.map(derivationPath => ({ derivationPath }))
         });
@@ -208,7 +219,11 @@ export class FlameMintCommitmentBuilder {
         };
     }
 
-    public async signRefund(reserveUtxos: BtcApiUtxo[], feeRateSatVb: Big): Promise<MintSignedTx> {
+    public async signRefund(
+        signer: IBtcSigningResource,
+        reserveUtxos: BtcApiUtxo[],
+        feeRateSatVb: Big
+    ): Promise<MintSignedTx> {
         const spendable = excludeDustUtxos(reserveUtxos, feeRateSatVb);
         if (spendable.length === 0) {
             throw new FlameMintNothingToRefundError('reserve has no spendable outputs');
@@ -228,7 +243,7 @@ export class FlameMintCommitmentBuilder {
             inputs,
             outputs: [{ address: this.wallet.address, value: total.sub(fee).weiAmount }]
         });
-        const raw = await this.wallet.sign({
+        const raw = await signer.sign({
             psbt,
             utxos: spendable.map(() => ({ derivationPath: this.reservePath }))
         });
@@ -342,6 +357,7 @@ export class FlameMintCommitmentBuilder {
     }
 
     private async signTx(
+        signer: IBtcSigningResource,
         funding: Funding,
         outputs: PsbtOutput[],
         lockTime: number
@@ -352,7 +368,7 @@ export class FlameMintCommitmentBuilder {
             lockTime,
             allowUnknownOutputs: true
         });
-        const raw = await this.wallet.sign({
+        const raw = await signer.sign({
             psbt,
             utxos: funding.paths.map(derivationPath => ({ derivationPath }))
         });

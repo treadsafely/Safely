@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FLAME_RPC_ERROR_CODE, FlameApi, FlameApiError } from '../../../src';
 
 const RPC_URL = 'http://flame.test/';
-const PREDICATE = 'ab'.repeat(32);
+const PREDICATE = 'ab'.repeat(56);
 const ADDRESS = 'tf1address';
 
 const respond = (body: unknown) =>

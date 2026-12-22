@@ -7,20 +7,20 @@ import {
 } from '../../../src/blockchain-api/btc-mint';
 import { BtcNetwork } from '../../../src/entities/blockchain';
 
-const SPEND_KEY = new Uint8Array(32).fill(0x11);
-const VIEW_KEY = new Uint8Array(32).fill(0x22);
+const SPEND_KEY = new Uint8Array(56).fill(0x11);
+const VIEW_KEY = new Uint8Array(56).fill(0x22);
 
 const encodeKey = (prefix: string, key: Uint8Array, codec = bech32m) =>
-    codec.encode(prefix, codec.toWords(key));
+    codec.encode(prefix, codec.toWords(key), 1000);
 
 const MAINNET_ADDRESS = encodeKey('f', SPEND_KEY) + encodeKey('e', VIEW_KEY);
 const TESTNET_ADDRESS = encodeKey('t', SPEND_KEY) + encodeKey('i', VIEW_KEY);
 
 const hexOf = (script: Uint8Array) => Buffer.from(script).toString('hex');
 
-// OP_RETURN, push 66, "BURN", spend key, 24 zero bytes, then start as u32 LE and duration as u16 LE
+// OP_RETURN, push 66, "BURN", the 56-byte spend key, then start as u32 LE and duration as u16 LE
 const burnScript = (startLe: string, durationLe = '9000') =>
-    '6a42' + '4255524e' + '11'.repeat(32) + '00'.repeat(24) + startLe + durationLe;
+    '6a42' + '4255524e' + '11'.repeat(56) + startLe + durationLe;
 
 const TIMING = { noticeBlocks: 6, gapBlocks: 10 };
 
@@ -94,7 +94,11 @@ describe('FlameMintBurnScriptEncoder', () => {
             'bech32 instead of bech32m',
             encodeKey('f', SPEND_KEY, bech32) + encodeKey('e', VIEW_KEY, bech32)
         ],
-        ['a short key', encodeKey('f', SPEND_KEY.slice(1)) + encodeKey('e', VIEW_KEY)]
+        ['a short key', encodeKey('f', SPEND_KEY.slice(1)) + encodeKey('e', VIEW_KEY)],
+        [
+            'a 32-byte key of the old curve',
+            encodeKey('f', SPEND_KEY.slice(0, 32)) + encodeKey('e', VIEW_KEY.slice(0, 32))
+        ]
     ])('refuses %s', (_, flameAddress) => {
         const encoder = new FlameMintBurnScriptEncoder(BtcNetwork.MAINNET, TIMING);
 

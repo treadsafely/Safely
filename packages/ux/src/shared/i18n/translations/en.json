@@ -1170,6 +1170,7 @@
             "wallet": "Wallet",
             "node": "Node",
             "burnPerDay": "Burn per day",
+            "networkFeePerDay": "Network fee per day",
             "slider": {
                 "start": "Start",
                 "manage": "Save",

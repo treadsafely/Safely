@@ -77,6 +77,7 @@ private fun noteFailure(failure: NoteFailure): String = when (failure) {
     NoteFailure.UNDECRYPTABLE -> "undecryptable"
     NoteFailure.OPENING_MISMATCH -> "openingMismatch"
     NoteFailure.NOT_CONFIDENTIAL -> "notConfidential"
+    NoteFailure.NOT_CLEAR -> "notClear"
 }
 
 // u64 amounts cross the bridge as decimal strings: a JS number loses precision above 2^53.

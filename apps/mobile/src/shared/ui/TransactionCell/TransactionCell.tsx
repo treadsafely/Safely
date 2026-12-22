@@ -8,6 +8,7 @@ import { styles } from './TransactionCell.styles';
 
 export type TransactionCellProps = TouchableHighlightProps & {
     title?: React.ReactNode;
+    titleProps?: TextProps;
     value?: React.ReactNode;
     valueStyle?: StyleProp<TextStyle>;
     valueProps?: TextProps;
@@ -20,6 +21,7 @@ export type TransactionCellProps = TouchableHighlightProps & {
 export const TransactionCell = (props: TransactionCellProps) => {
     const {
         title,
+        titleProps = {},
         value,
         subvalue,
         onPress,
@@ -48,7 +50,12 @@ export const TransactionCell = (props: TransactionCellProps) => {
                 <View style={[styles.row, style]}>
                     <View style={styles.label}>
                         {title !== undefined && typeof title === 'string' ? (
-                            <Text numberOfLines={1} variant="bodyM" color="secondary">
+                            <Text
+                                numberOfLines={1}
+                                variant="bodyM"
+                                color="secondary"
+                                {...titleProps}
+                            >
                                 {title}
                             </Text>
                         ) : (

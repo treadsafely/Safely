@@ -128,3 +128,48 @@ describe('BtcKeypairSigner key hygiene', () => {
         }
     });
 });
+
+describe('BtcKeypairSigner signing resource', () => {
+    function request(value: bigint, addressIndex = 0) {
+        return {
+            psbt: new BtcPsbtBuilder(NETWORK).buildPsbt({
+                inputs: [utxo('100000')],
+                outputs: [{ address: RECIPIENT_ADDR, value }]
+            }),
+            utxos: [{ derivationPath: { change: 0, addressIndex } }]
+        };
+    }
+
+    it('unlocks once and signs any number of transactions until disposed', async () => {
+        const handedOut: HDKey[] = [];
+        const signer = new BtcKeypairSigner(nodeProducer(handedOut));
+
+        {
+            using resource = await signer.unlock();
+            await resource.sign(request(99_800n));
+            await resource.sign(request(99_700n));
+            await resource.sign(request(99_600n));
+
+            expect(handedOut).toHaveLength(1);
+            expect(handedOut[0].privateKey).not.toBeNull();
+        }
+
+        expect(handedOut[0].privateKey).toBeNull();
+    });
+
+    it('refuses to sign once disposed', async () => {
+        const resource = await new BtcKeypairSigner(nodeProducer()).unlock();
+        resource[Symbol.dispose]();
+
+        await expect(resource.sign(request(99_800n))).rejects.toThrow(/disposed/);
+    });
+
+    it('keeps the account node after a failed signature, for the next one', async () => {
+        const handedOut: HDKey[] = [];
+        using resource = await new BtcKeypairSigner(nodeProducer(handedOut)).unlock();
+
+        await expect(resource.sign(request(99_800n, 5))).rejects.toThrow();
+        await expect(resource.sign(request(99_800n))).resolves.toBeInstanceOf(Buffer);
+        expect(handedOut).toHaveLength(1);
+    });
+});

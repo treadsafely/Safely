@@ -14,11 +14,10 @@ const MAX_DURATION_BLOCKS = 0xffff;
 const EARLIEST_CONFIRMATION = 1;
 
 const SELECTOR = new TextEncoder().encode('BURN');
-// TODO: write the wallet's 56-byte decaf448 key once the Flame SDK has it; the zero-padded 32-byte key is a stub, its reward cannot be claimed
-const REWARD_ADDRESS_SIZE = 56;
-const FLAME_KEY_SIZE = 32;
-const FLAME_KEY_LENGTH = 60;
-const ENTRY_SIZE = SELECTOR.length + REWARD_ADDRESS_SIZE + 4 + 2;
+const FLAME_KEY_SIZE = 56;
+// above bech32m's default limit of 90, so every decode must pass it
+const FLAME_KEY_LENGTH = 98;
+const ENTRY_SIZE = SELECTOR.length + FLAME_KEY_SIZE + 4 + 2;
 
 const FLAME_KEY_PREFIXES: Record<BtcNetwork, { spend: string; view: string }> = {
     [BtcNetwork.MAINNET]: { spend: 'f', view: 'e' },
@@ -72,7 +71,7 @@ export class FlameMintBurnScriptEncoder implements IFlameMintBurnScriptEncoder {
         entry.set(this.spendKey(flameAddress), SELECTOR.length);
 
         const view = new DataView(entry.buffer);
-        const startOffset = SELECTOR.length + REWARD_ADDRESS_SIZE;
+        const startOffset = SELECTOR.length + FLAME_KEY_SIZE;
         view.setUint32(startOffset, this.startHeight(lockHeight), true);
         view.setUint16(startOffset + 4, durationBlocks, true);
 
@@ -87,7 +86,7 @@ export class FlameMintBurnScriptEncoder implements IFlameMintBurnScriptEncoder {
     }
 
     private decodeKey(text: string, prefix: string): Uint8Array {
-        const decoded = bech32m.decodeUnsafe(text);
+        const decoded = bech32m.decodeUnsafe(text, FLAME_KEY_LENGTH);
         const key = decoded?.prefix === prefix ? bech32m.fromWordsUnsafe(decoded.words) : undefined;
         if (key?.length !== FLAME_KEY_SIZE) {
             throw new FlameMintInvalidPlanError(

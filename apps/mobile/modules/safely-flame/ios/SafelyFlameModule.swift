@@ -96,6 +96,7 @@ private func noteFailure(_ failure: NoteFailure) -> String {
     case .undecryptable: return "undecryptable"
     case .openingMismatch: return "openingMismatch"
     case .notConfidential: return "notConfidential"
+    case .notClear: return "notClear"
     }
 }
 

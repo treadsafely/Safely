@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const Hex32 = z.string().regex(/^[0-9a-f]{64}$/);
 
+const PredicateHex = z.string().regex(/^[0-9a-f]{112}$/);
+
 const Base64 = z.string().regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/);
 
 const U64 = z.number().int().nonnegative();
@@ -18,13 +20,13 @@ export const FlameUnspentResultSchema = z.object({
 
 export const FlameHistoryContractSchema = z.object({
     id: Hex32,
-    predicate: Hex32,
+    predicate: PredicateHex,
     bytes: Base64,
     note: Base64.optional()
 });
 
 const FlameCounterpartySchema = z.object({
-    predicate: Hex32,
+    predicate: PredicateHex,
     address: z.string().optional()
 });
 

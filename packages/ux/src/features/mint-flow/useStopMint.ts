@@ -27,7 +27,8 @@ async function signRefund(
         context.btcApi.getFeePrice()
     ]);
     try {
-        return await builder.signRefund(utxos, toBig(fees.normal_send.fee));
+        using signer = await builder.unlockSigning();
+        return await builder.signRefund(signer, utxos, toBig(fees.normal_send.fee));
     } catch (error) {
         if (error instanceof FlameMintNothingToRefundError) {
             return null;

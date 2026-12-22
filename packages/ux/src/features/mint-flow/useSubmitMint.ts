@@ -1,10 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
+import type Big from 'big.js';
 import { v7 as uuid7 } from 'uuid';
 
 import type {
+    BtcApiUtxo,
+    FlameMintCommitmentBuilder,
     FlameMintCommitmentSpec,
+    MintCommitmentTx,
     MintNode,
     MintPlan,
+    MintReserveConsolidation,
     MintScheduleCommitment,
     SignedMintScheduleCommitment
 } from '@safely/core';
@@ -38,6 +43,37 @@ function resolveStartHeight(replaces: MintScheduleCommitment | null, tipHeight: 
     return Math.max(replaces.nextLockHeight, tipHeight);
 }
 
+async function signChain(
+    builder: FlameMintCommitmentBuilder,
+    params: {
+        spec: FlameMintCommitmentSpec;
+        walletUtxos: BtcApiUtxo[];
+        reserveUtxos: BtcApiUtxo[];
+        replaces: MintScheduleCommitment | null;
+        transferFeeRate: Big;
+    }
+): Promise<{ consolidation: MintReserveConsolidation | null; txs: MintCommitmentTx[] }> {
+    const { spec, walletUtxos, reserveUtxos, replaces, transferFeeRate } = params;
+    using signer = await builder.unlockSigning();
+
+    if (!replaces) {
+        return {
+            consolidation: null,
+            txs: await builder.sign(signer, spec, walletUtxos, reserveUtxos)
+        };
+    }
+    const consolidation = await builder.signReserveConsolidation(
+        signer,
+        walletUtxos,
+        reserveUtxos,
+        transferFeeRate
+    );
+    return {
+        consolidation,
+        txs: await builder.sign(signer, spec, [], [consolidation.reserveUtxo])
+    };
+}
+
 export function useSubmitMint() {
     const resolveContext = useMintFlowContext();
     const btcChain = useSendChains().btc;
@@ -68,16 +104,13 @@ export function useSubmitMint() {
                 feeRates: mintFeeRatesFromApi(feeRates)
             };
 
-            const consolidation = replaces
-                ? await builder.signReserveConsolidation(
-                      btcChain.utxos,
-                      reserveUtxos,
-                      toBig(fees.fast_send.fee)
-                  )
-                : null;
-            const txs = consolidation
-                ? await builder.sign(spec, [], [consolidation.reserveUtxo])
-                : await builder.sign(spec, btcChain.utxos, reserveUtxos);
+            const { consolidation, txs } = await signChain(builder, {
+                spec,
+                walletUtxos: btcChain.utxos,
+                reserveUtxos,
+                replaces,
+                transferFeeRate: toBig(fees.fast_send.fee)
+            });
             const commitment: SignedMintScheduleCommitment = {
                 id: uuid7(),
                 plan,
@@ -100,7 +133,6 @@ export function useSubmitMint() {
                     }
                 } else {
                     await registrar.submit(commitment.id, request);
-                    await btcApi.sendTransaction(txs[0].rawTx);
                 }
             } finally {
                 await context.invalidate();

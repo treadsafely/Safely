@@ -137,7 +137,9 @@ export const MintSetupForm = (props: MintSetupFormProps) => {
                     <List.Group withoutBottomMargin>
                         <TableCell>
                             <TableCell.Column leading>
-                                <TableCell.Label>{t('mint.setup.duration')}</TableCell.Label>
+                                <TableCell.Label numberOfLines={0}>
+                                    {t('mint.setup.duration')}
+                                </TableCell.Label>
                             </TableCell.Column>
                             <TableCell.Column style={styles.trailingColumn}>
                                 <TableCell.Value>
@@ -149,7 +151,9 @@ export const MintSetupForm = (props: MintSetupFormProps) => {
                         </TableCell>
                         <TableCell>
                             <TableCell.Column leading>
-                                <TableCell.Label>{t('mint.setup.expected')}</TableCell.Label>
+                                <TableCell.Label numberOfLines={0}>
+                                    {t('mint.setup.expected')}
+                                </TableCell.Label>
                             </TableCell.Column>
                             <TableCell.Column style={styles.trailingColumn}>
                                 <TableCell.Value>

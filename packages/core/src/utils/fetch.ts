@@ -23,6 +23,8 @@ export class ApiError extends Error {
 type RequestOptions = { headers?: Record<string, string>; sign?: boolean };
 
 /** API error response. */
+const LOGGED_ERROR_BODY_LENGTH = 1000;
+
 const APIErrorSchema = z.looseObject({
     error: z.string()
 });
@@ -239,11 +241,7 @@ export class ApiClient {
         }
 
         if (!response.ok) {
-            const errorResult = APIErrorSchema.safeParse(parsed);
-            const message = errorResult.success
-                ? errorResult.data.error
-                : response.statusText || 'Request failed';
-            throw new this.errorConstructor(message, response.status, parsed);
+            this.throwRejection(response, text, parsed);
         }
 
         const result = schema.safeParse(parsed);
@@ -271,6 +269,16 @@ export class ApiClient {
         } catch {
             parsed = text;
         }
+
+        this.throwRejection(response, text, parsed);
+    }
+
+    private throwRejection(response: Response, text: string, parsed: unknown): never {
+        this.logger?.warn('request rejected', {
+            url: response.url,
+            status: response.status,
+            body: text.slice(0, LOGGED_ERROR_BODY_LENGTH)
+        });
 
         const errorResult = APIErrorSchema.safeParse(parsed);
         const message = errorResult.success

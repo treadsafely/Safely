@@ -25,7 +25,8 @@ export type FlameNoteFailure =
     | 'unknownVersion'
     | 'undecryptable'
     | 'openingMismatch'
-    | 'notConfidential';
+    | 'notConfidential'
+    | 'notClear';
 
 export type FlameNoteOpening =
     | { opened: true; qty: string; flavor: Uint8Array; isNative: boolean; memo: Uint8Array }

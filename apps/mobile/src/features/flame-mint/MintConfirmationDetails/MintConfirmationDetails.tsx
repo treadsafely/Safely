@@ -7,6 +7,7 @@ import { useActiveFiat, useActiveWalletMeta, useMainnetRate, useNumberFormatter 
 import {
     forecastMint,
     MintNodeLogo,
+    networkFeePerDayBtc,
     useFlameMint,
     useMintFormat,
     type MintPlan
@@ -15,6 +16,8 @@ import { PortfolioName } from '@mobile/entities/portfolio';
 import { List, Text, TransactionCell } from '@mobile/shared/ui';
 
 import { styles } from './MintConfirmationDetails.styles';
+
+const WRAPPED_TITLE = { numberOfLines: 0 };
 
 type MintConfirmationDetailsProps = {
     plan: MintPlan;
@@ -40,23 +43,26 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
         now: Date.now()
     });
 
-    const burnFiat =
+    const fiatOf = (btc: number) =>
         rate &&
-        formatter.formatFiat(rate.times(plan.burnPerDayBtc), {
+        formatter.formatFiat(rate.times(btc), {
             currencyDisplay: 'code',
             currency: fiat.id.symbol
         });
+    const networkFee = mint.feeRates && networkFeePerDayBtc(mint.feeRates, plan.durationBlocks);
 
     return (
         <List style={styles.list}>
             <List.Group style={styles.group}>
                 <TransactionCell
+                    titleProps={WRAPPED_TITLE}
                     title={t('mint.confirm.wallet')}
                     value={
                         <PortfolioName meta={walletMeta} size={12} gap={6} fontVariant="bodyM" />
                     }
                 />
                 <TransactionCell
+                    titleProps={WRAPPED_TITLE}
                     title={t('mint.confirm.node')}
                     value={
                         <View style={styles.node}>
@@ -70,15 +76,24 @@ export const MintConfirmationDetails = (props: MintConfirmationDetailsProps) => 
             </List.Group>
             <List.Group style={styles.group}>
                 <TransactionCell
+                    titleProps={WRAPPED_TITLE}
                     title={t('mint.confirm.burnPerDay')}
                     value={format.btc(plan.burnPerDayBtc)}
-                    subvalue={burnFiat ?? undefined}
+                    subvalue={fiatOf(plan.burnPerDayBtc) ?? undefined}
                 />
                 <TransactionCell
+                    titleProps={WRAPPED_TITLE}
+                    title={t('mint.confirm.networkFeePerDay')}
+                    value={networkFee === null ? '—' : format.btc(networkFee)}
+                    subvalue={networkFee === null ? undefined : (fiatOf(networkFee) ?? undefined)}
+                />
+                <TransactionCell
+                    titleProps={WRAPPED_TITLE}
                     title={t('mint.setup.duration')}
                     value={forecast ? t('mint.days', { count: forecast.days }) : '—'}
                 />
                 <TransactionCell
+                    titleProps={WRAPPED_TITLE}
                     title={t('mint.setup.expected')}
                     value={
                         forecast

@@ -54,6 +54,9 @@ export class DerivationChainItemBtcLedger implements IDerivationChainItemBtc {
                 isPrevTxsRequired: true,
                 sign(tx) {
                     return signer.sign(tx);
+                },
+                unlockSigning() {
+                    return signer.unlock();
                 }
             }
         ];

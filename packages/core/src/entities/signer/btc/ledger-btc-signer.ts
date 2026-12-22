@@ -9,7 +9,7 @@ import { bip32Path } from '@scure/btc-signer';
 import type { Transaction } from '@scure/btc-signer';
 
 import { assertBtcFeeIsNotAbsurd } from './assert-btc-fee';
-import type { BtcSigningRequest, IBtcSigner } from './I-btc-signer';
+import type { BtcSigningRequest, IBtcSigner, IBtcSigningResource } from './I-btc-signer';
 import type { ILedgerSessionPort, LedgerAccountContext } from './I-ledger-session-port';
 import { awaitDeviceAction } from '../../../ledger/await-device-action';
 import { buildLedgerAccountPath } from '../../../ledger/ledger-account-path';
@@ -20,6 +20,13 @@ export class LedgerBtcSigner implements IBtcSigner {
         private readonly context: LedgerAccountContext,
         private readonly sessionPort: ILedgerSessionPort
     ) {}
+
+    public async unlock(): Promise<IBtcSigningResource> {
+        return {
+            sign: request => this.sign(request),
+            [Symbol.dispose]: () => undefined
+        };
+    }
 
     public async sign(request: BtcSigningRequest): Promise<Buffer> {
         const { psbt } = request;
